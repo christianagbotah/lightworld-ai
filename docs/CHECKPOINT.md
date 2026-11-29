@@ -505,3 +505,38 @@ Documents/Research/Code are partial with explicit not-available lists;
 Vision/Studio/Voice/Agents expose interfaces labelled unavailable until a
 real provider is wired. No paid services, GPU rentals, live payments or
 production deployments. Production promotion stays disabled.
+
+## Final hosted verification on canonical main (DIRECTIVE 007 complete)
+
+PR #8 merged (merge commit e4cf3fc2). Both hosted workflows SUCCESS on
+merged main:
+
+- Foundation CI run 46299274866 (e4cf3fc2): SUCCESS — full backend suite
+  (SQLite), 10 real-PostgreSQL integration tests over migration chain
+  0001-0012, 8 Playwright browser tests, 29 independent research tests,
+  ruff, mypy, pip-audit --strict (zero known vulnerabilities), frontend
+  lint + build. No skipped gates.
+- Staging rehearsal run 46299274774 (e4cf3fc2): SUCCESS — the complete
+  Docker application verified in isolated hosted CI: fresh-PostgreSQL
+  clean migrations, migration rollback + re-upgrade, non-root container
+  (uid 999), document-storage permission probes, health/readiness,
+  frontend/backend network bindings, backup + restore with DISPOSABLE
+  data (pre-backup credentials authenticate against the restored
+  database), end-to-end authenticated journey.
+
+Rehearsal-caught defects fixed along the way (each a REAL defect the
+rehearsal surfaced, fixed immediately):
+
+1. Dockerfile.frontend builder: corepack does not provide bun ("bun: not
+   found", exit 127) — builder switched to the official bun image.
+2. Rehearsal registration used a .invalid address (email-validator
+   refuses special-use TLDs, 422) — deliverable-shaped disposable
+   address adopted.
+3. Backup manifests were not sha256sum -c compatible (header line +
+   hash-second format) — scripts/backup.sh AND the rehearsal workflow
+   fixed; restore verification now actually usable.
+
+Security posture unchanged: no tokens/credentials in history (rescan
+below), no paid services, GPU rentals, live payments, fabricated results
+or production deployments. Production promotion stays disabled. Lumi Lab
+research (PR #3) remains preserved on its own branch.
