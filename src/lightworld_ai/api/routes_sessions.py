@@ -115,6 +115,7 @@ async def get_session(
                 ],
                 provider=m.provider,
                 grounded=m.grounded,
+                interrupted=bool(getattr(m, "interrupted", False)),
                 created_at=m.created_at.isoformat(),
             )
             for m in messages

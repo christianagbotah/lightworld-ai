@@ -15,6 +15,7 @@ from lightworld_ai.api.schemas import (
     UserPublic,
 )
 from lightworld_ai.models import AuditEventModel, TenantModel, UserModel
+from lightworld_ai.roles import ROLE_OWNER, assert_assignable_role
 from lightworld_ai.security import (
     AuthClaims,
     create_access_token,
@@ -49,13 +50,19 @@ async def register(body: RegisterRequest, session: AsyncSession = Depends(get_db
     )
     session.add(tenant)
     await session.flush()
+    # P0-A correction: public registration creates exactly one TENANT-SCOPE
+    # owner of a brand-new tenant. It can never grant platform administration
+    # privileges; assert_assignable_role enforces this invariant even if the
+    # constant above were ever changed carelessly.
+    registration_role = ROLE_OWNER
+    assert_assignable_role(registration_role)
     user = UserModel(
         id=str(uuid.uuid4()),
         tenant_id=tenant.id,
         email=body.email,
         password_hash=hash_password(body.password),
         display_name=body.display_name,
-        role="owner",
+        role=registration_role,
     )
     session.add(user)
     session.add(

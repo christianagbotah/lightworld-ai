@@ -33,7 +33,7 @@ class UserModel(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(512))
     display_name: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(32), default="owner")
+    role: Mapped[str] = mapped_column(String(32), default="member")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -64,6 +64,10 @@ class MessageModel(Base):
     citations: Mapped[list] = mapped_column(JSON, default=list)
     provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     grounded: Mapped[bool] = mapped_column(Boolean, default=False)
+    # P0-B: an assistant message is marked interrupted=True when its SSE
+    # stream was cancelled (client disconnect / server shutdown) before the
+    # final done event; such content is partial and never grounded.
+    interrupted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

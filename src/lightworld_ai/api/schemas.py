@@ -63,6 +63,7 @@ class MessagePublic(BaseModel):
     citations: list[CitationPublic] = Field(default_factory=list)
     provider: str | None = None
     grounded: bool | None = None
+    interrupted: bool = False
     created_at: str
 
 
@@ -77,6 +78,18 @@ class SessionDetail(BaseModel):
 class ChatRequest(BaseModel):
     session_id: str
     message: str = Field(min_length=1, max_length=4000)
+
+
+class PlatformAdminProvisionRequest(BaseModel):
+    """Explicit platform-admin provisioning payload.
+
+    Only an authenticated platform administrator may use it; the target is
+    addressed by email. ``grant`` False revokes the role (target returns to
+    the ordinary ``member`` role).
+    """
+
+    email: EmailStr
+    grant: bool = True
 
 
 class SourcePublic(BaseModel):
@@ -103,8 +116,14 @@ class SourceRegisterRequest(BaseModel):
 
 
 class SourceDecisionRequest(BaseModel):
+    """Approval decision payload.
+
+    ``reviewer`` is intentionally ABSENT: the reviewer identity recorded on
+    every decision is derived from the authenticated platform-admin
+    principal, never from the request body (P0-A correction).
+    """
+
     decision: str = Field(pattern="^(approve|deny)$")
-    reviewer: str = Field(min_length=1, max_length=255)
     approved_uses: list[str] = Field(default_factory=list)
 
 

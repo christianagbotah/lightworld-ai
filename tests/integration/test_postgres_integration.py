@@ -115,8 +115,34 @@ class TestPostgresIntegration:
         assert login.status_code == 200
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-        # seed synthetic fixtures through the admin workflow
-        seeded = await pg_client.post("/api/v1/admin/fixtures/seed", headers=headers)
+        # P0-A: the registered user is a TENANT OWNER; global admin endpoints
+        # must reject them. Provision a platform admin through the out-of-band
+        # database path (mirrors scripts/provision_platform_admin.py) to drive
+        # the admin workflow.
+        denied = await pg_client.post("/api/v1/admin/fixtures/seed", headers=headers)
+        assert denied.status_code == 403, "tenant owner must not reach global admin"
+
+        import psycopg
+
+        from lightworld_ai.roles import ROLE_PLATFORM_ADMIN
+
+        sync_dsn = _raw_dsn(migrated_dsn)
+        with psycopg.connect(sync_dsn) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET role = %s WHERE email = %s",
+                    (ROLE_PLATFORM_ADMIN, "pg-user@example.com"),
+                )
+        admin_login = await pg_client.post(
+            "/api/v1/auth/login",
+            json={"email": "pg-user@example.com", "password": "Password123!"},
+        )
+        admin_headers = {
+            "Authorization": f"Bearer {admin_login.json()['access_token']}"
+        }
+
+        # seed synthetic fixtures through the platform-admin workflow
+        seeded = await pg_client.post("/api/v1/admin/fixtures/seed", headers=admin_headers)
         assert seeded.status_code == 200 and seeded.json()
 
         session_id = (

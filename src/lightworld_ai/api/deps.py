@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.db import session_iterator
 from lightworld_ai.models import UserModel
+from lightworld_ai.roles import is_platform_admin, is_tenant_admin
 from lightworld_ai.security import AuthClaims, TokenError, decode_access_token
 
 
@@ -63,10 +64,30 @@ async def get_current_user(
     )
 
 
-async def require_admin(user: AuthContext = Depends(get_current_user)) -> AuthContext:
-    if user.role not in {"owner", "admin"}:
+async def require_platform_admin(
+    user: AuthContext = Depends(get_current_user),
+) -> AuthContext:
+    """Guard for GLOBAL platform records (source approval, research,
+    global audit). Only Lightworld platform personnel pass; tenant owners and
+    ordinary members are rejected (P0-A correction)."""
+    if not is_platform_admin(user.role):
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="admin role required"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="platform administrator privileges required",
+        )
+    return user
+
+
+async def require_tenant_admin(
+    user: AuthContext = Depends(get_current_user),
+) -> AuthContext:
+    """Guard for tenant-scoped administrative records. The caller may only
+    reach rows of their OWN tenant; every tenant-scoped query must still
+    filter on ``user.tenant_id`` (defence in depth)."""
+    if not is_tenant_admin(user.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="tenant administrator privileges required",
         )
     return user
 

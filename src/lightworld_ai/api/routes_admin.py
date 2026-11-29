@@ -1,18 +1,32 @@
-"""Admin endpoints: source approval workflow and audit trail."""
+"""Admin endpoints.
+
+Two strictly separated surfaces (P0-A corrections):
+
+  * GLOBAL (platform admin only): knowledge-source approval workflow and the
+    global audit trail. Tenant owners and ordinary users can never reach them.
+  * TENANT-SCOPED (tenant admin of that tenant only): the tenant's user
+    roster and the tenant's own audit records. Every query filters on the
+    authenticated principal's tenant_id; cross-tenant access is impossible.
+
+Reviewer identity is ALWAYS derived from the authenticated principal; request
+bodies can never supply it.
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.api.deps import AuthContext, get_db, require_admin
+from lightworld_ai.api.deps import AuthContext, get_db, require_platform_admin, require_tenant_admin
 from lightworld_ai.api.schemas import (
+    PlatformAdminProvisionRequest,
     SourceDecisionRequest,
     SourcePublic,
     SourceRegisterRequest,
+    UserPublic,
 )
 from lightworld_ai.knowledge.registry import decide_source, register_source, seed_synthetic_fixtures
-from lightworld_ai.models import AuditEventModel, SourceModel
+from lightworld_ai.models import AuditEventModel, SourceModel, UserModel
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -33,9 +47,14 @@ def _public(row: SourceModel) -> SourcePublic:
     )
 
 
+# ---------------------------------------------------------------------------
+# GLOBAL surface: platform administrators only.
+# ---------------------------------------------------------------------------
+
+
 @router.get("/sources", response_model=list[SourcePublic])
 async def admin_list_sources(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[SourcePublic]:
     rows = (
@@ -49,7 +68,7 @@ async def admin_list_sources(
 )
 async def admin_register_source(
     body: SourceRegisterRequest,
-    admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> SourcePublic:
     """P1-002: register a candidate source; approval is a separate decision."""
@@ -73,29 +92,33 @@ async def admin_register_source(
 async def admin_decide_source(
     source_id: str,
     body: SourceDecisionRequest,
-    admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> SourcePublic:
-    """P1-002: approve/deny with the fail-closed permission contract applied."""
+    """P1-002: approve/deny with the fail-closed permission contract applied.
+
+    The reviewer identity recorded on the decision is the AUTHENTICATED
+    principal (admin.email); the request body cannot supply or override it.
+    """
     try:
         model = await decide_source(
             session,
             source_id,
             decision=body.decision,
-            reviewer=body.reviewer,
+            reviewer=admin.email,
             approved_uses=body.approved_uses,
             actor=admin.email,
         )
     except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except LookupError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return _public(model)
 
 
 @router.post("/fixtures/seed", response_model=list[str])
 async def admin_seed_fixtures(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[str]:
     """Seed the clearly-labelled synthetic fixtures (idempotent)."""
@@ -104,12 +127,124 @@ async def admin_seed_fixtures(
 
 @router.get("/audit")
 async def admin_audit(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, object]]:
+    """Global audit trail: platform personnel only."""
     rows = (
         await session.execute(
             select(AuditEventModel).order_by(AuditEventModel.id.desc()).limit(200)
+        )
+    ).scalars()
+    return [
+        {
+            "id": row.id,
+            "tenant_id": row.tenant_id,
+            "actor": row.actor,
+            "action": row.action,
+            "detail": row.detail,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# PLATFORM ADMIN PROVISIONING (explicit, audited; P0-A correction).
+# ---------------------------------------------------------------------------
+
+
+@router.post("/platform/provision", response_model=UserPublic)
+async def provision_platform_admin(
+    body: PlatformAdminProvisionRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> UserPublic:
+    """Grant or revoke platform-admin authority for a user.
+
+    This is the ONLY request path that can change platform_admin status, and
+    it requires an already-authenticated platform administrator. The very
+    first platform admin is bootstrapped out-of-band through
+    scripts/provision_platform_admin.py (direct database access by Lightworld
+    personnel). Every change is audit-logged with grantor and grantee.
+    """
+    result = await session.execute(select(UserModel).where(UserModel.email == body.email))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="unknown user for provisioning"
+        )
+    previous_role = user.role
+    action = "platform_admin.granted" if body.grant else "platform_admin.revoked"
+    user.role = "platform_admin" if body.grant else "member"
+    session.add(user)
+    session.add(
+        AuditEventModel(
+            tenant_id=user.tenant_id,
+            actor=admin.email,
+            action=action,
+            detail={
+                "target_user": user.email,
+                "target_user_id": user.id,
+                "previous_role": previous_role,
+                "new_role": user.role,
+                "granted_by": admin.email,
+            },
+        )
+    )
+    await session.flush()
+    return UserPublic(
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        email=user.email,
+        display_name=user.display_name,
+        role=user.role,
+    )
+
+
+# ---------------------------------------------------------------------------
+# TENANT-SCOPED surface: tenant administrators of that tenant only.
+# Every query is filtered on the principal's own tenant_id.
+# ---------------------------------------------------------------------------
+
+
+@router.get("/tenant/users", response_model=list[UserPublic])
+async def tenant_list_users(
+    admin: AuthContext = Depends(require_tenant_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[UserPublic]:
+    """List the users of the caller's OWN tenant (never other tenants)."""
+    rows = (
+        await session.execute(
+            select(UserModel)
+            .where(UserModel.tenant_id == admin.tenant_id)
+            .order_by(UserModel.created_at, UserModel.email)
+        )
+    ).scalars()
+    return [
+        UserPublic(
+            user_id=row.id,
+            tenant_id=row.tenant_id,
+            email=row.email,
+            display_name=row.display_name,
+            role=row.role,
+        )
+        for row in rows
+    ]
+
+
+@router.get("/tenant/audit")
+async def tenant_audit(
+    admin: AuthContext = Depends(require_tenant_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """Audit records for the caller's OWN tenant only."""
+    rows = (
+        await session.execute(
+            select(AuditEventModel)
+            .where(AuditEventModel.tenant_id == admin.tenant_id)
+            .order_by(AuditEventModel.id.desc())
+            .limit(200)
         )
     ).scalars()
     return [

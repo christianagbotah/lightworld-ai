@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     external_chat_url: str | None = None
     external_chat_key: str | None = None
     external_chat_model: str | None = None
+    # P0-C correction: external inference remains DISABLED until it has been
+    # independently verified. Even a fully configured external endpoint is
+    # refused unless this flag is explicitly set true by an operator after
+    # completing the verification checklist in docs/THREAT_MODEL.md.
+    external_inference_verified: bool = Field(default=False)
 
     chat_rate_limit_per_minute: int = Field(default=20, ge=1)
 
@@ -72,11 +77,19 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "production requires a non-SQLite LIGHTWORLD_DATABASE_URL"
                 )
-        if self.chat_provider == "openai-compatible" and not self.external_provider_configured:
-            raise ValueError(
-                "chat_provider=openai-compatible requires external_chat_url, "
-                "external_chat_key and external_chat_model"
-            )
+        if self.chat_provider == "openai-compatible":
+            if not self.external_provider_configured:
+                raise ValueError(
+                    "chat_provider=openai-compatible requires external_chat_url, "
+                    "external_chat_key and external_chat_model"
+                )
+            if not self.external_inference_verified:
+                raise ValueError(
+                    "chat_provider=openai-compatible is disabled until "
+                    "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
+                    "operator after independent verification (see "
+                    "docs/THREAT_MODEL.md)"
+                )
 
 
 @lru_cache

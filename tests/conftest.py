@@ -15,6 +15,8 @@ from lightworld_ai.api.app import create_app
 from lightworld_ai.config import Settings
 from lightworld_ai.db import init_dev_tables
 from lightworld_ai.knowledge.registry import seed_synthetic_fixtures
+from lightworld_ai.models import UserModel
+from lightworld_ai.roles import ROLE_PLATFORM_ADMIN
 
 
 @pytest.fixture
@@ -69,6 +71,38 @@ async def register_and_login(
     return {"Authorization": f"Bearer {token}"}
 
 
+async def provision_platform_admin(
+    app, client: AsyncClient, email: str
+) -> dict:
+    """Provision a platform admin through the out-of-band database path
+    (mirrors scripts/provision_platform_admin.py, which is the only bootstrap)
+    and return freshly-issued auth headers for that administrator."""
+    await register_and_login(client, email)
+    factory = app.state.session_factory
+    async with factory() as session:
+        from sqlalchemy import select
+
+        result = await session.execute(select(UserModel).where(UserModel.email == email))
+        user = result.scalar_one()
+        user.role = ROLE_PLATFORM_ADMIN
+        session.add(user)
+        await session.commit()
+    # Fresh login: the role is read from the database on every request, so a
+    # new token is issued for clarity even though the old one would also pass.
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "Password123!"}
+    )
+    assert login.status_code == 200, login.text
+    token = login.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture
 async def auth_headers(client: AsyncClient) -> dict:
     return await register_and_login(client, "user1@example.com")
+
+
+@pytest.fixture
+async def platform_admin_headers(app, client: AsyncClient) -> dict:
+    """Authenticated platform administrator, provisioned out-of-band."""
+    return await provision_platform_admin(app, client, "platform-admin@example.com")

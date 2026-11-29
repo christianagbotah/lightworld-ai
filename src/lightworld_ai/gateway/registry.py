@@ -34,10 +34,17 @@ def build_chat_provider(settings: Settings) -> ChatProvider:
         return provider
     if settings.chat_provider == _OPENAI_COMPAT:
         # Optional path: explicit configuration required; never the default.
+        # P0-C: additionally requires the explicit independent-verification
+        # flag; without it the external provider cannot be built at all.
         from lightworld_ai.gateway.external import OpenAICompatibleChatProvider
 
         if not settings.external_provider_configured:
             raise ValueError("external provider selected but not configured")
+        if not settings.external_inference_verified:
+            raise ValueError(
+                "external provider selected but external inference is not "
+                "independently verified; refusing to build"
+            )
         return OpenAICompatibleChatProvider(
             base_url=settings.external_chat_url or "",
             api_key=settings.external_chat_key or "",

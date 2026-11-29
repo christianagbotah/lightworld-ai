@@ -20,19 +20,12 @@ from lightworld_ai.gateway.base import (
     DoneEvent,
     RetrievedChunk,
 )
+from lightworld_ai.text_contract import ABSTENTION_TEMPLATE, SYNTHETIC_CAUTION
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _TOKEN = re.compile(r"[\w']+", re.UNICODE)
 
-_SYNTHETIC_CAUTION = (
-    "Note: these passages are synthetic fixtures for development and are not "
-    "verified Ghanaian data."
-)
-
-_ABSTAIN_TEMPLATE = (
-    "I do not have an approved source to answer that yet. "
-    "No grounded answer was produced for this question."
-)
+_ABSTAIN_TEMPLATE = ABSTENTION_TEMPLATE
 
 
 def _tokens(text: str) -> list[str]:
@@ -89,11 +82,20 @@ class DeterministicChatProvider(ChatProvider):
     def __init__(self, max_sentences_per_chunk: int = 2) -> None:
         self._max_sentences = max_sentences_per_chunk
 
-    def compose(self, question: str, context: list[RetrievedChunk]) -> tuple[str, bool]:
-        """Build the full answer text deterministically."""
+    def compose(
+        self, question: str, context: list[RetrievedChunk]
+    ) -> tuple[str, bool, list[tuple[RetrievedChunk, list[str]]]]:
+        """Build the full answer text deterministically.
+
+        Returns (answer, grounded, evidence) where evidence is the list of
+        (chunk, supporting_sentences) pairs the answer is composed from.
+        Grounded is derived from ACTUAL EVIDENCE USAGE: at least one passage
+        sentence overlapping the query. The mere existence of retrieved
+        context never yields grounded=True (P0-C correction).
+        """
         selected = _select_passages(context, question, self._max_sentences)
         if not selected:
-            return _ABSTAIN_TEMPLATE, False
+            return _ABSTAIN_TEMPLATE, False, []
 
         passages: list[str] = []
         for _chunk, sentences in selected:
@@ -101,8 +103,8 @@ class DeterministicChatProvider(ChatProvider):
                 passages.append(sentence)
         answer = "Based on approved sources: " + " ".join(passages)
         if any(chunk.source.synthetic for chunk, _ in selected):
-            answer = answer + " " + _SYNTHETIC_CAUTION
-        return answer, True
+            answer = answer + " " + SYNTHETIC_CAUTION
+        return answer, True, selected
 
     async def generate(
         self,
@@ -110,16 +112,15 @@ class DeterministicChatProvider(ChatProvider):
         context: list[RetrievedChunk],
         history: list[tuple[str, str]],
     ) -> AsyncIterator[DeltaEvent | CitationEvent | DoneEvent]:
-        answer, grounded = self.compose(question, context)
+        answer, grounded, selected = self.compose(question, context)
         message_id = str(uuid.uuid4())
 
         citations: list[CitationEvent] = []
         if grounded:
-            seen_sources: set[str] = set()
-            for chunk in context:
-                if chunk.source_id in seen_sources:
-                    continue
-                seen_sources.add(chunk.source_id)
+            # P0-C: citations map ONLY to the passages that actually
+            # contributed supporting sentences; the excerpt is the exact
+            # supporting text drawn from the retrieved chunk.
+            for chunk, sentences in selected:
                 citations.append(
                     CitationEvent(
                         index=len(citations) + 1,
@@ -129,7 +130,7 @@ class DeterministicChatProvider(ChatProvider):
                         url=chunk.source.url,
                         license_reference=chunk.source.license_reference,
                         synthetic=chunk.source.synthetic,
-                        excerpt=chunk.content[:240],
+                        excerpt=(" ".join(sentences))[:240],
                         score=round(chunk.score, 4),
                         content_version=chunk.source.content_version,
                         refreshed_at=chunk.source.refreshed_at,
