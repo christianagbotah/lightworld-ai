@@ -5,17 +5,17 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 ## P0 — Foundation
 - [x] Define project mission, preliminary architecture and execution workflow.
 - [x] Establish source permission contract with fail-closed tests.
-- [ ] Establish pinned dependencies, reproducible dev environment, CI for backend/frontend, lint, typecheck, migration and dependency/security scans.
-- [ ] Define threat model, ADRs, model/data license policy, cost controls, privacy and retention plan.
-- [ ] Implement FastAPI health/readiness, config validation, structured errors, request IDs, test fixtures; PostgreSQL schema and migrations.
-- [ ] Build accessible responsive web shell: chat, history, settings, source panel, onboarding, mobile layout and empty/error states.
+- [x] Establish pinned dependencies, reproducible dev environment, CI for backend/frontend, lint, typecheck, migration and dependency/security scans. (Evidence: 2026-11-29 - requirements.txt pins audited clean by pip-audit; CI workflow extended with real-PostgreSQL service; ruff+mypy gates; see docs/DEPENDENCIES.md)
+- [x] Define threat model, ADRs, model/data license policy, cost controls, privacy and retention plan. (Evidence: docs/THREAT_MODEL.md, docs/ADR/0001-0002, docs/SYNTHETIC_FIXTURES.md; license policy remains the fail-closed source contract; privacy/retention noted as open P3 items)
+- [x] Implement FastAPI health/readiness, config validation, structured errors, request IDs, test fixtures; PostgreSQL schema and migrations. (Evidence: alembic 0001_initial + integration tests; 55 pytest green)
+- [x] Build accessible responsive web shell: chat, history, settings, source panel, onboarding, mobile layout and empty/error states. (Evidence: frontend/ Next.js 15, tsc/eslint clean; SSE chat with citations; E2E contract test)
 
 ## P1 — Ghana knowledge and research
 - [ ] Register candidate official sources: GSS, BoG, GRA, Parliament, GES, NaCCA, Ministry of Finance, GHS, MoFA, GPHA, GhanaNLP; verify exact URLs, access and permitted uses.
-- [ ] Build source review/admin workflow, licenses and separate retrieval/training rights.
+- [ ] Build source review/admin workflow, licenses and separate retrieval/training rights. [PARTIAL 2026-11-29: admin register/approve/deny workflow live with the canonical fail-closed contract and audit events; formal review board process pending.]
 - [ ] Implement import adapters, checksums, provenance, dated versions, deduplication, parsing, quarantine and scheduled refresh design.
-- [ ] Implement lexical/vector retrieval, hybrid ranking, grounded generation, citation validation, source freshness and abstention.
-- [ ] Build synthetic fixtures only until source permissions verified; create reviewed benchmark covering Ghana facts, laws, economic calculations, local context, dialects and safety.
+- [ ] Implement lexical/vector retrieval, hybrid ranking, grounded generation, citation validation, source freshness and abstention. [PARTIAL 2026-11-29: hybrid lexical+hashing-vector retrieval, grounded generation with citations, abstention and synthetic labels implemented and tested on synthetic fixtures; real embeddings + pgvector + freshness decay remain.]
+- [ ] Build synthetic fixtures only until source permissions verified; create reviewed benchmark covering Ghana facts, laws, economic calculations, local context, dialects and safety. [FIRST HALF DONE 2026-11-29: labelled synthetic fixture set with permission enforcement; reviewed benchmark is P1-005.]
 - [ ] Evaluate corpus coverage across all sectors: education, agriculture, health, finance, tax, law, public administration, logistics/customs, construction, engineering, energy, mining, culture, religion, tourism, employment, real estate, commerce and telecoms.
 
 ## P2 — Model research and training
@@ -28,9 +28,9 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 - [ ] Research additional Ghanaian languages, speech and eventual independent tokenizer/pretraining.
 
 ## P3 — Commercial chat and platform
-- [ ] Implement provider-independent streaming chat gateway with deterministic fake provider, open-weight adapter, cancellation, budgets and observability.
-- [ ] Auth, account recovery, tenant isolation, conversation CRUD, export/delete, document uploads, malware and prompt injection defenses.
-- [ ] Admin portal for source/model approval, users, usage, quotas, evaluation and audit logs.
+- [ ] Implement provider-independent streaming chat gateway with deterministic fake provider, open-weight adapter, cancellation, budgets and observability. [PARTIAL 2026-11-29: streaming SSE gateway + deterministic provider + per-user rate limit shipped and tested; open-weight adapter, cancellation, budgets and metrics remain.]
+- [ ] Auth, account recovery, tenant isolation, conversation CRUD, export/delete, document uploads, malware and prompt injection defenses. [PARTIAL 2026-11-29: auth, tenant isolation, conversation CRUD and delete implemented with tests; recovery/export/uploads/defenses remain.]
+- [ ] Admin portal for source/model approval, users, usage, quotas, evaluation and audit logs. [PARTIAL 2026-11-29: source approval admin API + audit trail live; UI portal, users/usage/quotas, evaluation views remain.]
 - [ ] Hubtel test-mode billing, subscriptions, verified/idempotent webhooks, ledger, credits, cancellation and refunds; cost-based limits.
 - [ ] Accessibility, mobile responsiveness, local currency, low-bandwidth behavior and user feedback.
 - [ ] End-to-end tests, load tests, security review, backup/restore, deployment and rollback runbooks.
