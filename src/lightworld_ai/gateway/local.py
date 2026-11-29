@@ -23,12 +23,21 @@ binding BEFORE any traffic flows:
     independent-verification flag (``Settings.validate_runtime`` enforces
     this; see gateway/registry.py).
 
-Honesty about what is verifiable over HTTP: a standard OpenAI-compatible
-server reports the served model NAME, not a weight-file hash. The artifact
-hash therefore remains an operator-attested manifest value (recorded at
-model-registry provisioning), while the served identity is verified live.
-The attestation makes both explicit so downstream consumers can never
-confuse the two.
+Honesty about what is verifiable over HTTP (DIRECTIVE 006 Task 4): a
+standard OpenAI-compatible server reports the served model NAME, not a
+weight-file hash. This gateway therefore carries a TWO-TIER verification
+contract and refuses to blur it:
+
+  * ``verify_served_model()`` proves the NAME only (tier ``served-name``).
+  * ``verify_server_authentication()`` proves the endpoint ENFORCES its API
+    key (a live auth probe must be rejected without the key).
+  * ``verify_tokenizer_identity()`` live-checks the tokenizer ONLY when the
+    server exposes ``/v1/tokenizer``; otherwise it stays manifest-attested.
+  * The artifact hash stays ``operator-attested`` UNLESS the operator has
+    independently re-computed it from the weight files (config flag
+    ``weights_independently_verified``). A full verification report
+    (:meth:`verification_report`) states for EVERY claim which evidence
+    tier backs it - a verified served name can never upgrade the tier.
 """
 from __future__ import annotations
 
@@ -45,6 +54,12 @@ from lightworld_ai.gateway.base import (
     DoneEvent,
     RetrievedChunk,
     RuntimeAttestation,
+)
+from lightworld_ai.gateway.runtime_manifest import (
+    EvidenceTier,
+    GatewayVerificationReport,
+    VerificationCheck,
+    build_runtime_manifest,
 )
 
 LOCAL_PROVIDER_NAME = "local-open-weight"
@@ -71,20 +86,28 @@ class LocalOpenWeightGateway(ChatProvider):
         api_key: str = "",
         timeout: float = 120.0,
         served_model_alias: str | None = None,
+        tokenizer_sha256: str = "",
+        weights_independently_verified: bool = False,
+        server_authentication_required: bool = False,
     ) -> None:
         self._endpoint = endpoint.rstrip("/")
         self._identity = model_identity
         self._version = model_version
         self._artifact_sha256 = artifact_sha256
         self._tokenizer_revision = tokenizer_revision
+        self._tokenizer_sha256 = tokenizer_sha256
         self._runtime_config_sha256 = runtime_config_sha256
         self._api_key = api_key
         self._timeout = timeout
+        self._weights_independently_verified = weights_independently_verified
+        self._server_authentication_required = server_authentication_required
         # Optional alias: the identity the SERVER reports for the weights
         # (e.g. "Qwen/Qwen2.5-7B-Instruct") when the registry identity is a
         # Lightworld-local record id. Defaults to the registry identity.
         self._served_model_alias = served_model_alias or model_identity
         self._verified_identity: str | None = None
+        self._server_authentication_enforced: bool | None = None
+        self._tokenizer_identity_verified_live: bool = False
 
     async def verify_served_model(self) -> str:
         """Live pre-flight check that the endpoint serves the claimed identity.
@@ -133,6 +156,182 @@ class LocalOpenWeightGateway(ChatProvider):
     def verified_identity(self) -> str | None:
         """The identity confirmed live by the last successful verification."""
         return self._verified_identity
+
+    async def verify_server_authentication(self) -> bool:
+        """Prove the model server ENFORCES its API key (DIRECTIVE 006 Task 4).
+
+        A live probe WITHOUT credentials must be rejected (401/403) and the
+        credentialed probe must succeed. A server that answers unauthenticated
+        requests while a key is configured is reported as NOT enforcing
+        authentication - fail-closed honesty, never assumed.
+
+        With no key configured the check records ``False`` (nothing to
+        enforce) and the report says so.
+        """
+        if not self._api_key:
+            self._server_authentication_enforced = False
+            return False
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                anonymous = await client.get(f"{self._endpoint}/v1/models")
+                credentialed = await client.get(
+                    f"{self._endpoint}/v1/models",
+                    headers={"Authorization": f"Bearer {self._api_key}"},
+                )
+        except httpx.HTTPError as exc:
+            raise LocalGatewayError(
+                f"local inference endpoint {self._endpoint} unreachable during "
+                f"the authentication probe: {exc}"
+            ) from exc
+        enforced = (
+            anonymous.status_code in (401, 403)
+            and credentialed.status_code == 200
+        )
+        self._server_authentication_enforced = enforced
+        return enforced
+
+    async def verify_tokenizer_identity(self) -> tuple[bool, str]:
+        """Live tokenizer identity check when the server exposes it.
+
+        ``GET {endpoint}/v1/tokenizer`` (a Lightworld serving convention) is
+        expected to report ``{"revision": ..., "sha256": ...}``. When the
+        endpoint is absent (404) the result is honest: the tokenizer stays
+        manifest-attested and is NOT live-verified.
+
+        Returns (verified_live, detail).
+        """
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                response = await client.get(
+                    f"{self._endpoint}/v1/tokenizer", headers=headers
+                )
+        except httpx.HTTPError as exc:
+            raise LocalGatewayError(
+                f"local inference endpoint {self._endpoint} unreachable during "
+                f"the tokenizer identity probe: {exc}"
+            ) from exc
+        if response.status_code == 404:
+            self._tokenizer_identity_verified_live = False
+            return False, (
+                "server does not expose /v1/tokenizer; tokenizer identity "
+                "remains manifest-attested"
+            )
+        try:
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LocalGatewayError(
+                f"tokenizer identity probe returned an unreadable response: {exc}"
+            ) from exc
+        revision = str(payload.get("revision", ""))
+        sha256_value = str(payload.get("sha256", ""))
+        matches = revision == self._tokenizer_revision and (
+            not self._tokenizer_sha256 or sha256_value.lower() == self._tokenizer_sha256
+        )
+        self._tokenizer_identity_verified_live = matches
+        if not matches:
+            raise LocalGatewayError(
+                "server-reported tokenizer identity does not match the bound "
+                f"manifest (revision {revision!r} vs {self._tokenizer_revision!r}); "
+                "refusing to serve"
+            )
+        return True, "live tokenizer identity matched the manifest"
+
+    def verification_report(self) -> GatewayVerificationReport:
+        """The explicit two-tier evidence report (DIRECTIVE 006 Task 4).
+
+        Every claim carries its evidence tier. The served-name check and the
+        weight-artifact verification are DIFFERENT lines; the report computes
+        its honesty statement instead of asserting it.
+        """
+        report = GatewayVerificationReport(
+            model_identity=self._identity,
+            served_name_verified=self._verified_identity is not None,
+            served_names=[self._served_model_alias]
+            if self._verified_identity is not None
+            else [],
+            artifact_sha256=self._artifact_sha256,
+            tokenizer_revision=self._tokenizer_revision,
+            tokenizer_identity_verified_live=self._tokenizer_identity_verified_live,
+            server_authentication_enforced=bool(self._server_authentication_enforced),
+            weights_independently_verified=self._weights_independently_verified,
+        )
+        report.checks.append(
+            VerificationCheck(
+                claim="served model name matched the bound identity",
+                tier=EvidenceTier.SERVED_NAME,
+                passed=self._verified_identity is not None,
+                detail=(
+                    f"live /v1/models reported {self._verified_identity!r}"
+                    if self._verified_identity is not None
+                    else "no successful live verification yet"
+                ),
+            )
+        )
+        report.checks.append(
+            VerificationCheck(
+                claim="weight artifact sha256 matches the trusted manifest",
+                tier=(
+                    EvidenceTier.INDEPENDENTLY_VERIFIED
+                    if self._weights_independently_verified
+                    else EvidenceTier.OPERATOR_ATTESTED
+                ),
+                passed=True,
+                detail=(
+                    "operator independently re-computed the artifact hash from "
+                    "the weight files"
+                    if self._weights_independently_verified
+                    else "hash recorded from the provisioning manifest; NOT "
+                    "re-computed from the served weights by this platform"
+                ),
+            )
+        )
+        report.checks.append(
+            VerificationCheck(
+                claim="tokenizer identity",
+                tier=EvidenceTier.SERVED_NAME
+                if self._tokenizer_identity_verified_live
+                else EvidenceTier.OPERATOR_ATTESTED,
+                passed=True,
+                detail=(
+                    "live-verified against /v1/tokenizer"
+                    if self._tokenizer_identity_verified_live
+                    else "manifest-attested revision (server exposes no "
+                    "tokenizer endpoint or probe not run)"
+                ),
+            )
+        )
+        report.checks.append(
+            VerificationCheck(
+                claim="model server enforces API authentication",
+                tier=EvidenceTier.SERVED_NAME,
+                passed=bool(self._server_authentication_enforced),
+                detail=(
+                    "unauthenticated probe rejected; credentialed probe accepted"
+                    if self._server_authentication_enforced
+                    else "no key configured or probe not run"
+                ),
+            )
+        )
+        return report
+
+    def runtime_manifest(self) -> dict[str, object]:
+        """The reproducible runtime manifest for this binding."""
+        manifest = build_runtime_manifest(
+            model_identity=self._identity,
+            model_version=self._version,
+            artifact_sha256=self._artifact_sha256,
+            tokenizer_revision=self._tokenizer_revision,
+            tokenizer_sha256=self._tokenizer_sha256,
+            runtime_config_sha256=self._runtime_config_sha256,
+            endpoint=self._endpoint,
+            served_model_alias=self._served_model_alias,
+            server_authentication_required=self._server_authentication_required
+            or bool(self._api_key),
+            weights_independently_verified=self._weights_independently_verified,
+        )
+        return {**manifest.to_dict(), "manifest_sha256": manifest.manifest_sha256()}
 
     def binding_tuple(self) -> dict[str, str]:
         """The full identity tuple this gateway is bound to."""

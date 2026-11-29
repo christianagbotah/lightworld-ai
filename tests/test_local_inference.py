@@ -498,20 +498,30 @@ class TestTrainingExecuteRoute:
                 headers = await _promote_and_login(
                     app, session, client, "train-admin@example.com"
                 )
+                # DIRECTIVE 006 Task 4: the platform-wide execution
+                # authorization gate fires FIRST (no runtime is configured
+                # either, but authorization is the outermost fail-closed
+                # gate - no submission path is reachable without it).
                 response = await client.post(
                     "/api/v1/admin/research/training/execute",
                     json={
                         "model_id": "train-model",
                         "dataset_id": "train-dataset",
                         "plan": {"method": "qlora", "r": "16"},
+                        "authorized_by": "operator@lightworld.local",
+                        "authorization_scope": "adapter-training:train-model:train-dataset",
                     },
                     headers=headers,
                 )
             assert response.status_code == 200, response.text
             body = response.json()
             assert body["status"] == "refused"
-            assert body["code"] == "no_local_training_runtime"
-            assert "No training claim is made" in body["detail"]
+            assert body["code"] == "training_manifest_rejected"
+            assert any(
+                "LIGHTWORLD_TRAINING_EXECUTION_AUTHORIZED" in reason
+                for reason in body["reasons"]
+            )
+            assert "no training claim is made" in body["detail"].lower()
 
             audits = (
                 await session.execute(
@@ -521,6 +531,41 @@ class TestTrainingExecuteRoute:
                 )
             ).scalars().all()
             assert audits and audits[-1].detail["operator"] == "train-admin@example.com"
+
+    async def test_authorized_but_no_runtime_refused(self) -> None:
+        """DIRECTIVE 006 Task 4: with execution authorized and the manifest
+        valid, a MISSING runtime still refuses with no_local_training_runtime
+        (the DIRECTIVE 005 refusal code and semantics preserved)."""
+        from httpx import ASGITransport, AsyncClient
+        from tests.conftest import make_app_session, register_and_login
+
+        async with make_app_session() as (app, session):
+            await self._setup(app, session)
+            app.state.settings.training_execution_authorized = True
+            transport = ASGITransport(app=app)
+            async with AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as client:
+                await register_and_login(client, "train-admin2@example.com")
+                headers = await _promote_and_login(
+                    app, session, client, "train-admin2@example.com"
+                )
+                response = await client.post(
+                    "/api/v1/admin/research/training/execute",
+                    json={
+                        "model_id": "train-model",
+                        "dataset_id": "train-dataset",
+                        "plan": {"method": "qlora", "r": "16"},
+                        "authorized_by": "operator@lightworld.local",
+                        "authorization_scope": "adapter-training:train-model:train-dataset",
+                    },
+                    headers=headers,
+                )
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["status"] == "refused"
+            assert body["code"] == "no_local_training_runtime"
+            assert "No training claim is made" in body["detail"]
 
     async def test_submitted_with_configured_runtime(self) -> None:
         from httpx import ASGITransport, AsyncClient
@@ -533,6 +578,8 @@ class TestTrainingExecuteRoute:
                 await self._setup(app, session)
                 # Configure the training runtime on the live app settings.
                 app.state.settings.local_training_url = server.url
+                # DIRECTIVE 006 Task 4: explicit execution authorization.
+                app.state.settings.training_execution_authorized = True
                 transport = ASGITransport(app=app)
                 async with AsyncClient(
                     transport=transport, base_url="http://testserver"
@@ -547,6 +594,11 @@ class TestTrainingExecuteRoute:
                             "model_id": "train-model",
                             "dataset_id": "train-dataset",
                             "plan": {"method": "qlora", "r": "16"},
+                            "max_gpu_hours": 4,
+                            "max_memory_gb": 64,
+                            "authorized_by": "operator@lightworld.local",
+                            "authorization_scope": "adapter-training:train-model:train-dataset",
+                            "authorization_note": "approved research run",
                         },
                         headers=headers,
                     )
@@ -557,6 +609,12 @@ class TestTrainingExecuteRoute:
                 # The manifest reached the training runtime bound to the model.
                 assert server.jobs and server.jobs[0]["model_id"] == "train-model"
                 assert server.jobs[0]["model_artifact_sha256"] == _HEX64
+                # The validated manifest + its reproducible hash travelled
+                # with the job (the runtime cannot silently widen it).
+                assert "manifest_sha256" in server.jobs[0]
+                assert server.jobs[0]["manifest"]["authorization"][
+                    "authorized_by"
+                ] == "operator@lightworld.local"
 
                 audits = (
                     await session.execute(
@@ -604,6 +662,8 @@ class TestTrainingExecuteRoute:
                         "model_id": "train-model-2",
                         "dataset_id": "retrieval-only-dataset",
                         "plan": {"method": "lora", "r": "8"},
+                        "authorized_by": "operator@lightworld.local",
+                        "authorization_scope": "adapter-training:train-model-2",
                     },
                     headers=headers,
                 )

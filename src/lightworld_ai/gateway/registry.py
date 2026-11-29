@@ -72,6 +72,13 @@ def build_chat_provider(settings: Settings) -> ChatProvider:
             runtime_config_sha256=settings.local_runtime_config_sha256 or "",
             api_key=settings.local_inference_key,
             served_model_alias=settings.local_served_model_alias,
+            # DIRECTIVE 006 Task 4: two-tier weight evidence + tokenizer
+            # content hash + server-authentication expectation.
+            tokenizer_sha256=settings.local_tokenizer_sha256 or "",
+            weights_independently_verified=bool(
+                settings.weights_independently_verified
+            ),
+            server_authentication_required=bool(settings.local_inference_key),
         )
     raise ValueError(f"unknown chat provider: {settings.chat_provider}")
 

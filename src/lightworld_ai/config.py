@@ -49,10 +49,23 @@ class Settings(BaseSettings):
     local_runtime_config_sha256: str | None = None
     local_inference_key: str = Field(default="")
     local_served_model_alias: str | None = None
+    # DIRECTIVE 006 Task 4: TWO-TIER weight evidence. The artifact/tokenizer
+    # hashes recorded at provisioning are OPERATOR-ATTESTED; only this flag
+    # - set after an operator independently re-computed the artifact hash
+    # from the weight files - upgrades the evidence to independently
+    # verified. A verified SERVED MODEL NAME can never set it.
+    weights_independently_verified: bool = Field(default=False)
+    local_tokenizer_sha256: str | None = None
     # DIRECTIVE 005 Task 4: adapter-training execution runtime. ABSENT by
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.
     local_training_url: str | None = None
+    # DIRECTIVE 006 Task 4: explicit execution authorization + resource caps
+    # for training jobs. Disabled by default; resource caps bound every
+    # validated training manifest regardless of the runtime's own limits.
+    training_execution_authorized: bool = Field(default=False)
+    training_max_gpu_hours: float = Field(default=24.0, gt=0)
+    training_max_memory_gb: float = Field(default=256.0, gt=0)
     # DIRECTIVE 006 Task 1: configurable secure email delivery. The
     # development console mailer is the default (it logs links; nothing is
     # transmitted). A real SMTP mailer requires the FULL configuration below

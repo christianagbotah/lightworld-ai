@@ -124,18 +124,27 @@ class LocalInferenceVerifyRequest(BaseModel):
 
 
 class TrainingExecuteRequest(BaseModel):
-    """DIRECTIVE 005 Task 4: adapter-training execution interface.
+    """DIRECTIVE 005 Task 4 + DIRECTIVE 006 Task 4: adapter-training
+    execution interface.
 
     Requests adapter training of a REGISTERED, artifact-hashed model on a
     REGISTERED dataset with TRAINING rights, pinned by a reproducible plan
-    manifest. Execution is fail-closed: without a configured+verified local
-    training runtime the request is REFUSED and audited - no training is
+    manifest plus EXPLICIT EXECUTION AUTHORIZATION and bounded resource
+    limits. Execution is fail-closed: without a configured+verified local
+    training runtime AND the operator authorization flag AND a valid per-job
+    authorization block, the request is REFUSED and audited - no training is
     ever claimed without an executed, evidenced job.
     """
 
     model_id: str = Field(min_length=3, max_length=64)
     dataset_id: str = Field(min_length=3, max_length=64)
     plan: dict[str, str] = Field(default_factory=dict)
+    # DIRECTIVE 006 Task 4: resource limits + explicit authorization.
+    max_gpu_hours: float = Field(default=24.0, gt=0)
+    max_memory_gb: float = Field(default=256.0, gt=0)
+    authorized_by: str = Field(min_length=3, max_length=255)
+    authorization_scope: str = Field(min_length=3, max_length=255)
+    authorization_note: str = Field(default="", max_length=512)
 
 
 @router.get("/datasets")
@@ -911,7 +920,82 @@ async def execute_training(
             ),
         )
 
-    training_url = request.app.state.settings.local_training_url
+    # DIRECTIVE 006 Task 4: validated training manifest with resource caps
+    # and EXPLICIT EXECUTION AUTHORIZATION before any submission.
+    settings = request.app.state.settings
+    from lightworld_ai.research.training_manifest import (
+        ExecutionAuthorization,
+        ResourceLimits,
+        TrainingManifest,
+        validate_training_manifest,
+    )
+
+    try:
+        manifest = TrainingManifest(
+            job_name=f"adapter:{model.model_id}:{dataset.dataset_id}",
+            base_model_id=model.model_id,
+            base_model_version=model.version,
+            base_model_artifact_sha256=model.artifact_sha256,
+            dataset_id=dataset.dataset_id,
+            dataset_version=dataset.version,
+            dataset_artifact_sha256=dataset.artifact_sha256,
+            adapter_name=f"adapter-{model.model_id[:24]}-{dataset.dataset_id[:24]}",
+            learning_rate=float(body.plan.get("learning_rate", "0.0001")),
+            batch_size=int(body.plan.get("batch_size", "8")),
+            max_steps=int(body.plan.get("max_steps", "1000")),
+            resource_limits=ResourceLimits(
+                max_gpu_hours=body.max_gpu_hours,
+                max_memory_gb=body.max_memory_gb,
+                max_steps=int(body.plan.get("max_steps", "1000")),
+            ),
+            authorization=ExecutionAuthorization(
+                authorized_by=body.authorized_by,
+                scope=body.authorization_scope,
+                note=body.authorization_note,
+            ),
+            extra_config=dict(body.plan),
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=f"training manifest invalid: {exc}",
+        ) from exc
+    ok, reasons = validate_training_manifest(
+        manifest,
+        dataset_permits_training=True,  # enforced above via permitted_uses
+        dataset_recorded_sha256=dataset.artifact_sha256,
+        model_recorded_sha256=model.artifact_sha256,
+        execution_authorized_globally=settings.training_execution_authorized,
+    )
+    if not ok:
+        session.add(
+            AuditEventModel(
+                tenant_id=None,
+                actor="training-execute",
+                action="training.execute.refused",
+                detail={
+                    "model_id": model.model_id,
+                    "dataset_id": dataset.dataset_id,
+                    "operator": admin.email,
+                    "reasons": reasons,
+                },
+            )
+        )
+        await session.commit()
+        return {
+            "status": "refused",
+            "code": "training_manifest_rejected",
+            "model_id": model.model_id,
+            "dataset_id": dataset.dataset_id,
+            "reasons": reasons,
+            "detail": (
+                "The training manifest failed fail-closed validation "
+                "(binding, permissions, resource caps or explicit execution "
+                "authorization). Nothing was submitted; no training claim is made."
+            ),
+        }
+
+    training_url = settings.local_training_url
     if not training_url:
         session.add(
             AuditEventModel(
@@ -951,6 +1035,10 @@ async def execute_training(
                     "dataset_version": dataset.version,
                     "plan": body.plan,
                     "requested_by": admin.email,
+                    # DIRECTIVE 006 Task 4: the validated manifest travels
+                    # with the job so the runtime cannot silently widen it.
+                    "manifest": manifest.to_dict(),
+                    "manifest_sha256": manifest.manifest_sha256(),
                 },
             )
             response.raise_for_status()
