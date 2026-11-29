@@ -107,3 +107,33 @@ pip install -r requirements.txt
 bash scripts/verify_all.sh          # all gates, no GitHub minutes
 VERIFY_BUILD=1 bash scripts/verify_all.sh   # includes the frontend build
 ```
+
+---
+
+## DIRECTIVE 004 corrections (2026-11-29, second independent-review round)
+
+The reviewer verified the DIRECTIVE 003 corrections on GitHub and raised
+four new blocking findings (PR #2 comment at 88969f1, PR #4 comment at
+889ea84). All are implemented, tested and pushed.
+
+| Finding | Correction | Evidence |
+|---|---|---|
+| Deterministic provider runs could be attributed to unrelated registered weights | Runtime attestation (`ChatProvider.attestation()` -> `RuntimeAttestation`); evaluation binds ONLY to the attested identity + implementation hash, matched against the model record BEFORE anything executes; coded `BindingError` refusals (unrelated weights, spoofed identity, retired model, non-live dataset, malformed hash, mismatched experiment, scope mismatch); benchmark content hashes + scopes on every run | tests/test_research_integrity.py (12 binding regressions) |
+| Synthetic-only benchmark could be linked to a caller-labelled non-synthetic dataset for production | Scope mismatch refused at binding time; production requires the platform flag (default OFF), verified-only scope, verified dataset, typed verified-subset metrics, and dataset version/hash/status/rights re-checks at decision time; invalid attempts never mutate a legitimate model's status; verified dataset eligibility derived from approved non-synthetic sources; dataset versions immutable | tests/test_production_qualification.py (16 tests) |
+| Raw DeltaEvents yielded before the citation guard; rejected content persisted/confirmed merely with grounded=false | Deltas are explicitly `provisional`; the guard validates the FULL terminal content (evidence support, citations, bounded output, delta/final consistency) BEFORE finalization; rejected drafts replaced with a server-generated withheld-answer notice (+ synthetic caution), withdrawn via the `replaced` frame, never persisted as factual, audited; clean abstentions preserved | tests/test_stream_answer_integrity.py (7 tests incl. malicious-provider E2E) |
+| Disconnect-after-commit could create a duplicate interrupted message | Completion flag set immediately after the DB commit, before the first post-commit yield | unit + real-PostgreSQL regressions (tests/integration/test_postgres_reliability.py) |
+| evaluate_gates cast nested LumiBench metrics to float | Typed metrics schema per benchmark: nested metrics projected, bookkeeping counters filtered, production gates read the VERIFIED subset, missing metrics fail closed, no casts/exceptions | TestTypedMetricsGates |
+| verify_all.sh allowed silent skips; no genuine browser E2E; no frontend audit | `VERIFY_STRICT=1` (skipped mandatory gates FAIL); genuine browser-to-FastAPI E2E (real uvicorn subprocess + real Chromium, 3 tests); bun audit gate (found + fixed 2 HIGH PostCSS advisories) | scripts/verify_all.sh, tests/browser |
+| Research line duplication risk | PR #3 tools preserved verbatim (`research/lumi_lab/v1/`, 29 own tests green); verified results ingest into the CENTRAL registry via the hash-chain-verified contribution gate; the smoke result recorded as the NEGATIVE held-out result it is; external runs never promote | tests/test_research_contrib.py (11 tests) |
+
+Strict release verification (executed 2026-11-29):
+`VERIFY_STRICT=1 scripts/verify_all.sh` -> **11 gates PASS, 0 FAIL, 0 SKIP**
+(backend-tests, postgres-integration, frontend-typecheck, frontend-lint,
+frontend-build, backend-dependency-audit, frontend-dependency-audit,
+security-regressions, browser-e2e, ruff, mypy). Totals: 208 backend tests,
+9/9 real-PostgreSQL integration tests, 3/3 genuine browser E2E tests.
+
+Honesty statements (unchanged): no model trained (the ingested smoke is an
+18,125-parameter negative held-out experiment); no verified Ghanaian data;
+no GPU/paid services; external inference still disabled; production
+promotion still flag-disabled; GitHub Actions not executed (budget).

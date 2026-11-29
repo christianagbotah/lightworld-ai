@@ -176,3 +176,76 @@ Actions minutes were purchased (the budget restriction stands).
 Standing owner instruction now in force: every completed increment is
 committed and pushed to GitHub immediately. The Git bundle and source
 archives under the download directory remain as redundancy.
+
+## 2026-11-29 - DIRECTIVE 004 (independent-review corrections, second round)
+
+The reviewer verified the DIRECTIVE 003 corrections on GitHub and provided
+four new blocking findings (PR #2 comment at 88969f1, PR #4 comment at
+889ea84). All are implemented, tested and pushed.
+
+### Implemented and verified (both branches; ADR 0003)
+
+1. **Runtime-attested evaluation binding (004-A)**:
+   `ChatProvider.attestation()` -> `RuntimeAttestation` (identity,
+   implementation sha256, kind, version, tokenizer). Evaluation binds ONLY
+   to the attested identity: the model record must declare the same
+   `runtime_identity` and carry the same artifact hash, verified BEFORE any
+   benchmark case executes (`research/binding.py`, coded `BindingError`s:
+   unrelated weights, spoofed identity, retired model, non-live dataset,
+   malformed hash, mismatched experiment, scope mismatch). Benchmark content
+   hashes + scopes recorded on every run. A deterministic run can now
+   structurally never be attributed to unrelated registered weights.
+2. **Fail-closed streaming answer integrity (004-C)**: deltas are explicit
+   `provisional: true`; the guard validates the full terminal content
+   (evidence support, citations, bounded output) plus delta/terminal
+   consistency BEFORE finalization; rejected drafts are replaced with a
+   server-generated withheld-answer notice (+ synthetic caution), withdrawn
+   via the `replaced` frame, never persisted as factual, audited as
+   `chat.answer_replaced`; clean abstentions preserved; malicious-provider
+   end-to-end test green.
+3. **Disconnect-after-commit fix (004-D)**: completion flag set immediately
+   after the DB commit, before the first post-commit yield - no duplicate
+   interrupted marker; real-PostgreSQL cancellation/concurrency/persistence
+   regressions (5 new integration tests, raw-SQL assertions).
+4. **Production qualification (004-B)**: `production_promotion_enabled`
+   flag (default false, fail-closed); verified-only scope + verified
+   dataset + verified-subset typed metrics required; dataset
+   version/hash/status/rights re-checked at decision time; invalid attempts
+   never mutate a legitimate model's status; verified dataset eligibility
+   derived from approved non-synthetic sources; dataset versions
+   immutable; typed nested-metrics gate schema (no float(dict) casts).
+5. **Strict release verification (004-E)**: `VERIFY_STRICT=1` -
+   skipped mandatory gates are failures; genuine browser-to-FastAPI E2E
+   (real uvicorn subprocess + real Chromium, 3 tests); frontend
+   dependency audit added (found and fixed 2 HIGH PostCSS advisories via
+   `postcss@8.5.34` resolution).
+6. **Research consolidation (004-F)**: the independent research line
+   preserved verbatim (`research/lumi_lab/v1/`, its 29 tool tests still
+   pass); verified results ingest into the CENTRAL registry through a
+   hash-chain-verified contribution gate; the smoke result is recorded as
+   the NEGATIVE held-out result it is (0/20); externally executed runs can
+   never promote any model.
+
+### Branch state (pushed and verified with ls-remote)
+
+- `feat/p0-foundation-grounded-chat` 320a600 (P0 + chat-integrity fixes,
+  cherry-picked so PR #2 carries them): 103 backend tests green.
+- `feat/p1-research-foundation` d7546a4 (rebased onto 320a600; the
+  duplicated patch was dropped by the rebase): 208 backend tests, 9/9
+  real-PostgreSQL integration tests, 3/3 genuine browser E2E tests,
+  `VERIFY_STRICT=1 scripts/verify_all.sh` -> 11 gates PASS / 0 FAIL / 0
+  SKIP (backend-tests, postgres-integration, frontend-typecheck,
+  frontend-lint, frontend-build, backend-dependency-audit,
+  frontend-dependency-audit, security-regressions, browser-e2e, ruff,
+  mypy).
+- PR #2 (chat pipeline corrections) and PR #4 (research stack) updated;
+  PR #3 remains the untouched original independent research line.
+
+### Honest limits (unchanged)
+
+No verified Ghanaian data ingested; every corpus artifact remains a
+labelled synthetic fixture; no model trained (the ingested smoke result is
+an 18,125-parameter negative held-out experiment, not a capability claim);
+no GPU or paid service touched; external inference remains disabled;
+production promotion remains flag-disabled; no deployment. GitHub Actions
+not executed (budget); no CI minutes purchased.
