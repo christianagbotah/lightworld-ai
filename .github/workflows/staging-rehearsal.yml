@@ -112,11 +112,11 @@ jobs:
         run: |
           REG=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/register \
             -H 'Content-Type: application/json' \
-            -d '{"email":"rehearsal@example.invalid","password":"Rehearsal-Passw0rd!","display_name":"Rehearsal"}')
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!","display_name":"Rehearsal"}')
           echo "$REG"
           TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"rehearsal@example.invalid","password":"Rehearsal-Passw0rd!"}' \
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!"}' \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
           curl -fsS http://127.0.0.1:8000/api/v1/workspaces -H "Authorization: Bearer $TOKEN" >/dev/null
           echo "TOKEN=$TOKEN" >> "$GITHUB_ENV"
@@ -142,7 +142,7 @@ jobs:
             docker exec -i "$PG_CONTAINER" psql -U lightworld -d lightworld -q
           curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"rehearsal@example.invalid","password":"Rehearsal-Passw0rd!"}' >/dev/null
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!"}' >/dev/null
           echo "restore verified: pre-backup credentials authenticate against the restored database"
 
       - name: Frontend connectivity (network bindings)
