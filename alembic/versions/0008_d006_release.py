@@ -16,8 +16,8 @@ Revision ID: 0008_d006
 Revises: 0007_commerce
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0008_d006"
 down_revision = "0007_commerce"
@@ -69,7 +69,12 @@ def upgrade() -> None:
         sa.Column("amount_ghs", sa.Float(), nullable=False, server_default="0"),
         sa.Column("currency", sa.String(8), nullable=False, server_default="GHS"),
         sa.Column("status", sa.String(16), nullable=False, server_default="pending"),
-        sa.Column("settlement_verified", sa.Boolean(), nullable=False, server_default=sa.text("false")),
+        sa.Column(
+            "settlement_verified",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.text("false"),
+        ),
         sa.Column("settlement_channel", sa.String(32), nullable=False, server_default=""),
         sa.Column("settlement_evidence", sa.JSON(), nullable=False),
         sa.Column("status_history", sa.JSON(), nullable=False),
@@ -120,7 +125,12 @@ def upgrade() -> None:
         sa.Column("sha256", sa.String(64), nullable=False),
         sa.Column("status", sa.String(16), nullable=False, server_default="ready"),
         sa.Column("quarantine_reason", sa.String(512), nullable=False, server_default=""),
-        sa.Column("scan_performed", sa.Boolean(), nullable=False, server_default=sa.text("false")),
+        sa.Column(
+            "scan_performed",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.text("false"),
+        ),
         sa.Column("scan_clean", sa.Boolean(), nullable=True),
         sa.Column("scan_detail", sa.String(512), nullable=False, server_default=""),
         sa.Column("parser_kind", sa.String(64), nullable=False, server_default=""),
