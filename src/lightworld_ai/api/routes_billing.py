@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.api.deps import AuthContext, get_current_user, get_db
+from lightworld_ai.api.deps import AuthContext, get_current_user, get_db, require_tenant_admin
 from lightworld_ai.billing.plans import CATALOG, as_plan_public, plan_for
 from lightworld_ai.billing.service import (
     active_subscription,
@@ -69,12 +69,16 @@ async def list_plans(
 
 @router.get("/subscription")
 async def get_subscription(
+    request: Request,
     user: AuthContext = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """The tenant's subscription state plus today's usage and quota."""
     row = await active_subscription(session, user.tenant_id)
-    remaining, used, quota = await quota_remaining(session, user.tenant_id)
+    remaining, used, quota = await quota_remaining(
+        session, user.tenant_id,
+        sandbox_allowed=request.app.state.settings.environment != "production",
+    )
     return {
         "subscription": _subscription_public(row),
         "usage": {"used_today": used, "quota": quota, "remaining": remaining},
@@ -85,7 +89,7 @@ async def get_subscription(
 async def subscribe_route(
     body: SubscribeRequest,
     request: Request,
-    user: AuthContext = Depends(get_current_user),
+    user: AuthContext = Depends(require_tenant_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """Activate a plan through the configured (default: offline sandbox) provider."""
@@ -93,6 +97,11 @@ async def subscribe_route(
     if plan is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, detail=f"unknown plan: {body.plan_code}"
+        )
+    if plan.price_ghs_month > 0 and request.app.state.settings.environment == "production":
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Paid subscriptions are unavailable until payment settlement is verified.",
         )
     try:
         subscription, checkout = await subscribe(
@@ -122,7 +131,7 @@ async def subscribe_route(
 
 @router.post("/cancel")
 async def cancel_route(
-    user: AuthContext = Depends(get_current_user),
+    user: AuthContext = Depends(require_tenant_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """Cancel the active subscription (quota falls back to the free tier)."""

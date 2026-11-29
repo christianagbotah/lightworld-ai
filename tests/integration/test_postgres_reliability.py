@@ -422,3 +422,42 @@ class TestPostgresPersistenceAndConcurrency:
                 tenants_b = {row[0] for row in cur.fetchall()}
         assert tenants_a and tenants_b
         assert tenants_a.isdisjoint(tenants_b), "tenant ids must never overlap"
+
+
+async def test_concurrent_quota_reservation_on_postgres(pg_reliability_app) -> None:
+    """Exactly one request can consume the last available tenant message."""
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy import select
+    from tests.conftest import register_and_login
+
+    from lightworld_ai.billing.plans import DEFAULT_PLAN
+    from lightworld_ai.billing.service import daily_usage_for, meter
+    from lightworld_ai.models import UserModel
+
+    app = pg_reliability_app
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers = await register_and_login(client, "pg-quota-reservation@example.com")
+        session_id = (
+            await client.post("/api/v1/sessions", headers=headers, json={})
+        ).json()["session_id"]
+        async with app.state.session_factory() as db:
+            user = (
+                await db.execute(
+                    select(UserModel).where(UserModel.email == "pg-quota-reservation@example.com")
+                )
+            ).scalar_one()
+            tenant_id = user.tenant_id
+            await meter(
+                db, tenant_id=tenant_id, user_id=user.id,
+                quantity=DEFAULT_PLAN.daily_chat_messages - 1,
+            )
+            await db.commit()
+        results = await asyncio.gather(*(
+            client.post(
+                "/api/v1/chat", headers=headers,
+                json={"session_id": session_id, "message": "cocoa fixture"},
+            ) for _ in range(2)
+        ))
+        assert sorted(response.status_code for response in results) == [200, 429]
+        async with app.state.session_factory() as db:
+            assert await daily_usage_for(db, tenant_id) == DEFAULT_PLAN.daily_chat_messages

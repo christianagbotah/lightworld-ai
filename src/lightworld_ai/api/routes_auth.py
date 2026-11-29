@@ -185,7 +185,7 @@ async def change_password(
 
 @router.post("/recovery/request")
 async def request_recovery(
-    body: RecoveryRequestRequest, session: AsyncSession = Depends(get_db)
+    body: RecoveryRequestRequest, request: Request, session: AsyncSession = Depends(get_db)
 ) -> dict[str, object]:
     """DIRECTIVE 005 Task 5: request a password reset link.
 
@@ -194,6 +194,11 @@ async def request_recovery(
     (hash-only) and the reset link goes through the mailer abstraction (the
     development mailer logs it; an SMTP mailer is a deployment concern).
     """
+    if request.app.state.settings.environment != "dev":
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Account recovery is not available until secure email delivery is configured.",
+        )
     await request_reset(session, body.email)
     await session.commit()
     return {
@@ -207,9 +212,14 @@ async def request_recovery(
 
 @router.post("/recovery/reset")
 async def reset_password(
-    body: RecoveryResetRequest, session: AsyncSession = Depends(get_db)
+    body: RecoveryResetRequest, request: Request, session: AsyncSession = Depends(get_db)
 ) -> dict[str, object]:
     """DIRECTIVE 005 Task 5: consume a reset token and set a new password."""
+    if request.app.state.settings.environment != "dev":
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Account recovery is not available until secure email delivery is configured.",
+        )
     ok, reason = await consume_reset(session, body.token, body.new_password)
     if not ok:
         raise HTTPException(

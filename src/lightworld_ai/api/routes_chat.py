@@ -236,7 +236,10 @@ async def chat(
     # DIRECTIVE 005 Task 5: quota enforcement BEFORE the message is metered
     # or processed - a quota breach never consumes or streams a message.
     try:
-        await enforce_chat_quota(session, user.tenant_id)
+        await enforce_chat_quota(
+            session, user.tenant_id,
+            sandbox_allowed=request.app.state.settings.environment != "production",
+        )
     except LookupError as exc:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)

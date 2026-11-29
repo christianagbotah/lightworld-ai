@@ -18,6 +18,7 @@ DIRECTIVE 005 Task 5. All commercial logic is local and offline-safe:
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +28,18 @@ from lightworld_ai.billing.providers import CheckoutResult, PaymentProvider
 from lightworld_ai.models import (
     AuditEventModel,
     SubscriptionModel,
+    TenantModel,
     UsageEventModel,
 )
+
+
+async def lock_tenant(session: AsyncSession, tenant_id: str) -> None:
+    """Serialize quota and subscription decisions on the existing tenant row in PostgreSQL."""
+    result = await session.execute(
+        select(TenantModel.id).where(TenantModel.id == tenant_id).with_for_update()
+    )
+    if result.scalar_one_or_none() is None:
+        raise LookupError("tenant not found")
 
 
 async def active_subscription(
@@ -40,15 +51,19 @@ async def active_subscription(
             .where(
                 SubscriptionModel.tenant_id == tenant_id,
                 SubscriptionModel.status == "active",
+                SubscriptionModel.current_period_end > datetime.now(UTC),
             )
+            .order_by(SubscriptionModel.created_at.desc(), SubscriptionModel.id.desc())
             .limit(1)
         )
     ).scalar_one_or_none()
 
 
-async def active_plan_for(session: AsyncSession, tenant_id: str) -> str:
+async def active_plan_for(
+    session: AsyncSession, tenant_id: str, *, sandbox_allowed: bool = True
+) -> str:
     row = await active_subscription(session, tenant_id)
-    if row is None:
+    if row is None or not sandbox_allowed:
         return DEFAULT_PLAN.code
     plan = plan_for(row.plan)
     return plan.code if plan else DEFAULT_PLAN.code
@@ -68,6 +83,7 @@ async def subscribe(
     if plan is None:
         raise ValueError(f"unknown plan: {plan_code}")
 
+    await lock_tenant(session, tenant_id)
     existing = await active_subscription(session, tenant_id)
     if existing is not None:
         if existing.plan == plan.code:
@@ -91,7 +107,7 @@ async def subscribe(
         provider_name = "no-payment-required"
 
     subscription = SubscriptionModel(
-        id=f"sub-{tenant_id[-8:]}-{plan.code}-{int(now.timestamp())}",
+        id=str(uuid4()),
         tenant_id=tenant_id,
         plan=plan.code,
         status="active",
@@ -122,6 +138,7 @@ async def subscribe(
 async def cancel(
     session: AsyncSession, *, tenant_id: str, actor: str
 ) -> SubscriptionModel | None:
+    await lock_tenant(session, tenant_id)
     row = await active_subscription(session, tenant_id)
     if row is None:
         return None
@@ -173,22 +190,29 @@ async def daily_usage_for(
     return int(total.scalar_one())
 
 
-async def quota_remaining(session: AsyncSession, tenant_id: str) -> tuple[int, int, int]:
+async def quota_remaining(
+    session: AsyncSession, tenant_id: str, *, sandbox_allowed: bool = True
+) -> tuple[int, int, int]:
     """(remaining, used, quota) for the tenant's plan for the current UTC day."""
-    plan_code = await active_plan_for(session, tenant_id)
+    plan_code = await active_plan_for(session, tenant_id, sandbox_allowed=sandbox_allowed)
     plan = plan_for(plan_code) or DEFAULT_PLAN
     used = await daily_usage_for(session, tenant_id)
     remaining = max(0, plan.daily_chat_messages - used)
     return remaining, used, plan.daily_chat_messages
 
 
-async def enforce_chat_quota(session: AsyncSession, tenant_id: str) -> None:
+async def enforce_chat_quota(
+    session: AsyncSession, tenant_id: str, *, sandbox_allowed: bool = True
+) -> None:
     """Fail-closed quota check BEFORE a chat message is processed.
 
     Raises LookupError with a descriptive message when the daily quota for
     the tenant's plan is exhausted (the chat route maps it to HTTP 429).
     """
-    remaining, used, quota = await quota_remaining(session, tenant_id)
+    await lock_tenant(session, tenant_id)
+    remaining, used, quota = await quota_remaining(
+        session, tenant_id, sandbox_allowed=sandbox_allowed
+    )
     if remaining <= 0:
         raise LookupError(
             f"daily chat quota exhausted ({used}/{quota} messages used); "

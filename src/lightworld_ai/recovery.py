@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -79,7 +80,7 @@ async def request_reset(
     token = secrets.token_urlsafe(32)
     session.add(
         PasswordResetTokenModel(
-            id=f"{user.id}:reset:{secrets.token_hex(4)}",
+            id=str(uuid.uuid4()),
             user_id=user.id,
             token_hash=_hash_token(token),
             expires_at=datetime.now(UTC) + timedelta(minutes=RESET_TTL_MINUTES),
@@ -103,7 +104,7 @@ async def consume_reset(
         await session.execute(
             select(PasswordResetTokenModel).where(
                 PasswordResetTokenModel.token_hash == _hash_token(token)
-            )
+            ).with_for_update()
         )
     ).scalar_one_or_none()
     if row is None:
