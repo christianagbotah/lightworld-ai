@@ -15,4 +15,9 @@ email-validator==2.3.0
 pypdf==6.21.4
 python-multipart==0.0.31
 python-docx==1.2.0
+# python-docx depends on lxml with an UNPINNED lower bound (lxml>=3.1.0).
+# A fresh lxml source-only release (6.2.1, 2026-11-29) has no cp312 wheels
+# yet and broke the hosted CI install step (libxml2/libxslt build attempt).
+# Pin the last wheel-available release; revisit when 6.2.x ships wheels.
+lxml==6.0.2
 openpyxl==3.1.5

@@ -31,10 +31,15 @@ known vulnerabilities for the pinned runtime set.
 | argon2-cffi | 25.1.0 | MIT | Password hashing (argon2id) |
 | httpx | 0.28.1 | BSD-3-Clause | Test client (ASGI) + optional external provider transport |
 | email-validator | 2.3.0 | MIT | EmailStr validation |
+| pypdf | 6.21.4 | BSD-3-Clause | Bounded PDF parsing (document intelligence) |
+| python-docx | 1.2.0 | MIT | Bounded Word document parsing |
+| lxml | 6.0.2 | BSD-3-Clause | Pinned transitive dep of python-docx (unpinned upstream bound; 6.2.1 shipped source-only and broke CI installs on 2026-11-29) |
+| python-multipart | 0.31 | Apache-2.0 | Multipart upload handling |
+| openpyxl | 3.1.5 | MIT | Bounded Excel parsing and spreadsheet calculation analysis |
 
 Licenses verified via package metadata (`pip show`); all permissive
-(MIT/BSD-3-Clause/LGPL-3.0). LGPL applies to psycopg (dynamically linked,
-no relicensing impact for service use).
+(MIT/BSD-3-Clause/Apache-2.0/LGPL-3.0). LGPL applies to psycopg (dynamically
+linked, no relicensing impact for service use).
 
 ## Dev/test-only dependencies (not shipped)
 
