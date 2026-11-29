@@ -554,3 +554,76 @@ class UsageEventModel(Base):
     kind: Mapped[str] = mapped_column(String(32))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CodeProjectModel(Base):
+    """DIRECTIVE 007 Task 3: multi-file Lumi Code projects.
+
+    Tenant-scoped code projects. Files are versioned (bounded revision
+    history) so diffs and rollbacks are honest record-level operations, not
+    client-side guesses. NO model-generated code is stored here by the
+    platform: generation/explanation are provider-gated interfaces that
+    refuse honestly until a code-capable provider is wired.
+    """
+
+    __tablename__ = "code_projects"
+    __table_args__ = (
+        Index("ix_code_projects_tenant", "tenant_id", "created_at"),
+        Index("uq_code_projects_tenant_name", "tenant_id", "name", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(String(512), default="")
+    primary_language: Mapped[str] = mapped_column(String(32), default="")
+    created_by: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CodeFileModel(Base):
+    """One file inside a code project (unique per project path)."""
+
+    __tablename__ = "code_files"
+    __table_args__ = (
+        Index("ix_code_files_tenant", "tenant_id"),
+        Index("uq_code_files_project_path", "project_id", "path", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("code_projects.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    path: Mapped[str] = mapped_column(String(255))
+    language: Mapped[str] = mapped_column(String(32), default="")
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CodeFileRevisionModel(Base):
+    """Bounded revision history for one code file (last N kept)."""
+
+    __tablename__ = "code_file_revisions"
+    __table_args__ = (Index("ix_code_revs_file", "file_id", "revision"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    file_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("code_files.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

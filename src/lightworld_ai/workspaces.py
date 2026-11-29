@@ -70,6 +70,27 @@ def _documents_availability() -> WorkspaceDescriptor:
     )
 
 
+def _code_availability() -> WorkspaceDescriptor:
+    return WorkspaceDescriptor(
+        id="code",
+        name="Lumi Code",
+        tagline="Multi-file projects, diff previews and deterministic code analysis.",
+        availability=Availability.PARTIAL,
+        availability_label=(
+            "Available: multi-file project persistence with bounded revision "
+            "history, language detection, unified diff previews, git-style "
+            "patch export, static syntax checks (Python AST, bracket "
+            "scanner) and test scaffolding (Python AST, JS heuristic). "
+            "Interfaces that refuse honestly: model code generation and "
+            "explanation (no code-capable model provider is wired), "
+            "sandboxed execution (the platform never runs tenant code in "
+            "its own process; an external operator-verified sandbox is "
+            "required), GitHub import (read-only public metadata, disabled "
+            "by default)."
+        ),
+    )
+
+
 def _research_availability() -> WorkspaceDescriptor:
     return WorkspaceDescriptor(
         id="research",
@@ -100,12 +121,6 @@ def compute_workspaces(*, chat_implemented: bool = True) -> list[WorkspaceDescri
         ),
     )
     unavailable_specs: tuple[tuple[str, str, str, str], ...] = (
-        (
-            "code",
-            "Lumi Code",
-            "Code understanding and execution assistance.",
-            "No code execution runtime is implemented. Nothing here pretends to run code.",
-        ),
         (
             "vision",
             "Lumi Vision",
@@ -150,5 +165,6 @@ def compute_workspaces(*, chat_implemented: bool = True) -> list[WorkspaceDescri
         chat,
         _documents_availability(),
         _research_availability(),
+        _code_availability(),
         *unavailable,
     ]

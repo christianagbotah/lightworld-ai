@@ -111,6 +111,19 @@ class Settings(BaseSettings):
     # completing the verification checklist in docs/THREAT_MODEL.md.
     external_inference_verified: bool = Field(default=False)
 
+    # DIRECTIVE 007 Task 3: Lumi Code sandboxed execution. The platform
+    # NEVER runs tenant code in its own process. Execution forwards to an
+    # EXTERNAL operator-operated sandbox only when the URL is configured
+    # AND the operator has verified the sandbox's isolation contract
+    # (fail-closed like every external integration).
+    code_sandbox_url: str | None = None
+    code_sandbox_api_key: str = Field(default="")
+    code_sandbox_verified: bool = Field(default=False)
+    # DIRECTIVE 007 Task 3: GitHub integration (READ-ONLY public metadata,
+    # credential-free). Disabled by default; enabling it never permits
+    # writes, token storage or private-repo access.
+    github_integration_enabled: bool = Field(default=False)
+
     # DIRECTIVE 004-B: production model promotion stays DISABLED until
     # genuine model weights have been independently evaluated against
     # verified held-out benchmarks. Fail-closed: even a fully passing,
@@ -244,6 +257,13 @@ class Settings(BaseSettings):
                     "payment_provider=hubtel-sandbox requires "
                     "hubtel_sandbox_client_id and hubtel_sandbox_client_secret"
                 )
+        if self.code_sandbox_url and not self.code_sandbox_verified:
+            raise ValueError(
+                "LIGHTWORLD_CODE_SANDBOX_URL is configured but the sandbox "
+                "isolation contract has not been verified: set "
+                "LIGHTWORLD_CODE_SANDBOX_VERIFIED=true only after an "
+                "operator has independently verified the sandbox"
+            )
 
 
 @lru_cache
