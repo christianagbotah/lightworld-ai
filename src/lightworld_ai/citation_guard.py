@@ -33,6 +33,7 @@ from lightworld_ai.gateway.base import CitationEvent, RetrievedChunk
 from lightworld_ai.text_contract import (
     ABSTENTION_TEMPLATE,
     GROUNDING_PREFIX,
+    REPLACED_NOTICE,
     SYNTHETIC_CAUTION,
 )
 
@@ -44,6 +45,7 @@ _ALLOWED_FRAGMENTS: tuple[str, ...] = (
     GROUNDING_PREFIX,
     SYNTHETIC_CAUTION,
     ABSTENTION_TEMPLATE,
+    REPLACED_NOTICE,
 )
 
 
@@ -191,8 +193,9 @@ def enforce(
     retrieved: list[RetrievedChunk],
     *,
     max_citations: int = 8,
+    max_answer_chars: int = 6000,
 ) -> GuardReport:
-    """Full P0-C integrity check producing the final grounded verdict.
+    """Full P0-C/DIRECTIVE-004-C integrity check producing the final verdict.
 
     Final grounding requires ALL of:
       * at least one evidence-supported sentence in the answer;
@@ -200,7 +203,8 @@ def enforce(
       * no unsupported content sentences;
       * the provider itself reporting grounded (advisory, cannot upgrade);
       * synthetic citations clearly labelled with the synthetic caution in
-        the answer.
+        the answer;
+      * the answer within the bounded-output limit (max_answer_chars).
     """
     validated_citations, violations = validate_citations(citations, retrieved)
     if len(validated_citations) > max_citations:
@@ -208,6 +212,11 @@ def enforce(
             f"citation count {len(validated_citations)} exceeds maximum {max_citations}"
         )
         validated_citations = validated_citations[:max_citations]
+
+    if len(answer) > max_answer_chars:
+        violations.append(
+            f"answer length {len(answer)} exceeds bounded-output limit {max_answer_chars}"
+        )
 
     supported, unsupported, synthetic_used = evidence_support(answer, retrieved)
     for sentence in unsupported:

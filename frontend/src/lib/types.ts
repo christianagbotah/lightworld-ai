@@ -88,6 +88,15 @@ export interface ReadyResponse {
 /** SSE frame payload: event "delta". */
 export interface StreamDelta {
   content: string;
+  /** DIRECTIVE 004-C: deltas are explicitly provisional until the done frame confirms them. */
+  provisional?: boolean;
+}
+
+/** SSE frame payload: event "replaced" (drafted answer withheld by the integrity gate). */
+export interface StreamReplacedPayload {
+  code: string;
+  provisional_characters?: number;
+  violations?: number;
 }
 
 /** SSE frame payload: event "done". */
@@ -97,6 +106,8 @@ export interface StreamDone {
   citations: Citation[];
   provider: string;
   grounded: boolean;
+  /** True when the drafted answer was rejected and replaced by a server-generated notice. */
+  replaced?: boolean;
 }
 
 /** SSE frame payload: event "error". */

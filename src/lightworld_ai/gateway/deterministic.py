@@ -137,10 +137,12 @@ class DeterministicChatProvider(ChatProvider):
                     )
                 )
 
-        # Stream word-by-word; deterministic split of the composed answer.
-        for word in answer.split(" "):
-            if word:
-                yield DeltaEvent(content=word + " ")
+        # Stream word-by-word. DIRECTIVE 004-C: the fragments concatenate
+        # EXACTLY to the terminal answer content (no trailing padding), so
+        # the streamed/persisted/final contents are byte-identical.
+        words = [w for w in answer.split(" ") if w]
+        for i, word in enumerate(words):
+            yield DeltaEvent(content=word + (" " if i < len(words) - 1 else ""))
 
         for citation in citations:
             yield citation

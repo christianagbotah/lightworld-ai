@@ -1,22 +1,37 @@
 """Grounded streaming chat (SSE) over the provider-independent gateway.
 
-Guarantees enforced on this route (P0-B/P0-C corrections included):
+Guarantees enforced on this route (P0-B/P0-C + DIRECTIVE 004-C/004-D):
 
   * authentication and tenant ownership of the session;
   * per-user rate limit (P0 in-memory placeholder for the quota service);
   * retrieval only through permission-checked approved sources;
   * conversation history is the LATEST messages (newest 20, not the oldest),
     passed to the provider in chronological order;
-  * citation integrity: the citation guard validates every emitted citation
-    against the approved retrieved passages and computes the final grounded
-    verdict from evidence support - never from the mere presence of context;
+  * STREAMING ANSWER INTEGRITY: delta frames are explicitly PROVISIONAL
+    ("provisional": true). The drafted answer is validated by the citation
+    guard BEFORE it is finalized: concatenated streamed deltas must match the
+    terminal content, every sentence must be supported by approved passages,
+    citations must validate, output must be bounded. A REJECTED drafted answer
+    is never persisted or confirmed as factual: the server replaces it with a
+    safe abstention notice (plus a server-generated synthetic caution when
+    synthetic material was involved), emits a "replaced" event so clients
+    withdraw the provisional text, and the done event carries ONLY the
+    validated final content. Citation identifiers, streamed final content
+    and persisted content are therefore always consistent;
   * persistence BEFORE the done event: the assistant message is committed
-    successfully BEFORE the final SSE done event is emitted. If persistence
-    fails the client receives a generic error event and NO done event;
-  * rollback, cancellation and interrupted-stream handling: a client
-    disconnect rolls the stream session back, records an interrupted
-    assistant message (partial content, interrupted=True, grounded=False)
-    and an audit event instead of leaking partial state;
+    successfully BEFORE any post-commit SSE yield. The completion flag is
+    set IMMEDIATELY after the successful commit, before the first
+    post-commit yield, so a client disconnect after the DB commit can never
+    produce a duplicate interrupted marker message. If persistence fails the
+    client receives a generic error event and NO done event;
+  * rollback, cancellation and interrupted-stream handling: a mid-stream
+    client disconnect rolls the stream session back, records an interrupted
+    assistant marker message (partial provisional content, interrupted=True,
+    grounded=False) and an audit event instead of leaking partial state. The
+    marker persistence is best-effort (logged if the DB is unreachable); it
+    is scheduled synchronously on the running loop through a dedicated
+    short-lived engine because a re-delivered cancellation can otherwise
+    wedge the request-scoped pool connections;
   * no internal exception details ever reach the client: failures are logged
     server-side with the request id and surfaced as a generic error event;
   * deterministic provider by default - no external calls.
@@ -50,6 +65,7 @@ from lightworld_ai.gateway.base import (
 )
 from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.models import AuditEventModel, MessageModel
+from lightworld_ai.text_contract import REPLACED_NOTICE, SYNTHETIC_CAUTION
 
 router = APIRouter(tags=["chat"])
 
@@ -258,7 +274,12 @@ async def chat(
             ):
                 if isinstance(event, DeltaEvent):
                     streamed_text.append(event.content)
-                    yield _sse("delta", {"content": event.content})
+                    # DIRECTIVE 004-C: delta frames are explicitly
+                    # PROVISIONAL. Unvalidated content is never presented as
+                    # verified information; it is confirmed only by the done
+                    # event after the integrity gate passes, and withdrawn by
+                    # the "replaced" event when the gate rejects.
+                    yield _sse("delta", {"content": event.content, "provisional": True})
                 elif isinstance(event, CitationEvent):
                     # P0-C: citation frames are buffered, never streamed raw.
                     # Only guard-validated citations are emitted (immediately
@@ -278,26 +299,62 @@ async def chat(
                 yield _sse("error", {"detail": _ERROR_EVENT_DETAIL})
                 return
 
-            # P0-C: integrity gate before anything is persisted or confirmed.
+            # DIRECTIVE 004-C: integrity gate BEFORE anything is finalized,
+            # persisted or confirmed. The guard computes the grounded verdict
+            # from verbatim evidence support and validates every citation
+            # against the approved retrieved passages; the streamed deltas
+            # must concatenate to exactly the terminal content.
             report = enforce_citation_guard(
                 answer=done_event.content,
                 provider_reported_grounded=done_event.grounded,
                 citations=buffered_citations,
                 retrieved=chunks,
             )
-            if report.violations:
-                logger.warning(
-                    "citation guard violations (request %s): %s",
-                    request_id,
-                    "; ".join(report.violations[:10]),
+            streamed_joined = "".join(streamed_text)
+            content_consistent = streamed_joined == done_event.content
+
+            integrity_violations = list(report.violations)
+            if not content_consistent:
+                integrity_violations.append(
+                    "streamed deltas do not match the terminal answer content"
                 )
 
-            final_content = done_event.content
-            final_grounded = report.grounded
-            final_citations = list(report.citations)
+            # A drafted answer is REJECTED (replaced with a safe abstention)
+            # when any integrity violation exists, or when the provider
+            # claims grounding that the evidence does not support. A clean
+            # provider abstention (no citations, no unsupported sentences, no
+            # violations) is preserved as an appropriate abstention response.
+            replaced = bool(integrity_violations) or (
+                done_event.grounded and not report.grounded
+            )
 
-            # P0-B correction: PERSIST FIRST, then emit done. Only after a
-            # successful commit does the client receive the done event.
+            if replaced:
+                logger.warning(
+                    "answer integrity gate rejected the drafted answer "
+                    "(request %s): %s",
+                    request_id,
+                    "; ".join(integrity_violations[:10]),
+                )
+                # Server-generated replacement: platform-authored notice, plus
+                # the mandatory synthetic caution when synthetic material was
+                # involved in the retrieval for this question.
+                synthetic_involved = report.synthetic_used or any(
+                    citation.synthetic for citation in buffered_citations
+                )
+                final_content = REPLACED_NOTICE
+                if synthetic_involved:
+                    final_content = f"{REPLACED_NOTICE} {SYNTHETIC_CAUTION}"
+                final_grounded = False
+                final_citations: list[CitationEvent] = []
+            else:
+                final_content = done_event.content
+                final_grounded = report.grounded
+                final_citations = list(report.citations)
+
+            # P0-B correction: PERSIST FIRST, then confirm. Only after a
+            # successful commit is the completion flag set - IMMEDIATELY,
+            # before the first post-commit yield - so a disconnect after the
+            # DB commit cannot create a duplicate interrupted message.
             stream_session.add(
                 MessageModel(
                     id=done_event.message_id,
@@ -311,11 +368,40 @@ async def chat(
                     interrupted=False,
                 )
             )
+            if replaced:
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-integrity-gate",
+                        action="chat.answer_replaced",
+                        detail={
+                            "session_id": session_id,
+                            "request_id": request_id,
+                            "message_id": done_event.message_id,
+                            "provisional_characters": len(streamed_joined),
+                            "violations": integrity_violations[:10],
+                            "synthetic_involved": synthetic_involved,
+                        },
+                    )
+                )
             await stream_session.commit()
-            # P0-C: only guard-validated citations are emitted to the client,
-            # after persistence, right before the done event.
+            completed = True
+
+            # DIRECTIVE 004-C: only guard-validated citations are emitted to
+            # the client, after persistence, right before the done event.
             for citation in final_citations:
                 yield _sse("citation", _citation_payload(citation))
+            if replaced:
+                # Withdraw the provisional content: the done event's content
+                # supersedes everything streamed so far.
+                yield _sse(
+                    "replaced",
+                    {
+                        "code": "unverified_answer_withheld",
+                        "provisional_characters": len(streamed_joined),
+                        "violations": len(integrity_violations),
+                    },
+                )
             yield _sse(
                 "done",
                 {
@@ -323,21 +409,15 @@ async def chat(
                     "content": final_content,
                     "grounded": final_grounded,
                     "provider": done_event.provider,
+                    "replaced": replaced,
                     "citations": [_citation_payload(c) for c in final_citations],
                 },
             )
-            if report.violations:
-                yield _sse(
-                    "notice",
-                    {
-                        "code": "citation_integrity_violations",
-                        "count": len(report.violations),
-                        "grounded": False,
-                    },
-                )
-            completed = True
         except (GeneratorExit, asyncio.CancelledError):
-            # P0-B: the client disconnected mid-stream. The interrupted
+            # P0-B: the client disconnected mid-stream. If the assistant
+            # message was already committed, completed is True and NO extra
+            # interrupted marker is created (disconnect-after-commit can no
+            # longer duplicate the message). Otherwise the interrupted
             # assistant marker (interrupted=True, grounded=False) plus an
             # audit event are scheduled SYNCHRONOUSLY in the finally block
             # below - a re-delivered cancellation can never prevent the
@@ -357,6 +437,10 @@ async def chat(
             yield _sse("error", {"detail": _ERROR_EVENT_DETAIL})
         finally:
             if interrupted and not completed:
+                # Best-effort marker (documented limitation): the partial
+                # provisional content is recorded with interrupted=True. If
+                # the database is unreachable the marker is logged and lost;
+                # a subsequent request reconciles from the persisted history.
                 _schedule_interrupted_marker(
                     partial="".join(streamed_text),
                     session_id=session_id,

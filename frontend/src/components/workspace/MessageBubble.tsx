@@ -9,6 +9,7 @@ import { CitationCard, CitationChips } from './Citations';
 export interface MessageMeta {
   provider: string | null;
   grounded: boolean;
+  replaced?: boolean;
 }
 
 export interface MessageBubbleProps {
@@ -45,6 +46,12 @@ export function MessageBubble({ message, meta, interrupted = false, onCitationFo
                 <Icon name={meta.grounded ? 'check' : 'alert'} size="sm" />
                 {meta.grounded ? 'grounded in sources' : 'not grounded'}
               </span>
+              {meta.replaced === true && (
+                <span className="inline-flex items-center gap-1 text-gold">
+                  <Icon name="alert" size="sm" />
+                  drafted answer withheld by integrity gate
+                </span>
+              )}
             </p>
           )}
           {interrupted && (

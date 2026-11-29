@@ -7,10 +7,15 @@
  * lines, and yields `{event, data}` frames to the consumer.
  *
  * Frame shape produced by the backend:
- *   event: delta\n     data: {"content":"..."}
+ *   event: delta\n     data: {"content":"...", "provisional":true}
  *   event: citation\ndata: { ...Citation }
- *   event: done\n     data: { message_id, content, citations, provider, grounded }
+ *   event: replaced\ndata: {"code":"unverified_answer_withheld", ...}
+ *   event: done\n     data: { message_id, content, citations, provider, grounded, replaced }
  *   event: error\n    data: {"detail":"..."}
+ *
+ * DIRECTIVE 004-C: delta frames are explicitly provisional; a "replaced"
+ * frame withdraws them when the backend's integrity gate withholds the
+ * drafted answer, and only the done frame's content is final.
  */
 import type { Citation } from './types';
 

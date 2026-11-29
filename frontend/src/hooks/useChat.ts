@@ -17,6 +17,7 @@ import type { LoadStatus } from './useSessions';
 export interface MessageMeta {
   provider: string | null;
   grounded: boolean;
+  replaced: boolean;
 }
 
 export interface ChatController {
@@ -51,6 +52,7 @@ interface ValidatedDone {
   citations: Citation[];
   provider: string | null;
   grounded: boolean;
+  replaced: boolean;
 }
 
 /**
@@ -60,7 +62,10 @@ interface ValidatedDone {
  * - Lazily creates a session (POST /api/v1/sessions) before the first message
  *   of a new conversation.
  * - Streams the answer from POST /api/v1/chat (SSE over POST) token by token,
- *   collecting citation frames and finalizing on the "done" frame.
+ *   collecting citation frames and finalizing on the "done" frame. Delta
+ *   frames are explicitly PROVISIONAL: a "replaced" frame withdraws them
+ *   (the backend withheld an unverified drafted answer) and only the done
+ *   frame's content is presented as the final answer.
  * - Failures render as a retryable banner; 401s propagate to onUnauthorized.
  */
 export function useChat(options: UseChatOptions): ChatController {
@@ -182,6 +187,7 @@ export function useChat(options: UseChatOptions): ChatController {
       let reachedStream = false;
       let done: ValidatedDone | null = null;
       let failureDetail: string | null = null;
+      let replacedNotified = false;
 
       const appendText = (chunk: string): void => {
         streamTextRef.current += chunk;
@@ -226,6 +232,15 @@ export function useChat(options: UseChatOptions): ChatController {
               done = validateDone(payload);
               if (done === null) failureDetail = 'The completed answer could not be read.';
               break;
+            } else if (frame.event === 'replaced') {
+              // DIRECTIVE 004-C: the backend withheld the drafted answer.
+              // Withdraw the provisional text immediately; only the done
+              // frame's server-generated notice may be presented.
+              replacedNotified = true;
+              streamTextRef.current = '';
+              setStreamText('');
+              streamCitationsRef.current = [];
+              setStreamCitations([]);
             } else if (frame.event === 'error') {
               const payload = safeJsonParse<{ detail: unknown }>(frame.data);
               failureDetail =
@@ -262,12 +277,14 @@ export function useChat(options: UseChatOptions): ChatController {
           created_at: new Date().toISOString(),
         };
         setMessages((previous) => [...previous, assistant]);
-        if (completed.provider !== null || completed.grounded) {
-          setMeta((previous) => ({
-            ...previous,
-            [completed.message_id]: { provider: completed.provider, grounded: completed.grounded },
-          }));
-        }
+        setMeta((previous) => ({
+          ...previous,
+          [completed.message_id]: {
+            provider: completed.provider,
+            grounded: completed.grounded,
+            replaced: completed.replaced || replacedNotified,
+          },
+        }));
         setStreamText('');
         setStreamCitations([]);
         optionsRef.current.onActivity();
@@ -378,5 +395,6 @@ function validateDone(payload: Partial<StreamDone> | null): ValidatedDone | null
     citations: coerceCitationList(payload.citations),
     provider: typeof payload.provider === 'string' ? payload.provider : null,
     grounded: payload.grounded === true,
+    replaced: payload.replaced === true,
   };
 }
