@@ -14,13 +14,17 @@ from fastapi.responses import JSONResponse
 
 from lightworld_ai.api import (
     routes_admin,
+    routes_agents,
     routes_auth,
     routes_billing,
     routes_chat,
+    routes_code,
     routes_documents,
     routes_health,
     routes_languages,
+    routes_media,
     routes_research,
+    routes_research_flow,
     routes_sessions,
     routes_sources,
     routes_workspaces,
@@ -99,6 +103,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # size limits, type validation, malware-scanner interface - the honest
     # "none" scanner by default, ClamAV INSTREAM as an operator opt-in).
     app.state.malware_scanner = build_scanner(settings)
+    # DIRECTIVE 007 Task 6: media provider registry - EMPTY by default;
+    # every Studio/Voice/Vision capability refuses honestly until an
+    # operator registers a real provider (no simulation, no fabrication).
+    from lightworld_ai.media.providers import MediaProviderRegistry
+
+    app.state.media_provider_registry = MediaProviderRegistry()
     app.state.documents_storage_root = Path(settings.documents_storage_root)
 
     app.add_middleware(
@@ -171,7 +181,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_admin.router, prefix=API_PREFIX)
     app.include_router(routes_billing.router, prefix=API_PREFIX)
     app.include_router(routes_research.router, prefix=API_PREFIX)
+    app.include_router(routes_research_flow.router, prefix=API_PREFIX)
     app.include_router(routes_workspaces.router, prefix=API_PREFIX)
     app.include_router(routes_languages.router, prefix=API_PREFIX)
+    app.include_router(routes_code.router, prefix=API_PREFIX)
+    app.include_router(routes_media.router, prefix=API_PREFIX)
+    app.include_router(routes_agents.router, prefix=API_PREFIX)
 
     return app

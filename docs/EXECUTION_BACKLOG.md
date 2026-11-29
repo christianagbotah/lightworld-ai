@@ -99,3 +99,67 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 - [x] Global per-IP rate limiting layered under the chat limiter and auth throttles (429 + Retry-After, health exempt). (Evidence: middleware + tests)
 - [x] Production readiness runbook with nine mandatory release gates and honest not-done section; production deployment remains blocked. (Evidence: docs/PRODUCTION_READINESS.md)
 - [x] Hosted CI failure resolved: python-multipart added to pins (multipart uploads); pypdf upgraded 6.6.0 -> 6.21.4 and python-multipart pinned 0.0.31 for pip-audit cleanliness. (Evidence: commit 7f89f96)
+
+---
+
+## DIRECTIVE 007 progress (2026-11-30, branch feat/d007-integrated-capabilities)
+
+### Task 1 — Consolidate engineering branches [COMPLETE]
+- [x] PR #7 CI failure resolved on top of ChatGPT's preserved commit 284d8f4 (lint fix 12be630, hosted CI green; run 46291374976/46291368955). (Evidence: PR #7 merged after fix)
+- [x] Document-safety corrections integrated into P2 (fast-forward a5b8528..12be630, no force-push, no commits discarded). (Evidence: push output)
+- [x] Stacked P0, P1, P2 consolidated into canonical main via merge commit 912a033 (parents b94cf3b + 12be630); P0/P1/P2 pointers fast-forwarded to their verified descendants; PRs #2, #4, #5, #6, #7 all marked MERGED; PR #3 (Lumi Lab research) preserved OPEN as the independent research line. (Evidence: GitHub API pull states)
+- [x] Combined main verified through complete hosted CI (Foundation CI runs on 912a033; a subsequent lxml CI break was fixed for every branch - see Task 2 notes).
+
+### Task 2 — Complete document intelligence [COMPLETE]
+- [x] Bounded parsing: ParseLimits on every parser (page/paragraph/row/total-text caps, honest truncation notes); ZIP-container pre-scan refuses compression-ratio bombs, entry-count floods and nested archives BEFORE any parser allocates. (Evidence: documents/parsers.py + tests/test_document_analysis_d007.py::TestBoundedParsing)
+- [x] Parsing isolated to bounded pure functions (no shell/network/subprocess). (Evidence: module contract)
+- [x] Orphaned blob reconciliation: platform-admin endpoint deletes ONLY unreferenced blobs under the tenant lock, keeps referenced blobs regardless of status, reports missing blobs, skips unknown tenant directories untouched; per-tenant audit events. (Evidence: documents/reconciliation.py + tests)
+- [x] Document summaries, comparisons, extraction, question-answering INTERFACES: deterministic extractive summary, structural comparison (Jaccard + capped diff), structured extraction with column statistics, spreadsheet calculation analysis (cached values vs formula inventory with mismatch reporting), keyword lookup; model-powered QA refuses honestly (CapabilityUnavailable) and is never simulated. (Evidence: documents/analysis.py + routes + tests)
+- [x] Tenant isolation and provenance maintained on every new surface. (Evidence: 404-isolation tests)
+
+### Task 3 — Lumi Code [COMPLETE as workspace architecture]
+- [x] Multi-file projects with bounded revision history (migration 0009), language detection (extension + heuristics), diff previews between revisions, git-style patch export. (Evidence: lumi_code/* + tests)
+- [x] Static checks: real Python AST syntax validation; bracket-balance scanner ignoring strings/comments. (Evidence: tests)
+- [x] Debugging/test-generation interfaces: deterministic Python test scaffolds from the AST; labelled JS heuristic; honest refusal for other languages. (Evidence: scaffolds.py + tests)
+- [x] Sandboxed execution INTERFACE only: platform never runs tenant code in-process; external sandbox requires operator config AND verification (settings validation rejects unverified config); refuses 409 otherwise. (Evidence: execution.py + config validation test)
+- [x] GitHub repository integration INTERFACE: credential-free READ-ONLY public metadata, disabled by default, no token storage, private repos impossible. (Evidence: github.py + tests)
+- [x] Code generation/explanation refuse honestly until a code-capable model provider is wired. (Evidence: 409 tests)
+
+### Task 4 — Lumi Research workflow [COMPLETE]
+- [x] Research sessions and collections (migration 0010), tenant-scoped with audit. (Evidence: routes_research_flow + tests)
+- [x] Source discovery adapters: REAL deterministic adapter over the approved source registry; external web discovery refuses honestly until a verified provider exists - references never fabricated. (Evidence: workflow.py adapters + tests)
+- [x] Source credibility metadata (tier/verified/notes with coherence validation). (Evidence: validate_credibility tests)
+- [x] Citation management: deterministic formatting, stable keys. (Evidence: tests)
+- [x] Research reports: operator-authored sections + deterministic evidence inventory; markdown/json export. (Evidence: tests)
+- [x] Evidence comparison with CONFLICT detection across sources (deterministic, positions reported). (Evidence: tests)
+- [x] Source freshness labels (fresh/stale/archived) + conflicting-evidence handling. (Evidence: tests)
+
+### Task 5 — Actual model execution integrity [COMPLETE]
+- [x] Independent on-disk hashing of weight artifacts (streamed, deterministic combined sha256) and tokenizer artifacts; mismatch = refuse. (Evidence: gateway/weight_verification.py + tests)
+- [x] Runtime binding BEYOND flags: require_independent_verification REFUSES traffic when on-disk verification is missing, STALE (age gate) or mismatched; the 006 flag upgrades labels only, never the gate. (Evidence: gateway/local.py + TestGatewayEnforcement)
+- [x] Immutable manifest binding preserved and extended (reproducible canonical manifests unchanged). (Evidence: existing runtime_manifest tests still green)
+- [x] Training authorization bound to the AUTHENTICATED OPERATOR (authorized_by must BE the authenticated operator) and EXACT scope (canonical adapter-training:<model>:<dataset> equality). (Evidence: training_manifest.py + tests)
+- [x] Non-finite resource limits refused (NaN/inf bound nothing); inconsistent step caps refused (manifest vs resource envelope must agree). (Evidence: tests)
+- [x] Checkpoint artifact verification: streamed file hashing, missing/mutated refused. (Evidence: checkpoints.py + tests)
+- [x] Production promotion restrictions preserved. (Evidence: existing qualification tests still green)
+
+### Task 6 — Lumi Studio, Voice and Vision [COMPLETE as provider-independent foundation]
+- [x] Nine capability interfaces (text-to-image, image-editing, image-understanding, ocr, text-to-video, speech-recognition, text-to-speech, speech-translation, ghanaian-voice) with an EMPTY default registry; capability matrix reports unavailable; submission refuses 409; no fabricated outputs; no paid providers activated. (Evidence: media/providers.py + routes_media + tests)
+- [x] Asset management (tenant-isolated content-addressed store), job tracking (queued/running/succeeded/failed/cancelled), cancellation (terminal-guarded), progress reporting, output provenance (provider/capability/job/timestamps), resource budgets (concurrency/daily/asset-bytes). (Evidence: media/jobs.py + migration 0011 + tests)
+- [x] ghanaian-voice language scoping validated against the language registry (support, never accuracy claims). (Evidence: tests)
+
+### Task 7 — Lumi Agents [COMPLETE as secure foundation]
+- [x] Tool registry with permission classes; default registry ships ONLY deterministic side-effect-free tools. (Evidence: agents/tools.py + tests)
+- [x] Task planning with pre-storage validation; execution checkpoints (per-step state persisted); task cancellation that is FINAL. (Evidence: agents/runtime.py + tests)
+- [x] Human approval for consequential operations with SEPARATION OF DUTIES (submitter can never self-approve; tenant admins approve in-tenant, platform admins as global operators). (Evidence: approve route tests)
+- [x] Auditing on every transition; resource budgets (steps + wall-clock); tool result validation (type + size caps) before persistence. (Evidence: tests)
+- [x] No autonomous external side effects: external-write interface unimplemented and refused by default. (Evidence: tests)
+
+### Task 8 — Integrated staging rehearsal [COMPLETE — hosted isolated rehearsal; production stays blocked]
+- [x] Hosted rehearsal workflow (.github/workflows/staging-rehearsal.yml): Docker build (api + web), fresh-PostgreSQL clean migrations, migration rollback + re-upgrade, non-root container verification, document-storage permission probes, health/readiness, frontend/backend network bindings, backup + restore with DISPOSABLE data (pre-backup credentials must authenticate after restore), end-to-end authenticated journey. (Evidence: workflow file + hosted run)
+- [x] Local database-level rehearsal against REAL embedded PostgreSQL: 10 integration tests passed including downgrade/upgrade reversibility of the full 0001-0012 chain. (Evidence: local run recorded in docs/STAGING_REHEARSAL.md)
+- [x] No production deployment: production remains blocked pending the resource and deployment review named in the directive. (Evidence: docs/STAGING_REHEARSAL.md honest-gaps section)
+
+### Cross-cutting fixes during DIRECTIVE 007
+- [x] PR #7 CI lint failure fixed without touching ChatGPT's commit (12be630 on top of 284d8f4).
+- [x] lxml dependency break resolved by pinning: python-docx's unpinned lxml bound resolved to a source-only release (6.2.1, no cp312 wheels) breaking CI installs; pinned 6.1.3 (wheel-available AND PYSEC-2026-87-clean; pip-audit reports zero known vulnerabilities). (Evidence: requirements.txt + docs/DEPENDENCIES.md)

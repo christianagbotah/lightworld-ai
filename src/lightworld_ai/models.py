@@ -554,3 +554,346 @@ class UsageEventModel(Base):
     kind: Mapped[str] = mapped_column(String(32))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CodeProjectModel(Base):
+    """DIRECTIVE 007 Task 3: multi-file Lumi Code projects.
+
+    Tenant-scoped code projects. Files are versioned (bounded revision
+    history) so diffs and rollbacks are honest record-level operations, not
+    client-side guesses. NO model-generated code is stored here by the
+    platform: generation/explanation are provider-gated interfaces that
+    refuse honestly until a code-capable provider is wired.
+    """
+
+    __tablename__ = "code_projects"
+    __table_args__ = (
+        Index("ix_code_projects_tenant", "tenant_id", "created_at"),
+        Index("uq_code_projects_tenant_name", "tenant_id", "name", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(String(512), default="")
+    primary_language: Mapped[str] = mapped_column(String(32), default="")
+    created_by: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CodeFileModel(Base):
+    """One file inside a code project (unique per project path)."""
+
+    __tablename__ = "code_files"
+    __table_args__ = (
+        Index("ix_code_files_tenant", "tenant_id"),
+        Index("uq_code_files_project_path", "project_id", "path", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("code_projects.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    path: Mapped[str] = mapped_column(String(255))
+    language: Mapped[str] = mapped_column(String(32), default="")
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CodeFileRevisionModel(Base):
+    """Bounded revision history for one code file (last N kept)."""
+
+    __tablename__ = "code_file_revisions"
+    __table_args__ = (Index("ix_code_revs_file", "file_id", "revision"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    file_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("code_files.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchSessionModel(Base):
+    """DIRECTIVE 007 Task 4: tenant research workflow sessions.
+
+    A session organizes discovery, credibility assessment, citations,
+    evidence comparison and report export. Reports are assembled
+    DETERMINISTICALLY from the session's evidence inventory plus
+    operator-supplied section text - no model prose is ever fabricated.
+    """
+
+    __tablename__ = "research_sessions"
+    __table_args__ = (Index("ix_rsessions_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(255))
+    topic: Mapped[str] = mapped_column(String(512), default="")
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active/archived
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ResearchCollectionModel(Base):
+    """A named collection of session sources (e.g. one evidence set)."""
+
+    __tablename__ = "research_collections"
+    __table_args__ = (Index("ix_rcollections_tenant", "tenant_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(String(512), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchSourceModel(Base):
+    """One discovered/recorded source with credibility and freshness metadata.
+
+    Credibility is structured (tier + verification + notes), never a model
+    opinion. Freshness is computed from ``retrieved_at`` at read time.
+    """
+
+    __tablename__ = "research_sources"
+    __table_args__ = (
+        Index("ix_rsources_tenant", "tenant_id"),
+        Index("ix_rsources_session", "session_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    collection_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("research_collections.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    url: Mapped[str] = mapped_column(String(1024), default="")
+    title: Mapped[str] = mapped_column(String(255))
+    publisher: Mapped[str] = mapped_column(String(255), default="")
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    source_type: Mapped[str] = mapped_column(String(24), default="web")
+    # primary | secondary | unverified
+    credibility_tier: Mapped[str] = mapped_column(String(16), default="unverified")
+    credibility_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    credibility_notes: Mapped[str] = mapped_column(String(512), default="")
+    license_reference: Mapped[str] = mapped_column(String(255), default="")
+    discovery_adapter: Mapped[str] = mapped_column(String(64), default="manual")
+    # NB: attribute avoids the reserved `metadata` Declarative name; the DB
+    # column is still "metadata" (see 0010_research_workflow.py).
+    source_metadata: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
+
+
+class ResearchCitationModel(Base):
+    """A formatted citation bound to a session source (deterministic style)."""
+
+    __tablename__ = "research_citations"
+    __table_args__ = (Index("ix_rcitations_session", "session_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    source_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sources.id", ondelete="CASCADE")
+    )
+    citation_key: Mapped[str] = mapped_column(String(32))
+    style: Mapped[str] = mapped_column(String(24), default="apa-like-v1")
+    formatted: Mapped[str] = mapped_column(String(1024))
+    excerpt: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchReportModel(Base):
+    """An assembled research report (deterministic inventory + operator text)."""
+
+    __tablename__ = "research_reports"
+    __table_args__ = (Index("ix_rreports_session", "session_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    sections: Mapped[list] = mapped_column(JSON, default=list)
+    evidence_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MediaJobModel(Base):
+    """DIRECTIVE 007 Task 6: media generation/analysis job tracking.
+
+    A job exists ONLY when a real provider accepted it - without a
+    configured provider every submit refuses honestly and NO job row is
+    created, so the platform can never look like it is generating media.
+    Cancellation, progress and provenance are first-class columns.
+    """
+
+    __tablename__ = "media_jobs"
+    __table_args__ = (Index("ix_media_jobs_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    capability: Mapped[str] = mapped_column(String(40))
+    # queued/running/succeeded/failed/cancelled
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    provider: Mapped[str] = mapped_column(String(64), default="")
+    error: Mapped[str] = mapped_column(String(512), default="")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class MediaAssetModel(Base):
+    """A produced media asset: tenant-isolated storage + full provenance."""
+
+    __tablename__ = "media_assets"
+    __table_args__ = (Index("ix_media_assets_tenant", "tenant_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("media_jobs.id", ondelete="SET NULL"), nullable=True
+    )
+    capability: Mapped[str] = mapped_column(String(40))
+    filename: Mapped[str] = mapped_column(String(255))
+    media_type: Mapped[str] = mapped_column(String(64))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentTaskModel(Base):
+    """DIRECTIVE 007 Task 7: agent orchestration task with a persisted plan.
+
+    Tasks never run autonomously: every step carries an explicit permission
+    class, consequential steps REQUIRE a recorded human approval from a
+    DIFFERENT operator than the submitter (separation of duties), and the
+    engine refuses to advance a cancelled or over-budget task.
+    """
+
+    __tablename__ = "agent_tasks"
+    __table_args__ = (Index("ix_agent_tasks_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(24), default="planning")
+    # planning | awaiting-approval | running | completed | cancelled | failed
+    current_step: Mapped[int] = mapped_column(Integer, default=0)
+    budget: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str] = mapped_column(String(512), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class AgentStepModel(Base):
+    """One planned step: a tool call with params, state and result."""
+
+    __tablename__ = "agent_steps"
+    __table_args__ = (Index("ix_agent_steps_task", "task_id", "ordinal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_tasks.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    tool: Mapped[str] = mapped_column(String(64))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(24), default="pending")
+    # pending | approval-required | approved | running | succeeded | failed | skipped
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    validation: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class AgentApprovalModel(Base):
+    """Human approval for one consequential step (separation of duties)."""
+
+    __tablename__ = "agent_approvals"
+    __table_args__ = (Index("ix_agent_approvals_task", "task_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_tasks.id", ondelete="CASCADE"), index=True
+    )
+    step_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("agent_steps.id", ondelete="CASCADE")
+    )
+    requested_by: Mapped[str] = mapped_column(String(36))
+    granted_by: Mapped[str] = mapped_column(String(36), default="")
+    granted: Mapped[bool] = mapped_column(Boolean, default=False)
+    scope: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    granted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

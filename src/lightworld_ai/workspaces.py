@@ -54,13 +54,39 @@ def _documents_availability() -> WorkspaceDescriptor:
     return WorkspaceDescriptor(
         id="documents",
         name="Lumi Documents",
-        tagline="Secure upload, parsing and prompt-injection-protected text extraction.",
+        tagline="Secure upload, bounded parsing and deterministic analysis.",
         availability=Availability.PARTIAL,
         availability_label=(
             "Available: tenant-isolated upload, validation, malware-scan "
-            "interfaces, parsing (PDF/Word/Excel/CSV/text, image metadata) and "
-            "injection-protected extraction. Not yet available: AI-assisted "
-            "question answering over uploaded documents."
+            "interfaces, bounded parsing (PDF/Word/Excel/CSV/text, image "
+            "metadata) with decompression-bomb guards, injection-protected "
+            "extraction, orphan reconciliation and DETERMINISTIC analysis "
+            "(extractive summary, document comparison, structured "
+            "extraction, spreadsheet calculations, keyword lookup). Not yet "
+            "available: model-powered document question-answering - no "
+            "document-QA provider is wired; the interface refuses honestly "
+            "instead of simulating."
+        ),
+    )
+
+
+def _code_availability() -> WorkspaceDescriptor:
+    return WorkspaceDescriptor(
+        id="code",
+        name="Lumi Code",
+        tagline="Multi-file projects, diff previews and deterministic code analysis.",
+        availability=Availability.PARTIAL,
+        availability_label=(
+            "Available: multi-file project persistence with bounded revision "
+            "history, language detection, unified diff previews, git-style "
+            "patch export, static syntax checks (Python AST, bracket "
+            "scanner) and test scaffolding (Python AST, JS heuristic). "
+            "Interfaces that refuse honestly: model code generation and "
+            "explanation (no code-capable model provider is wired), "
+            "sandboxed execution (the platform never runs tenant code in "
+            "its own process; an external operator-verified sandbox is "
+            "required), GitHub import (read-only public metadata, disabled "
+            "by default)."
         ),
     )
 
@@ -69,13 +95,17 @@ def _research_availability() -> WorkspaceDescriptor:
     return WorkspaceDescriptor(
         id="research",
         name="Lumi Research",
-        tagline="Rights-cleared datasets, reproducible evaluation runs and promotion gates.",
+        tagline="Research sessions, evidence workflow and deterministic reports.",
         availability=Availability.PARTIAL,
         availability_label=(
-            "Available: dataset registry, evaluation-run persistence with full "
-            "research-integrity binding, LumiBench-GH item workflow and model "
-            "promotion gates. Not yet available: hosted long-running research "
-            "execution."
+            "Available: research sessions and collections, approved-registry "
+            "source discovery (deterministic), source credibility metadata, "
+            "citation formatting, evidence comparison with conflict "
+            "detection, report assembly and markdown export. External web "
+            "discovery is an interface that refuses honestly until a "
+            "verified search provider is configured - references are never "
+            "fabricated. Not yet available: hosted long-running research "
+            "execution and model-written report prose."
         ),
     )
 
@@ -95,12 +125,6 @@ def compute_workspaces(*, chat_implemented: bool = True) -> list[WorkspaceDescri
         ),
     )
     unavailable_specs: tuple[tuple[str, str, str, str], ...] = (
-        (
-            "code",
-            "Lumi Code",
-            "Code understanding and execution assistance.",
-            "No code execution runtime is implemented. Nothing here pretends to run code.",
-        ),
         (
             "vision",
             "Lumi Vision",
@@ -145,5 +169,6 @@ def compute_workspaces(*, chat_implemented: bool = True) -> list[WorkspaceDescri
         chat,
         _documents_availability(),
         _research_availability(),
+        _code_availability(),
         *unavailable,
     ]

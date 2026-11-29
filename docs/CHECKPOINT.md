@@ -454,3 +454,54 @@ and the honest limits section.
 
 ### Independent Directive 006 follow-up
 Hosted CI run 46282938556 on a5b8528 independently confirmed 396 unit/API, 10 PostgreSQL, 8 browser, and 29 research tests passing. PR #5 is merged into P1. Review found an unsafe recursive tenant-directory deletion, shared content-addressed blob deletion, ambiguous scanner verdict handling and unbounded route-level read. Corrected on review/d006-document-safety: scoped unlink, reference check under tenant lock after metadata commit, unique temporary blob writes, fail-closed non-development uploads, real clamd response framing, bounded read and safe attachment filenames. Storage smoke checks run in a disposable directory; new API regressions require hosted CI. Orphan cleanup after filesystem failure, compressed-file parsing resource isolation, verified inference artifacts, real payment settlement and Docker staging rehearsal remain gates. No deployment or paid service activation.
+
+## DIRECTIVE 007 checkpoint (2026-11-30, feat/d007-integrated-capabilities)
+
+### Branch consolidation (Task 1) — DONE
+Hosted CI on PR #7's head 284d8f4 failed ONLY the backend lint gate (ruff
+I001). Fix commit 12be630 landed ON TOP of 284d8f4 (ChatGPT's commit
+preserved verbatim; no force-push). PR #7 CI green (runs 46291374976 /
+46291368955). Integration: P2 fast-forward a5b8528..12be630; canonical
+main received merge commit 912a0334 (parents b94cf3b + 12be630); P0/P1/P2
+pointers fast-forwarded to verified descendants; PRs #2/#4/#5/#6/#7 all
+MERGED; PR #3 (Lumi Lab) preserved open as the independent research line.
+
+### DIRECTIVE 007 capability increments (Tasks 2-8) — all pushed
+Incremental commits on feat/d007-integrated-capabilities, each with local
+lint (ruff 0.17.6) + mypy (2.4.1) + full SQLite suite green before push:
+
+- 21e63a5 Task 2 documents: bounded parsing + decompression-bomb guards,
+  deterministic analysis interfaces, orphaned blob reconciliation.
+- 2221ea0 lxml pin (CI dependency break; later corrected to 6.1.3).
+- 3ad4057 Task 3 Lumi Code (multi-file projects, revisions, diffs,
+  detection, static checks, scaffolds; gated execution/GitHub/model
+  interfaces).
+- fefe0e7 Task 5 integrity: independent on-disk weight/tokenizer hashing,
+  enforcement beyond flags (missing/stale/mismatched REFUSES), training
+  authorization operator+scope binding, non-finite limit rejection,
+  checkpoint file verification.
+- 5b2966c Task 4 research workflow (sessions/collections, registry
+  discovery adapter + honest external interface, credibility, citations,
+  evidence conflicts, deterministic reports + export).
+- 4613a32 + a9c2946 Task 6 media (nine capability interfaces, empty
+  registry, job lifecycle/budgets/cancellation, tenant-isolated assets).
+- 270d6ff Task 7 agents (registry, checkpoints, approvals with separation
+  of duties, cancellation, budgets, auditing, result validation).
+- 985627e Task 8 staging rehearsal (hosted isolated Docker rehearsal
+  workflow + local real-PostgreSQL migration rehearsal + record doc).
+
+Local verification at last commit: 506 SQLite tests passed, 10 real
+PostgreSQL integration tests passed (migration chain 0001-0012 with
+downgrade/upgrade reversibility), ruff + mypy clean, pip-audit clean.
+
+### Honesty state after DIRECTIVE 007
+No fabricated references, outputs or accuracy numbers anywhere: web
+research discovery refuses without a verified provider; media generation
+refuses without a provider; agent external-write tools are unimplemented
+and approval-gated; document QA/OCR/code explanation/code execution all
+refuse with concrete reasons; ghanaian-voice validates language support
+only. Lumi Chat remains the only fully-available workspace; Lumi
+Documents/Research/Code are partial with explicit not-available lists;
+Vision/Studio/Voice/Agents expose interfaces labelled unavailable until a
+real provider is wired. No paid services, GPU rentals, live payments or
+production deployments. Production promotion stays disabled.

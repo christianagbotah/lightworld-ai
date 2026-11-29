@@ -1,0 +1,168 @@
+# Staging rehearsal (DIRECTIVE 007 Task 8).
+#
+# Verifies the complete Docker application in an ISOLATED hosted
+# environment. This is NOT a production deployment: production stays
+# blocked until every release gate in docs/PRODUCTION_READINESS.md is
+# green. The rehearsal covers:
+#   * clean database migrations on a fresh PostgreSQL;
+#   * non-root containers and document-storage permissions;
+#   * health and readiness probes;
+#   * network bindings and frontend/backend connectivity;
+#   * backup + restoration with DISPOSABLE test data;
+#   * migration rollback (downgrade -1 then re-upgrade);
+#   * an end-to-end authenticated API journey.
+
+name: Staging rehearsal
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/d007-integrated-capabilities
+
+permissions:
+  contents: read
+
+env:
+  LIGHTWORLD_PG_PASSWORD: rehearsal-pg-password-not-secret
+  LIGHTWORLD_JWT_SECRET: rehearsal-jwt-secret-0123456789abcdef-0123456789abcdef
+  PG_CONTAINER: rehearsal-postgres
+  NET: rehearsal-net
+
+jobs:
+  docker-rehearsal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t lightworld-ai-api:rehearsal -f Dockerfile .
+
+      - name: Build frontend image
+        run: |
+          docker build -t lightworld-ai-web:rehearsal \
+            --build-arg NEXT_PUBLIC_BACKEND_URL=http://localhost:8000 \
+            -f Dockerfile.frontend .
+
+      - name: Start isolated PostgreSQL
+        run: |
+          docker network create "$NET"
+          docker run -d --name "$PG_CONTAINER" --network "$NET" \
+            -e POSTGRES_USER=lightworld \
+            -e POSTGRES_PASSWORD="$LIGHTWORLD_PG_PASSWORD" \
+            -e POSTGRES_DB=lightworld \
+            postgres:17-alpine
+          for i in $(seq 1 30); do
+            if docker exec "$PG_CONTAINER" pg_isready -U lightworld -d lightworld; then
+              echo "postgres ready"; break
+            fi
+            sleep 2
+          done
+          docker exec "$PG_CONTAINER" pg_isready -U lightworld -d lightworld
+
+      - name: Clean database migrations (fresh PostgreSQL)
+        run: |
+          docker run --rm --network "$NET" \
+            -e LIGHTWORLD_DATABASE_URL="postgresql+psycopg://lightworld:$LIGHTWORLD_PG_PASSWORD@$PG_CONTAINER:5432/lightworld" \
+            lightworld-ai-api:rehearsal alembic upgrade head
+          docker exec "$PG_CONTAINER" psql -U lightworld -d lightworld -tAc \
+            "select count(*) from alembic_version;" | grep -q 1
+          echo "migration chain applied cleanly from empty database"
+
+      - name: Migration rollback and re-upgrade
+        run: |
+          docker run --rm --network "$NET" \
+            -e LIGHTWORLD_DATABASE_URL="postgresql+psycopg://lightworld:$LIGHTWORLD_PG_PASSWORD@$PG_CONTAINER:5432/lightworld" \
+            lightworld-ai-api:rehearsal alembic downgrade -1
+          docker run --rm --network "$NET" \
+            -e LIGHTWORLD_DATABASE_URL="postgresql+psycopg://lightworld:$LIGHTWORLD_PG_PASSWORD@$PG_CONTAINER:5432/lightworld" \
+            lightworld-ai-api:rehearsal alembic upgrade head
+          echo "rollback and re-upgrade verified"
+
+      - name: Run API container (non-root, document volume)
+        run: |
+          docker run -d --name rehearsal-api --network "$NET" -p 8000:8000 \
+            -e LIGHTWORLD_ENVIRONMENT=staging \
+            -e LIGHTWORLD_DATABASE_URL="postgresql+psycopg://lightworld:$LIGHTWORLD_PG_PASSWORD@$PG_CONTAINER:5432/lightworld" \
+            -e LIGHTWORLD_JWT_SECRET="$LIGHTWORLD_JWT_SECRET" \
+            -v rehearsal-documents:/var/lib/lightworld/documents \
+            lightworld-ai-api:rehearsal
+          sleep 5
+
+      - name: Verify non-root container and storage permissions
+        run: |
+          UID_IN_CONTAINER=$(docker exec rehearsal-api id -u)
+          echo "api runs as uid=$UID_IN_CONTAINER"
+          [ "$UID_IN_CONTAINER" != "0" ] || { echo "FAIL: container is root"; exit 1; }
+          docker exec rehearsal-api touch /var/lib/lightworld/documents/.write-test
+          docker exec rehearsal-api rm /var/lib/lightworld/documents/.write-test
+          echo "document storage writable by the application user"
+
+      - name: Health and readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          curl -fsS http://127.0.0.1:8000/api/v1/ready
+
+      - name: End-to-end authenticated journey + disposable data
+        run: |
+          REG=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/register \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!","display_name":"Rehearsal"}')
+          echo "$REG"
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!"}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+          curl -fsS http://127.0.0.1:8000/api/v1/workspaces -H "Authorization: Bearer $TOKEN" >/dev/null
+          echo "TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "authenticated journey OK (tenant + user are DISPOSABLE rehearsal data)"
+
+      - name: Backup (database + document store + manifest)
+        run: |
+          mkdir -p /tmp/rehearsal-backup
+          docker exec "$PG_CONTAINER" pg_dump -U lightworld -d lightworld | gzip > /tmp/rehearsal-backup/db.sql.gz
+          docker exec rehearsal-api tar -C /var/lib/lightworld -czf - documents | gzip > /tmp/rehearsal-backup/documents.tar.gz
+          # sha256sum -c compatible manifest (checksum lines only).
+          {
+            echo "$(sha256sum /tmp/rehearsal-backup/db.sql.gz | cut -d' ' -f1)  db.sql.gz"
+            echo "$(sha256sum /tmp/rehearsal-backup/documents.tar.gz | cut -d' ' -f1)  documents.tar.gz"
+          } > /tmp/rehearsal-backup/SHA256SUMS.txt
+          (cd /tmp/rehearsal-backup && sha256sum -c SHA256SUMS.txt)
+
+      - name: Restore rehearsal (drop, restore, verify login)
+        run: |
+          docker exec "$PG_CONTAINER" psql -U lightworld -d postgres -c "DROP DATABASE lightworld;" \
+            && docker exec "$PG_CONTAINER" psql -U lightworld -d postgres -c "CREATE DATABASE lightworld;"
+          gunzip -c /tmp/rehearsal-backup/db.sql.gz | \
+            docker exec -i "$PG_CONTAINER" psql -U lightworld -d lightworld -q
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"rehearsal@example.com","password":"Rehearsal-Passw0rd!"}' >/dev/null
+          echo "restore verified: pre-backup credentials authenticate against the restored database"
+
+      - name: Frontend connectivity (network bindings)
+        run: |
+          docker run -d --name rehearsal-web --network "$NET" -p 3000:3000 \
+            -e NEXT_PUBLIC_BACKEND_URL=http://localhost:8000 \
+            lightworld-ai-web:rehearsal
+          for i in $(seq 1 45); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
+            if [ "$CODE" = "200" ] || [ "$CODE" = "307" ]; then
+              echo "frontend answering (HTTP $CODE)"; break
+            fi
+            sleep 4
+          done
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
+          [ "$CODE" = "200" ] || [ "$CODE" = "307" ] || { echo "FAIL: frontend not answering ($CODE)"; exit 1; }
+
+      - name: Teardown
+        if: always()
+        run: |
+          docker rm -f rehearsal-api rehearsal-web "$PG_CONTAINER" || true
+          docker network rm "$NET" || true
+          docker volume rm rehearsal-documents || true

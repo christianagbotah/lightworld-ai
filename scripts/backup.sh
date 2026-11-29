@@ -21,10 +21,11 @@ echo "2/3 Archiving the document store..."
 ${COMPOSE} exec -T api tar -C /var/lib/lightworld -czf - documents | gzip > "${DEST}/documents.tar.gz"
 
 echo "3/3 Writing manifest..."
+# sha256sum -c compatible manifest (checksum lines ONLY - any other line
+# makes `sha256sum -c` fail; the rehearsal caught exactly that).
 {
-  echo "lightworld-backup ${STAMP}"
-  echo "db.sql.gz $(sha256sum "${DEST}/db.sql.gz" | cut -d' ' -f1)"
-  echo "documents.tar.gz $(sha256sum "${DEST}/documents.tar.gz" | cut -d' ' -f1)"
+  echo "$(sha256sum "${DEST}/db.sql.gz" | cut -d' ' -f1)  db.sql.gz"
+  echo "$(sha256sum "${DEST}/documents.tar.gz" | cut -d' ' -f1)  documents.tar.gz"
 } > "${DEST}/SHA256SUMS.txt"
 
 cat "${DEST}/SHA256SUMS.txt"

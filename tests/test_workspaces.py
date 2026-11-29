@@ -21,7 +21,11 @@ EXPECTED_IDS = {
     "agents",
 }
 
-UNAVAILABLE_IDS = {"code", "vision", "studio", "voice", "agents"}
+UNAVAILABLE_IDS = {"vision", "studio", "voice", "agents"}
+
+
+def _by_id(workspaces: list[dict]) -> dict[str, dict]:
+    return {workspace["id"]: workspace for workspace in workspaces}
 
 
 @pytest.fixture
@@ -54,10 +58,22 @@ class TestWorkspaceRegistry:
         assert research["availability"] == "partial"
         assert "not yet available" in research["availability_label"].lower()
 
+    def test_code_is_partial_after_directive_007(self, workspaces: list[dict]) -> None:
+        """DIRECTIVE 007 Task 3: Lumi Code becomes partial - real
+        deterministic capabilities exist, provider-gated interfaces refuse
+        honestly."""
+        code = _by_id(workspaces)["code"]
+        assert code["availability"] == "partial"
+        label = code["availability_label"].lower()
+        assert "revision" in label
+        assert "diff" in label
+        assert "never runs tenant code in its own process" in label
+        assert "refuse honestly" in label
+
     def test_unimplemented_are_unavailable_with_reasons(
         self, workspaces: list[dict]
     ) -> None:
-        by_id = {workspace["id"]: workspace for workspace in workspaces}
+        by_id = _by_id(workspaces)
         for workspace_id in UNAVAILABLE_IDS:
             workspace = by_id[workspace_id]
             assert workspace["availability"] == "unavailable", workspace_id

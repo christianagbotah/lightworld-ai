@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     # verified. A verified SERVED MODEL NAME can never set it.
     weights_independently_verified: bool = Field(default=False)
     local_tokenizer_sha256: str | None = None
+    # DIRECTIVE 007 Task 5: runtime verification BEYOND flags. The operator
+    # configures where the weights/tokenizer actually live so the runtime
+    # can INDEPENDENTLY hash them; ``require_independent_weight_verification``
+    # makes the gateway REFUSE traffic unless on-disk verification is
+    # recorded, matching and fresh (stale == refused). Flags alone can
+    # never upgrade evidence.
+    local_model_weights_dir: str | None = None
+    local_tokenizer_dir: str | None = None
+    runtime_verification_max_age_seconds: int = Field(default=3600, ge=60)
+    require_independent_weight_verification: bool = Field(default=False)
     # DIRECTIVE 005 Task 4: adapter-training execution runtime. ABSENT by
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.
@@ -110,6 +120,33 @@ class Settings(BaseSettings):
     # refused unless this flag is explicitly set true by an operator after
     # completing the verification checklist in docs/THREAT_MODEL.md.
     external_inference_verified: bool = Field(default=False)
+
+    # DIRECTIVE 007 Task 4: external research web discovery. The
+    # approved-registry adapter is always real; an external search provider
+    # requires the URL AND operator verification (fail-closed), otherwise
+    # the interface refuses honestly and fabricates nothing.
+    research_web_search_url: str | None = None
+    research_web_search_verified: bool = Field(default=False)
+    # DIRECTIVE 007 Task 3: Lumi Code sandboxed execution. The platform
+    # NEVER runs tenant code in its own process. Execution forwards to an
+    # EXTERNAL operator-operated sandbox only when the URL is configured
+    # AND the operator has verified the sandbox's isolation contract
+    # (fail-closed like every external integration).
+    code_sandbox_url: str | None = None
+    code_sandbox_api_key: str = Field(default="")
+    code_sandbox_verified: bool = Field(default=False)
+    # DIRECTIVE 007 Task 3: GitHub integration (READ-ONLY public metadata,
+    # credential-free). Disabled by default; enabling it never permits
+    # writes, token storage or private-repo access.
+    github_integration_enabled: bool = Field(default=False)
+
+    # DIRECTIVE 007 Task 6: media (Studio/Voice/Vision) budgets. Providers
+    # are registered explicitly at runtime; these caps bound jobs and asset
+    # storage per tenant regardless of provider.
+    media_max_concurrent_jobs: int = Field(default=2, ge=1)
+    media_max_jobs_per_day: int = Field(default=20, ge=1)
+    media_max_asset_bytes: int = Field(default=50 * 1024 * 1024, ge=1024)
+    media_storage_root: str = Field(default="./data/media")
 
     # DIRECTIVE 004-B: production model promotion stays DISABLED until
     # genuine model weights have been independently evaluated against
@@ -244,6 +281,13 @@ class Settings(BaseSettings):
                     "payment_provider=hubtel-sandbox requires "
                     "hubtel_sandbox_client_id and hubtel_sandbox_client_secret"
                 )
+        if self.code_sandbox_url and not self.code_sandbox_verified:
+            raise ValueError(
+                "LIGHTWORLD_CODE_SANDBOX_URL is configured but the sandbox "
+                "isolation contract has not been verified: set "
+                "LIGHTWORLD_CODE_SANDBOX_VERIFIED=true only after an "
+                "operator has independently verified the sandbox"
+            )
 
 
 @lru_cache

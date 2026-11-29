@@ -1,11 +1,15 @@
 # Lightworld AI frontend - production-shaped image (DIRECTIVE 006 Task 6).
 # Multi-stage Next.js standalone build, non-root, health-checked.
+# DIRECTIVE 007 Task 8: the rehearsal caught the original builder defect
+# (corepack does NOT provide bun - `bun: not found`, exit 127). The builder
+# now uses the official bun image, matching the CI frontend job
+# (oven-sh/setup-bun with bun-version: latest).
 
-FROM node:22-slim AS builder
+FROM oven/bun:latest AS builder
 
 WORKDIR /build
 COPY frontend/package.json frontend/bun.lock ./
-RUN corepack enable && bun install --frozen-lockfile
+RUN bun install --frozen-lockfile
 
 COPY frontend ./
 ARG NEXT_PUBLIC_BACKEND_URL=http://localhost:8000

@@ -42,6 +42,7 @@ contract and refuses to blur it:
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import AsyncIterator
 
@@ -60,6 +61,10 @@ from lightworld_ai.gateway.runtime_manifest import (
     GatewayVerificationReport,
     VerificationCheck,
     build_runtime_manifest,
+)
+from lightworld_ai.gateway.weight_verification import (
+    ArtifactVerificationReport,
+    is_verification_fresh,
 )
 
 LOCAL_PROVIDER_NAME = "local-open-weight"
@@ -89,6 +94,8 @@ class LocalOpenWeightGateway(ChatProvider):
         tokenizer_sha256: str = "",
         weights_independently_verified: bool = False,
         server_authentication_required: bool = False,
+        require_independent_verification: bool = False,
+        verification_max_age_seconds: int = 3600,
     ) -> None:
         self._endpoint = endpoint.rstrip("/")
         self._identity = model_identity
@@ -101,6 +108,13 @@ class LocalOpenWeightGateway(ChatProvider):
         self._timeout = timeout
         self._weights_independently_verified = weights_independently_verified
         self._server_authentication_required = server_authentication_required
+        # DIRECTIVE 007 Task 5: enforcement beyond flags. When required,
+        # traffic REFUSES unless on-disk weight verification is recorded,
+        # matching, and fresh (staleness is rejection, not a warning).
+        self._require_independent_verification = require_independent_verification
+        self._verification_max_age_seconds = float(verification_max_age_seconds)
+        self._independent_verification: dict[str, float | str | int] | None = None
+        self._independent_verification_mismatch: bool = False
         # Optional alias: the identity the SERVER reports for the weights
         # (e.g. "Qwen/Qwen2.5-7B-Instruct") when the registry identity is a
         # Lightworld-local record id. Defaults to the registry identity.
@@ -118,6 +132,7 @@ class LocalOpenWeightGateway(ChatProvider):
         endpoint is unreachable, malformed, or serving something else - the
         gateway then refuses to route traffic.
         """
+        self._enforce_independent_verification()
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as client:
@@ -156,6 +171,68 @@ class LocalOpenWeightGateway(ChatProvider):
     def verified_identity(self) -> str | None:
         """The identity confirmed live by the last successful verification."""
         return self._verified_identity
+
+    def record_independent_verification(self, report: ArtifactVerificationReport) -> None:
+        """Record on-disk weight verification evidence (DIRECTIVE 007 Task 5).
+
+        A MATCHING report upgrades the evidence tier and arms the freshness
+        gate. A MISMATCHED report is REJECTED: the mismatch flag refuses
+        all subsequent traffic until a matching verification is recorded.
+        """
+        if report.verified:
+            self._independent_verification = {
+                "verified_at": time.time(),
+                "combined_sha256": report.computed_sha256,
+                "file_count": report.file_count,
+                "total_bytes": report.total_bytes,
+            }
+            self._weights_independently_verified = True
+            self._independent_verification_mismatch = False
+            return
+        self._independent_verification = None
+        self._weights_independently_verified = False
+        self._independent_verification_mismatch = True
+
+    def independent_verification_state(self) -> dict[str, object]:
+        """The current independent-verification state (for the report)."""
+        if self._independent_verification is None:
+            return {
+                "verified": False,
+                "mismatched": self._independent_verification_mismatch,
+                "fresh": False,
+                "reason": (
+                    "weight-hash mismatch recorded; weights must be refused"
+                    if self._independent_verification_mismatch
+                    else "no on-disk weight verification recorded"
+                ),
+            }
+        age = time.time() - float(self._independent_verification["verified_at"])
+        fresh = is_verification_fresh(
+            float(self._independent_verification["verified_at"]),
+            self._verification_max_age_seconds,
+        )
+        return {
+            "verified": True,
+            "mismatched": False,
+            "fresh": fresh,
+            "age_seconds": round(age, 1),
+            "max_age_seconds": self._verification_max_age_seconds,
+            "combined_sha256": self._independent_verification["combined_sha256"],
+            "file_count": self._independent_verification["file_count"],
+            "total_bytes": self._independent_verification["total_bytes"],
+            "reason": "" if fresh else "verification is stale; refusing",
+        }
+
+    def _enforce_independent_verification(self) -> None:
+        """Refuse traffic when required verification is missing/stale/mismatched."""
+        if not self._require_independent_verification:
+            return
+        state = self.independent_verification_state()
+        if not state["verified"] or not state["fresh"]:
+            raise LocalGatewayError(
+                "independent weight verification is REQUIRED but "
+                f"{state['reason']}; refusing to route traffic"
+            )
 
     async def verify_server_authentication(self) -> bool:
         """Prove the model server ENFORCES its API key (DIRECTIVE 006 Task 4).
@@ -314,6 +391,24 @@ class LocalOpenWeightGateway(ChatProvider):
                 ),
             )
         )
+        verification_state = self.independent_verification_state()
+        report.checks.append(
+            VerificationCheck(
+                claim="on-disk weight artifact independently verified",
+                tier=EvidenceTier.INDEPENDENTLY_VERIFIED
+                if verification_state["verified"]
+                else EvidenceTier.OPERATOR_ATTESTED,
+                passed=bool(verification_state["verified"]),
+                detail=(
+                    str(verification_state["reason"])
+                    or (
+                        f"combined sha256 matched from disk "
+                        f"({verification_state.get('file_count')} files, "
+                        f"age {verification_state.get('age_seconds')}s)"
+                    )
+                ),
+            )
+        )
         return report
 
     def runtime_manifest(self) -> dict[str, object]:
@@ -379,6 +474,7 @@ class LocalOpenWeightGateway(ChatProvider):
         if self._verified_identity is None:
             # First use without a prior verify(): enforce the live check now.
             await self.verify_served_model()
+        self._enforce_independent_verification()
 
         served_model = self._served_model_alias
         message_id = str(uuid.uuid4())
