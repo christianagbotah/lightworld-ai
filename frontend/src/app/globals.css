@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* Class-based dark mode (the root <html> gets the .dark class). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --canvas: #faf8f3;
+  --surface: #ffffff;
+  --surface-2: #f3f0e7;
+  --ink: #262219;
+  --muted: #6d6552;
+  --line: #e6e1d2;
+  --line-strong: #c9c2ab;
+  --brand: #0b6b47;
+  --brand-strong: #08573a;
+  --brand-ink: #ffffff;
+  --brand-soft: #e5f3ec;
+  --gold: #8a6a10;
+  --gold-bar: #fcd116;
+  --danger: #b3261e;
+  --danger-soft: #fbeae8;
+  --ring: #0b6b47;
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #171410;
+  --surface: #1f1b15;
+  --surface-2: #272217;
+  --ink: #ede8dc;
+  --muted: #a49b85;
+  --line: #332d22;
+  --line-strong: #4a4230;
+  --brand: #46c08d;
+  --brand-strong: #5cd09b;
+  --brand-ink: #08281b;
+  --brand-soft: #16352a;
+  --gold: #e8c766;
+  --danger: #ef8a80;
+  --danger-soft: #3a2320;
+  --ring: #5cd09b;
+}
+
+/* Map the CSS variables into Tailwind utilities (bg-canvas, text-ink, ...). */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-gold: var(--gold);
+  --color-gold-bar: var(--gold-bar);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  /* Global keyboard focus ring (visible, high-contrast, never removed). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--brand-soft);
+  }
+}
+
+/* Thin, themed scrollbars for the long lists (history, sources, messages). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,234 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ChatPane } from './ChatPane';
+import { GateError, GateSplash } from './GateStates';
+import { OnboardingOverlay } from './OnboardingOverlay';
+import { SettingsDialog } from './SettingsDialog';
+import { Sidebar } from './Sidebar';
+import { SourcesPanel } from './SourcesPanel';
+import { STARTER_PROMPTS } from './EmptyStates';
+import { useAuth } from '@/hooks/useAuth';
+import { useChat } from '@/hooks/useChat';
+import { useHealth } from '@/hooks/useHealth';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useSessions } from '@/hooks/useSessions';
+import { useSources } from '@/hooks/useSources';
+import { completeOnboarding, isOnboardingPending } from '@/lib/storage';
+import { cn } from '@/lib/cn';
+
+/**
+ * The chat workspace: left history sidebar (overlay drawer below lg), center
+ * chat pane, right sources panel (bottom sheet on phones, right drawer on
+ * small tablets, static column on xl).
+ */
+export function Workspace() {
+  const router = useRouter();
+  const { status: authStatus, user, token, error: authError, logout, recheck } = useAuth();
+
+  const isDesktopSidebar = useMediaQuery('(min-width: 1024px)');
+  const isDesktopSources = useMediaQuery('(min-width: 1280px)');
+
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sourcesOverlayOpen, setSourcesOverlayOpen] = useState(false);
+  const [sourcesColumnVisible, setSourcesColumnVisible] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [onboardingVisible, setOnboardingVisible] = useState(false);
+  const [highlightSourceId, setHighlightSourceId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const handleUnauthorized = useCallback(() => {
+    logout();
+    router.replace('/login?reason=expired');
+  }, [logout, router]);
+
+  const sessions = useSessions(token, handleUnauthorized);
+  const sources = useSources(token, handleUnauthorized);
+  const health = useHealth();
+
+  const chat = useChat({
+    token,
+    sessionId: activeId,
+    onUnauthorized: handleUnauthorized,
+    onSessionCreated: sessions.upsert,
+    onActivity: () => void sessions.reload(),
+  });
+
+  const { stop: stopChat } = chat;
+
+  // Not signed in (token missing or rejected): back to the login screen.
+  useEffect(() => {
+    if (authStatus === 'anonymous') router.replace('/login');
+  }, [authStatus, router]);
+
+  // First run after registration: show the onboarding welcome.
+  useEffect(() => {
+    if (authStatus === 'authenticated' && isOnboardingPending()) setOnboardingVisible(true);
+  }, [authStatus]);
+
+  // Escape closes the topmost overlay (sources sheet first, then the sidebar drawer).
+  useEffect(() => {
+    if (!sidebarOpen && !sourcesOverlayOpen) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      if (sourcesOverlayOpen && !isDesktopSources) {
+        setSourcesOverlayOpen(false);
+        return;
+      }
+      if (sidebarOpen && !isDesktopSidebar) setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen, sourcesOverlayOpen, isDesktopSidebar, isDesktopSources]);
+
+  // Clear the citation highlight timer on unmount.
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    },
+    [],
+  );
+
+  const dismissOnboarding = useCallback((): void => {
+    completeOnboarding();
+    setOnboardingVisible(false);
+  }, []);
+
+  const handleNewChat = useCallback((): void => {
+    stopChat();
+    setActiveId(null);
+    setSidebarOpen(false);
+  }, [stopChat]);
+
+  const handleSelectSession = useCallback(
+    (sessionId: string): void => {
+      setActiveId(sessionId);
+      setSidebarOpen(false);
+    },
+    [],
+  );
+
+  const handleDeleteSession = useCallback(
+    (sessionId: string): void => {
+      sessions.remove(sessionId);
+      if (activeId === sessionId) {
+        stopChat();
+        setActiveId(null);
+      }
+    },
+    [sessions, activeId, stopChat],
+  );
+
+  const handleLogout = useCallback((): void => {
+    stopChat();
+    logout();
+    router.replace('/login');
+  }, [stopChat, logout, router]);
+
+  const handleToggleSources = useCallback((): void => {
+    if (isDesktopSources) {
+      setSourcesColumnVisible((visible) => !visible);
+    } else {
+      setSourcesOverlayOpen(true);
+    }
+  }, [isDesktopSources]);
+
+  const handleCitationFocus = useCallback(
+    (sourceId: string): void => {
+      if (isDesktopSources) setSourcesColumnVisible(true);
+      else setSourcesOverlayOpen(true);
+      setHighlightSourceId(sourceId);
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = window.setTimeout(() => setHighlightSourceId(null), 2600);
+    },
+    [isDesktopSources],
+  );
+
+  const handleClearCredentials = useCallback((): void => {
+    setSettingsOpen(false);
+    handleLogout();
+  }, [handleLogout]);
+
+  const activeTitle = useMemo(() => {
+    if (activeId === null) return 'New conversation';
+    const found = sessions.sessions.find((session) => session.session_id === activeId);
+    if (found === undefined) return 'Conversation';
+    return found.title.length > 0 ? found.title : 'Untitled conversation';
+  }, [sessions.sessions, activeId]);
+
+  if (authStatus === 'checking') return <GateSplash label="Checking your session" />;
+  if (authStatus === 'anonymous') return <GateSplash label="Redirecting to sign in" />;
+  if (authStatus === 'error') {
+    return (
+      <GateError
+        message={authError ?? 'The backend could not be reached to verify your session.'}
+        onRetry={recheck}
+        onSignOut={logout}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
+      {sidebarOpen && !isDesktopSidebar && (
+        <div
+          className={cn('fixed inset-0 z-30 bg-black/40')}
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      {sourcesOverlayOpen && !isDesktopSources && (
+        <div
+          className={cn('fixed inset-0 z-30 bg-black/40')}
+          aria-hidden="true"
+          onClick={() => setSourcesOverlayOpen(false)}
+        />
+      )}
+
+      <Sidebar
+        open={sidebarOpen}
+        desktop={isDesktopSidebar}
+        sessions={sessions}
+        activeId={activeId}
+        user={user}
+        health={health}
+        onSelect={handleSelectSession}
+        onNewChat={handleNewChat}
+        onDelete={handleDeleteSession}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onLogout={handleLogout}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <ChatPane
+        title={activeTitle}
+        chat={chat}
+        starters={STARTER_PROMPTS}
+        hasConversations={sessions.sessions.length > 0}
+        sourcesPanelVisible={isDesktopSources ? sourcesColumnVisible : sourcesOverlayOpen}
+        onOpenSidebar={() => setSidebarOpen(true)}
+        onToggleSources={handleToggleSources}
+        onCitationFocus={handleCitationFocus}
+      />
+
+      <SourcesPanel
+        overlayOpen={sourcesOverlayOpen}
+        columnVisible={sourcesColumnVisible}
+        desktop={isDesktopSources}
+        onCloseOverlay={() => setSourcesOverlayOpen(false)}
+        sources={sources}
+        highlightId={highlightSourceId}
+      />
+
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} onClearCredentials={handleClearCredentials} />
+
+      <OnboardingOverlay
+        open={onboardingVisible}
+        displayName={user?.display_name ?? ''}
+        onStart={dismissOnboarding}
+      />
+    </div>
+  );
+}
