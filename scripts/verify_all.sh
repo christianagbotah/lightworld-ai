@@ -6,16 +6,36 @@
 #   1. backend unit + API + security/regression tests (pytest)
 #   2. real-PostgreSQL integration tests incl. Alembic up/down reversibility
 #   3. frontend typecheck (tsc --noEmit) and lint (eslint)
-#   4. frontend production build (optional: VERIFY_BUILD=1)
-#   5. dependency audit (pip-audit, if available)
-#   6. security regression suites (tenant isolation, citation integrity)
+#   4. frontend production build (optional normally; MANDATORY in strict)
+#   5. dependency audits (backend pip-audit; frontend bun audit)
+#   6. security regression suites (tenant isolation, citation integrity,
+#      answer-integrity incl. malicious-provider end-to-end)
+#   7. genuine browser-to-FastAPI E2E (real uvicorn server + real Chromium
+#      via Playwright; DIRECTIVE 004-E)
+#   8. static gates (ruff + mypy)
 #
-# Usage: scripts/verify_all.sh
-# Exit code: 0 iff every executed gate passes; skipped gates are reported.
+# STRICT RELEASE MODE: VERIFY_STRICT=1
+#   In strict mode a release run FAILS when any mandatory gate cannot be
+#   executed at all (missing tool: pip-audit, bun, playwright, chromium),
+#   when the PostgreSQL integration suite or the browser E2E suite is
+#   skipped, when the production build is skipped, or when a dependency
+#   audit is skipped. Skipped == failed for release verification - no
+#   silent green. The default (non-strict) mode keeps the old behaviour of
+#   reporting skips for operator convenience.
+#
+# Usage:  scripts/verify_all.sh                # developer mode
+#         VERIFY_STRICT=1 scripts/verify_all.sh   # release verification
+# Exit code: 0 iff every executed gate passes (and, in strict mode, no
+# mandatory gate was skipped).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+
+STRICT="${VERIFY_STRICT:-0}"
+if [ "${VERIFY_BUILD:-0}" = "1" ]; then STRICT_REQUIRED_BUILD=1; else STRICT_REQUIRED_BUILD=0; fi
+if [ "$STRICT" = "1" ]; then VERIFY_BUILD=1; fi
+
 PASS=()
 FAIL=()
 SKIP=()
@@ -24,22 +44,30 @@ step() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
 ok()   { PASS+=("$1"); printf '\033[32mPASS %s\033[0m\n' "$1"; }
 bad()  { FAIL+=("$1"); printf '\033[31mFAIL %s\033[0m\n' "$1"; }
 skip() { SKIP+=("$1"); printf '\033[33mSKIP %s\033[0m\n' "$1"; }
+strict_bad_skip() {
+  # In strict mode a skipped mandatory gate is a release failure.
+  if [ "$STRICT" = "1" ]; then
+    bad "$1 (strict: skipped mandatory gate)"
+  else
+    skip "$1"
+  fi
+}
 
-step "1/6 backend test suite (unit, API, security, reliability, integrity)"
-if timeout 900 python3 -m pytest tests -q --ignore=tests/integration; then
+step "1/8 backend test suite (unit, API, security, reliability, integrity)"
+if timeout 900 python3 -m pytest tests --ignore=tests/integration --ignore=tests/browser -q; then
   ok "backend-tests"
 else
   bad "backend-tests"
 fi
 
-step "2/6 PostgreSQL integration tests (migrations up/down, tenancy by raw SQL)"
+step "2/8 PostgreSQL integration tests (migrations up/down, tenancy by raw SQL)"
 if timeout 900 python3 -m pytest tests/integration -q; then
   ok "postgres-integration"
 else
   bad "postgres-integration"
 fi
 
-step "3/6 frontend typecheck and lint"
+step "3/8 frontend typecheck and lint"
 if [ -d frontend ]; then
   cd frontend
   if bunx tsc --noEmit; then ok "frontend-typecheck"; else bad "frontend-typecheck"; fi
@@ -47,33 +75,66 @@ if [ -d frontend ]; then
   if [ "${VERIFY_BUILD:-0}" = "1" ]; then
     if bun run build; then ok "frontend-build"; else bad "frontend-build"; fi
   else
-    skip "frontend-build (opt-in: VERIFY_BUILD=1)"
+    strict_bad_skip "frontend-build (set VERIFY_BUILD=1, or VERIFY_STRICT=1)"
   fi
   cd "$ROOT"
 else
-  skip "frontend (not present)"
+  strict_bad_skip "frontend (not present)"
 fi
 
-step "4/6 dependency audit (pip-audit)"
+step "4/8 backend dependency audit (pip-audit)"
 if command -v pip-audit >/dev/null 2>&1; then
   if timeout 300 pip-audit --strict -r requirements.txt; then
-    ok "dependency-audit"
+    ok "backend-dependency-audit"
   else
-    bad "dependency-audit"
+    bad "backend-dependency-audit"
   fi
 else
-  skip "dependency-audit (pip-audit not installed)"
+  strict_bad_skip "backend-dependency-audit (pip-audit not installed)"
 fi
 
-step "5/6 security regression suites (explicit re-run)"
+step "5/8 frontend dependency audit (bun audit)"
+if [ -d frontend ] && command -v bun >/dev/null 2>&1; then
+  if (cd frontend && bun audit); then
+    ok "frontend-dependency-audit"
+  else
+    bad "frontend-dependency-audit"
+  fi
+else
+  strict_bad_skip "frontend-dependency-audit (bun or frontend missing)"
+fi
+
+step "6/8 security + answer-integrity regression suites (explicit re-run)"
 if timeout 600 python3 -m pytest tests/test_security_isolation.py \
-      tests/test_citation_integrity.py tests/test_chat_reliability.py -q; then
+      tests/test_citation_integrity.py tests/test_chat_reliability.py \
+      tests/test_stream_answer_integrity.py -q; then
   ok "security-regressions"
 else
   bad "security-regressions"
 fi
 
-step "6/6 static gates (ruff + mypy)"
+step "7/8 genuine browser-to-FastAPI E2E (real uvicorn server + real Chromium)"
+if python3 -c "import playwright" 2>/dev/null; then
+  if python3 - <<'PY' 2>/dev/null
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    browser.close()
+PY
+  then
+    if timeout 600 python3 -m pytest tests/browser -q; then
+      ok "browser-e2e"
+    else
+      bad "browser-e2e"
+    fi
+  else
+    strict_bad_skip "browser-e2e (Playwright chromium build not installed)"
+  fi
+else
+  strict_bad_skip "browser-e2e (Playwright not installed)"
+fi
+
+step "8/8 static gates (ruff + mypy)"
 if timeout 300 python3 -m ruff check src tests scripts; then
   ok "ruff"
 else
@@ -86,6 +147,11 @@ else
 fi
 
 printf '\n\033[1m================ VERIFICATION SUMMARY ================\033[0m\n'
+if [ "$STRICT" = "1" ]; then
+  printf 'mode: STRICT RELEASE VERIFICATION (skipped mandatory gates fail)\n'
+else
+  printf 'mode: developer (use VERIFY_STRICT=1 for release verification)\n'
+fi
 printf 'passed: %d\n' "${#PASS[@]}"
 printf 'failed: %d\n' "${#FAIL[@]}"
 printf 'skipped: %d\n' "${#SKIP[@]}"

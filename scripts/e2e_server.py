@@ -1,0 +1,63 @@
+"""Launch a REAL uvicorn server for genuine browser-to-FastAPI E2E tests.
+
+Used by tests/browser/test_browser_e2e.py (Playwright drives a real Chromium
+against this genuine HTTP server - no ASGI in-process shortcut). The server
+uses an isolated dev SQLite database with the labelled synthetic fixtures
+seeded, exactly like the unit-test apps.
+
+Environment:
+  E2E_PORT  - port to bind (default 8137)
+  E2E_DB    - database file path (default: a fresh temp file)
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+
+E2E_JWT_SECRET = "e2e-test-secret-0123456789abcdef-0123456789abcdef"
+
+
+def _database_url() -> str:
+    explicit = os.environ.get("E2E_DB")
+    if explicit:
+        path = explicit
+    else:
+        handle, path = tempfile.mkstemp(suffix=".db", prefix="lwa-e2e-")
+        os.close(handle)
+        os.remove(path)
+    return f"sqlite+aiosqlite:///{path}"
+
+
+def main() -> None:
+    port = int(os.environ.get("E2E_PORT", "8137"))
+    import uvicorn
+
+    from lightworld_ai.api.app import create_app
+    from lightworld_ai.config import Settings
+    from lightworld_ai.db import init_dev_tables
+    from lightworld_ai.knowledge.registry import seed_synthetic_fixtures
+
+    settings = Settings(
+        environment="dev",
+        database_url=_database_url(),
+        jwt_secret=E2E_JWT_SECRET,
+        chat_rate_limit_per_minute=200,
+    )
+    app = create_app(settings)
+
+    async def _seed() -> None:
+        await init_dev_tables(app.state.engine)
+        factory = app.state.session_factory
+        async with factory() as session:
+            await seed_synthetic_fixtures(session)
+            await session.commit()
+        await app.state.engine.dispose()
+
+    asyncio.run(_seed())
+
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
