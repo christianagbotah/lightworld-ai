@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     external_chat_url: str | None = None
     external_chat_key: str | None = None
     external_chat_model: str | None = None
+    # DIRECTIVE 005 Task 3 (embedding provider abstraction): external
+    # embedding endpoints are opt-in with the SAME fail-closed gates as the
+    # chat provider - full endpoint/key/model configuration plus the
+    # independent-verification flag. Default: deterministic offline hashing.
+    embedding_provider: str = Field(default="hashing-128-v1")
+    external_embedding_url: str | None = None
+    external_embedding_key: str | None = None
+    external_embedding_model: str | None = None
     # P0-C correction: external inference remains DISABLED until it has been
     # independently verified. Even a fully configured external endpoint is
     # refused unless this flag is explicitly set true by an operator after
@@ -94,6 +102,24 @@ class Settings(BaseSettings):
             if not self.external_inference_verified:
                 raise ValueError(
                     "chat_provider=openai-compatible is disabled until "
+                    "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
+                    "operator after independent verification (see "
+                    "docs/THREAT_MODEL.md)"
+                )
+        if self.embedding_provider == "openai-compatible":
+            if not (
+                self.external_embedding_url
+                and self.external_embedding_key
+                and self.external_embedding_model
+            ):
+                raise ValueError(
+                    "embedding_provider=openai-compatible requires "
+                    "external_embedding_url, external_embedding_key and "
+                    "external_embedding_model"
+                )
+            if not self.external_inference_verified:
+                raise ValueError(
+                    "embedding_provider=openai-compatible is disabled until "
                     "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
                     "operator after independent verification (see "
                     "docs/THREAT_MODEL.md)"

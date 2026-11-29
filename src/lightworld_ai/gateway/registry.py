@@ -3,15 +3,21 @@
 External HTTP providers (self-hosted open-weight inference or optional
 OpenAI-compatible endpoints) are opt-in via explicit settings and are never
 enabled by default. No vendor SDK is imported anywhere in this package.
+
+DIRECTIVE 005 Task 4: the same discipline applies to EMBEDDING providers —
+``build_embedding_provider`` returns the deterministic offline hashing
+embedder unless an external embedding endpoint is fully configured AND
+independently verified, mirroring the chat-provider gate.
 """
 from __future__ import annotations
 
 from lightworld_ai.config import Settings
-from lightworld_ai.gateway.base import ChatProvider
+from lightworld_ai.gateway.base import ChatProvider, EmbeddingProvider
 from lightworld_ai.gateway.deterministic import DeterministicChatProvider
 
 _DETERMINISTIC = "deterministic-v1"
 _OPENAI_COMPAT = "openai-compatible"
+_HASHING = "hashing-128-v1"
 
 _providers: dict[str, ChatProvider] = {}
 
@@ -56,3 +62,45 @@ def build_chat_provider(settings: Settings) -> ChatProvider:
 def reset_providers() -> None:
     """Test helper."""
     _providers.clear()
+
+
+def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
+    """Build the configured embedding provider (fail-closed, same gates).
+
+    Default and only no-configuration option: the deterministic offline
+    hashing embedder. An external embedding endpoint (OpenAI-compatible
+    ``/v1/embeddings``) requires the full endpoint/key/model configuration
+    AND the same independent-verification flag as the chat provider — a
+    partially configured or unverified external embedder is refused, never
+    silently substituted with something else.
+    """
+    embedding_provider = getattr(settings, "embedding_provider", _HASHING)
+    if embedding_provider == _HASHING:
+        # Lazy import: knowledge.retrieval imports this package, so a module
+        # level import would create a cycle.
+        from lightworld_ai.knowledge.retrieval import HashingEmbedder
+
+        return HashingEmbedder()
+    if embedding_provider == _OPENAI_COMPAT:
+        from lightworld_ai.gateway.external import OpenAICompatibleEmbeddingProvider
+
+        if not (
+            getattr(settings, "external_embedding_url", None)
+            and getattr(settings, "external_embedding_key", None)
+            and getattr(settings, "external_embedding_model", None)
+        ):
+            raise ValueError(
+                "embedding_provider=openai-compatible requires external "
+                "embedding url, key and model"
+            )
+        if not settings.external_inference_verified:
+            raise ValueError(
+                "external embedding provider selected but inference is not "
+                "independently verified; refusing to build"
+            )
+        return OpenAICompatibleEmbeddingProvider(
+            base_url=settings.external_embedding_url or "",
+            api_key=settings.external_embedding_key or "",
+            model=settings.external_embedding_model or "",
+        )
+    raise ValueError(f"unknown embedding provider: {embedding_provider}")

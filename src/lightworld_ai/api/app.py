@@ -24,6 +24,7 @@ from lightworld_ai.api.deps import RateLimiter
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
 from lightworld_ai.gateway import build_chat_provider
+from lightworld_ai.gateway.registry import build_embedding_provider
 
 logger = logging.getLogger("lightworld_ai")
 
@@ -60,6 +61,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.chat_provider = build_chat_provider(settings)
+    # DIRECTIVE 005 Task 3: provider-independent embedding provider, built
+    # with the same fail-closed gates as the chat provider (deterministic
+    # offline hashing embedder by default; external endpoints require full
+    # configuration plus independent verification).
+    app.state.embedding_provider = build_embedding_provider(settings)
     app.state.rate_limiter = RateLimiter(limit=settings.chat_rate_limit_per_minute)
     app.state.retriever_seed_pending = False
 

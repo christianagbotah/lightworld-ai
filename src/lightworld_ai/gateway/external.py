@@ -23,6 +23,7 @@ from lightworld_ai.gateway.base import (
     CitationEvent,
     DeltaEvent,
     DoneEvent,
+    EmbeddingProvider,
     RetrievedChunk,
     RuntimeAttestation,
 )
@@ -144,3 +145,44 @@ class OpenAICompatibleChatProvider(ChatProvider):
             version="0",
             tokenizer="unknown-remote",
         )
+
+
+class OpenAICompatibleEmbeddingProvider(EmbeddingProvider):
+    """Optional OpenAI-compatible external embedding endpoint.
+
+    NEVER enabled by default (see build_embedding_provider): requires full
+    endpoint/key/model configuration plus the independent-verification flag.
+    Calls ``POST {base_url}/v1/embeddings`` with a single input text and
+    returns the float vector; dimension consistency is the deployer's
+    responsibility and is recorded in the attestation identity.
+    """
+
+    name = "openai-compatible-embeddings"
+
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 30.0) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._api_key = api_key
+        self._model = model
+        self._timeout = timeout
+
+    def embed(self, text: str) -> list[float]:
+        """Synchronous embedding call (HTTP client, no vendor SDK).
+
+        The ingestion pipeline embeds chunks synchronously on the admin path;
+        failures propagate so ingestion stops rather than storing
+        un-embeddable chunks.
+        """
+        import httpx
+
+        with httpx.Client(timeout=self._timeout) as client:
+            response = client.post(
+                f"{self._base_url}/v1/embeddings",
+                json={"model": self._model, "input": text},
+                headers={"Authorization": f"Bearer {self._api_key}"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+            data = payload["data"][0]["embedding"]
+            if not isinstance(data, list) or not data:
+                raise ValueError("embedding endpoint returned no vector")
+            return [float(component) for component in data]

@@ -245,7 +245,7 @@ async def chat(
         for role, content in reversed((await session.execute(history_stmt)).all())
     ]
 
-    retriever = HybridRetriever()
+    retriever = HybridRetriever(embedder=request.app.state.embedding_provider)
     chunks, _candidate_count = await retriever.retrieve(session, body.message)
 
     provider: ChatProvider = request.app.state.chat_provider

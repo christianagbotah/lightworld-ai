@@ -104,6 +104,7 @@ class SourcePublic(BaseModel):
     reviewer: str
     content_version: str
     refreshed_at: str
+    freshness: str = "never refreshed"
 
 
 class SourceRegisterRequest(BaseModel):
@@ -113,6 +114,45 @@ class SourceRegisterRequest(BaseModel):
     url: str = Field(max_length=1024)
     license_reference: str = Field(min_length=3, max_length=255)
     proposed_uses: list[str] = Field(min_length=1)
+
+
+class IngestDocumentRequest(BaseModel):
+    """DIRECTIVE 005 Task 3: document ingestion payload.
+
+    ``operator`` is intentionally ABSENT: the ingesting operator is always
+    the authenticated platform-admin principal.
+    """
+
+    source_id: str = Field(min_length=3, max_length=64)
+    kind: str = Field(pattern=r"^(text|markdown|html)$")
+    content: str = Field(min_length=1, max_length=400_000)
+
+
+class IngestionEventPublic(BaseModel):
+    event_id: int
+    source_id: str
+    content_version: str
+    content_sha256: str
+    parser_kind: str
+    chunk_count: int
+    duplicate_chunk_count: int
+    quarantined: bool
+    quarantine_reasons: list[str]
+    ingested_by: str
+    created_at: str
+
+
+class IngestDocumentResponse(BaseModel):
+    source_id: str
+    content_version: str
+    content_sha256: str
+    chunk_count: int
+    exact_duplicates: int
+    near_duplicates: int
+    quarantined: bool
+    quarantine_reasons: list[str]
+    skipped: bool
+    freshness: str
 
 
 class SourceDecisionRequest(BaseModel):

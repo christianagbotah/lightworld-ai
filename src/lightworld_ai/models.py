@@ -90,6 +90,9 @@ class SourceModel(Base):
     refreshed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # DIRECTIVE 005 Task 3: sha256 of the raw payload of the last ACCEPTED
+    # ingestion; identical re-submissions are detected against this value.
+    ingested_sha256: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -116,6 +119,32 @@ class AuditEventModel(Base):
     actor: Mapped[str] = mapped_column(String(255))
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IngestionEventModel(Base):
+    """DIRECTIVE 005 Task 3: immutable ingestion provenance events.
+
+    One row per document ingestion attempt (accepted OR quarantined): raw
+    content sha256, parser kind, chunk and duplicate counts, quarantine
+    reasons, operator identity and timestamp. Rows are append-only from the
+    application's perspective (no update path exists)."""
+
+    __tablename__ = "ingestion_events"
+    __table_args__ = (Index("ix_ingestion_source", "source_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("sources.source_id")
+    )
+    content_version: Mapped[str] = mapped_column(String(64))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    parser_kind: Mapped[str] = mapped_column(String(16))
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    duplicate_chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    quarantined: Mapped[bool] = mapped_column(Boolean, default=False)
+    quarantine_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    ingested_by: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

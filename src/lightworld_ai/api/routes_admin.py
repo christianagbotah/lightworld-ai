@@ -13,20 +13,28 @@ bodies can never supply it.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.api.deps import AuthContext, get_db, require_platform_admin, require_tenant_admin
 from lightworld_ai.api.schemas import (
+    IngestDocumentRequest,
+    IngestDocumentResponse,
+    IngestionEventPublic,
     PlatformAdminProvisionRequest,
     SourceDecisionRequest,
     SourcePublic,
     SourceRegisterRequest,
     UserPublic,
 )
+from lightworld_ai.knowledge.ingestion import (
+    IngestionError,
+    freshness_label,
+    ingest_document,
+)
 from lightworld_ai.knowledge.registry import decide_source, register_source, seed_synthetic_fixtures
-from lightworld_ai.models import AuditEventModel, SourceModel, UserModel
+from lightworld_ai.models import AuditEventModel, IngestionEventModel, SourceModel, UserModel
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -44,6 +52,7 @@ def _public(row: SourceModel) -> SourcePublic:
         reviewer=row.reviewer,
         content_version=row.content_version,
         refreshed_at=row.refreshed_at.isoformat() if row.refreshed_at else "",
+        freshness=freshness_label(row.refreshed_at),
     )
 
 
@@ -123,6 +132,86 @@ async def admin_seed_fixtures(
 ) -> list[str]:
     """Seed the clearly-labelled synthetic fixtures (idempotent)."""
     return await seed_synthetic_fixtures(session)
+
+
+@router.post("/ingest", response_model=IngestDocumentResponse)
+async def admin_ingest_document(
+    body: IngestDocumentRequest,
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> IngestDocumentResponse:
+    """DIRECTIVE 005 Task 3: ingest one document into an APPROVED source.
+
+    Platform-admin only; the operator identity recorded in the provenance
+    event is the authenticated principal, never the request body. Unparseable
+    or fully duplicated documents are QUARANTINED with reasons (never
+    indexed); accepted documents bump the source content version, replace
+    its chunks (deterministic chunking + embeddings from the provider-
+    independent embedder) and update freshness.
+    """
+    source = await session.get(SourceModel, body.source_id)
+    if source is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="source not found"
+        )
+    try:
+        outcome = await ingest_document(
+            session=session,
+            source=source,
+            kind=body.kind,  # type: ignore[arg-type]
+            raw=body.content,
+            embedder=request.app.state.embedding_provider,
+            operator=admin.email,
+        )
+    except IngestionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return IngestDocumentResponse(
+        source_id=outcome.source_id,
+        content_version=outcome.content_version,
+        content_sha256=outcome.content_sha256,
+        chunk_count=outcome.chunk_count,
+        exact_duplicates=outcome.exact_duplicates,
+        near_duplicates=outcome.near_duplicates,
+        quarantined=outcome.quarantined,
+        quarantine_reasons=outcome.quarantine_reasons,
+        skipped=outcome.skipped,
+        freshness=freshness_label(source.refreshed_at),
+    )
+
+
+@router.get("/ingestion/events", response_model=list[IngestionEventPublic])
+async def admin_ingestion_events(
+    source_id: str | None = None,
+    limit: int = 50,
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[IngestionEventPublic]:
+    """DIRECTIVE 005 Task 3: immutable ingestion provenance log."""
+    bounded = max(1, min(limit, 200))
+    stmt = select(IngestionEventModel).order_by(
+        IngestionEventModel.created_at.desc(), IngestionEventModel.id.desc()
+    )
+    if source_id is not None:
+        stmt = stmt.where(IngestionEventModel.source_id == source_id)
+    rows = (await session.execute(stmt.limit(bounded))).scalars()
+    return [
+        IngestionEventPublic(
+            event_id=row.id,
+            source_id=row.source_id,
+            content_version=row.content_version,
+            content_sha256=row.content_sha256,
+            parser_kind=row.parser_kind,
+            chunk_count=row.chunk_count,
+            duplicate_chunk_count=row.duplicate_chunk_count,
+            quarantined=row.quarantined,
+            quarantine_reasons=list(row.quarantine_reasons or []),
+            ingested_by=row.ingested_by,
+            created_at=row.created_at.isoformat(),
+        )
+        for row in rows
+    ]
 
 
 @router.get("/audit")

@@ -7,6 +7,7 @@ an actual PostgreSQL server (pgserver locally, service container in CI).
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -52,6 +53,44 @@ async def client(app) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as c:
         yield c
+
+
+@asynccontextmanager
+async def make_app_session():  # type: ignore[no-untyped-def]
+    """App + live DB session on a temp SQLite file with fixtures seeded.
+
+    Used by ingestion tests that exercise the pipeline directly against the
+    database (no HTTP client).
+    """
+    import os
+    import tempfile
+
+    handle, path = tempfile.mkstemp(suffix=".db", prefix="lwa-ing-")
+    os.close(handle)
+    os.remove(path)
+    settings = Settings(
+        environment="dev",
+        database_url=f"sqlite+aiosqlite:///{path}",
+        jwt_secret="ingestion-test-secret-0123456789abcdef-0123456789ab",
+        chat_rate_limit_per_minute=100,
+    )
+    application = create_app(settings)
+    await init_dev_tables(application.state.engine)
+    factory = application.state.session_factory
+    session = factory()
+    try:
+        await seed_synthetic_fixtures(session)
+        await session.commit()
+        yield application, session
+        await session.rollback()
+    finally:
+        await session.close()
+        await application.state.engine.dispose()
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.remove(path + suffix)
+            except OSError:
+                pass
 
 
 async def register_and_login(
