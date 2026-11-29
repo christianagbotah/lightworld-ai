@@ -427,3 +427,64 @@ async def admin_metrics(
         },
         "usage_events_last_24h": usage_24h,
     }
+
+
+@router.get("/billing/summary")
+async def admin_billing_summary(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 006 Task 1: administrative billing dashboard.
+
+    Platform-admin only, aggregate-only: payment transaction counts by
+    lifecycle status, settled and refunded GHS totals, and active
+    entitlements by plan. Sandbox-labelled amounts are always flagged as
+    simulated; production settlement stays disabled until the Hubtel
+    integration contract is verified and credentials are authorized.
+    """
+    from lightworld_ai.billing.service import billing_summary
+
+    return await billing_summary(session)
+
+
+@router.get("/billing/transactions")
+async def admin_billing_transactions(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """DIRECTIVE 006 Task 1: the global payment transaction ledger.
+
+    Platform-admin only. Exposes every transaction's lifecycle state and
+    status history so reconciliation can be inspected without database
+    access; amounts carry no customer-identifying data beyond tenant id.
+    """
+    from lightworld_ai.models import PaymentTransactionModel
+
+    rows = (
+        await session.execute(
+            select(PaymentTransactionModel)
+            .order_by(PaymentTransactionModel.created_at.desc())
+            .limit(500)
+        )
+    ).scalars()
+    ledger: list[dict[str, object]] = []
+    for row in rows:
+        ledger.append(
+            {
+                "transaction_id": row.id,
+                "tenant_id": row.tenant_id,
+                "reference": row.reference,
+                "plan_code": row.plan_code,
+                "provider": row.provider,
+                "amount_ghs": float(row.amount_ghs),
+                "currency": row.currency,
+                "status": row.status,
+                "settlement_verified": bool(row.settlement_verified),
+                "settlement_channel": row.settlement_channel or None,
+                "sandbox": row.provider in ("offline-sandbox", "hubtel-sandbox"),
+                "status_history": list(row.status_history or []),
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "settled_at": row.settled_at.isoformat() if row.settled_at else None,
+            }
+        )
+    return ledger

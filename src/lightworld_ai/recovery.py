@@ -23,7 +23,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.models import AuditEventModel, PasswordResetTokenModel, UserModel
+from lightworld_ai.models import (
+    AuditEventModel,
+    PasswordResetTokenModel,
+    UserModel,
+    utcnow,
+)
 
 RESET_TTL_MINUTES = 30
 
@@ -36,7 +41,11 @@ class ResetRequestOutcome:
 
 
 class DevMailer:
-    """Development/test mailer: logs the link and captures it for tests."""
+    """Development/test mailer: logs the link and captures it for tests.
+
+    Retained for backwards compatibility with existing tests; new code
+    should use lightworld_ai.mailer.ConsoleMailer instead.
+    """
 
     def __init__(self) -> None:
         self.sent: list[str] = []
@@ -123,7 +132,24 @@ async def consume_reset(
     if user is None:
         return False, "account no longer exists"
     user.password_hash = hash_password(new_password)
-    row.used_at = datetime.now(UTC)
+    # DIRECTIVE 006 Task 1: recovery-driven password changes also revoke
+    # every previously issued session (credential-epoch revocation at the
+    # auth dependency), and all other outstanding reset tokens are
+    # invalidated for the account so a leak of one token cannot reset twice.
+    user.credentials_updated_at = utcnow()
+    user.credentials_epoch = int(user.credentials_epoch or 0) + 1
+    stale = (
+        await session.execute(
+            select(PasswordResetTokenModel).where(
+                PasswordResetTokenModel.user_id == user.id,
+                PasswordResetTokenModel.used_at.is_(None),
+            )
+        )
+    ).scalars()
+    now = datetime.now(UTC)
+    for other in stale:
+        other.used_at = now
+    row.used_at = now
     session.add(
         AuditEventModel(
             tenant_id=user.tenant_id,

@@ -21,12 +21,13 @@ from lightworld_ai.api import (
     routes_sessions,
     routes_sources,
 )
-from lightworld_ai.api.deps import RateLimiter
+from lightworld_ai.api.deps import FailureThrottle, RateLimiter
 from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
 from lightworld_ai.gateway import build_chat_provider
 from lightworld_ai.gateway.registry import build_embedding_provider
+from lightworld_ai.mailer import build_mailer
 
 logger = logging.getLogger("lightworld_ai")
 
@@ -69,6 +70,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # configuration plus independent verification).
     app.state.embedding_provider = build_embedding_provider(settings)
     app.state.rate_limiter = RateLimiter(limit=settings.chat_rate_limit_per_minute)
+    # DIRECTIVE 006 Task 1: configurable secure email delivery (console
+    # mailer by default; verified SMTP when fully configured and the
+    # operator has set email_delivery_verified - fail-closed otherwise).
+    app.state.mailer = build_mailer(settings)
+    # DIRECTIVE 006 Task 1: login and password-recovery abuse prevention
+    # (sliding-window failure counting with escalating lockout).
+    app.state.login_throttle = FailureThrottle(
+        max_failures=5, window_seconds=300.0, lockout_seconds=300.0
+    )
+    app.state.recovery_throttle = FailureThrottle(
+        max_failures=10, window_seconds=600.0, lockout_seconds=600.0
+    )
     # DIRECTIVE 005 Task 5: payment provider (offline sandbox by default;
     # Hubtel sandbox is an explicitly enabled opt-in with credentials).
     app.state.payment_provider = build_payment_provider(settings)

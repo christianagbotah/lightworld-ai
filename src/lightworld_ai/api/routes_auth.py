@@ -1,21 +1,34 @@
-"""Authentication endpoints: register (creates tenant+owner user) and login."""
+"""Authentication endpoints: register, login, profile, password and recovery."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.api.deps import AuthContext, get_current_user, get_db
+from lightworld_ai.api.deps import (
+    AuthContext,
+    client_ip,
+    get_current_user,
+    get_db,
+)
 from lightworld_ai.api.schemas import (
     LoginRequest,
     RegisterRequest,
     TokenResponse,
     UserPublic,
 )
-from lightworld_ai.models import AuditEventModel, TenantModel, UserModel
+from lightworld_ai.mailer import recovery_available
+from lightworld_ai.models import (
+    AuditEventModel,
+    PasswordResetTokenModel,
+    TenantModel,
+    UserModel,
+    utcnow,
+)
 from lightworld_ai.recovery import consume_reset, request_reset
 from lightworld_ai.roles import ROLE_OWNER, assert_assignable_role
 from lightworld_ai.security import (
@@ -83,15 +96,41 @@ async def register(body: RegisterRequest, session: AsyncSession = Depends(get_db
 async def login(
     body: LoginRequest, request: Request, session: AsyncSession = Depends(get_db)
 ) -> TokenResponse:
+    """Login with DIRECTIVE 006 Task 1 abuse prevention.
+
+    Failures are throttled per identity (email) AND per source IP; a locked
+    key refuses even correct credentials (429 with Retry-After) until the
+    lockout expires. Successful authentication clears the identity counter.
+    """
+    throttle = request.app.state.login_throttle
+    ip = client_ip(request)
+    ip_key = f"login-ip:{ip}"
+    identity_key = f"login-id:{body.email.strip().lower()}"
+    for key in (ip_key, identity_key):
+        retry_after = throttle.retry_after(key)
+        if retry_after > 0.0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="too many failed attempts; try again later",
+                headers={"Retry-After": str(int(retry_after) + 1)},
+            )
     result = await session.execute(select(UserModel).where(UserModel.email == body.email))
     user = result.scalar_one_or_none()
     if user is None or not verify_password(user.password_hash, body.password):
+        for key in (ip_key, identity_key):
+            throttle.record_failure(key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials"
         ) from None
+    throttle.record_success(identity_key)
     settings = request.app.state.settings
     token, expires_in = create_access_token(
-        AuthClaims(user_id=user.id, tenant_id=user.tenant_id, role=user.role),
+        AuthClaims(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            role=user.role,
+            credentials_epoch=int(user.credentials_epoch or 0),
+        ),
         secret=settings.jwt_secret,
         algorithm=settings.jwt_algorithm,
         ttl_minutes=settings.jwt_ttl_minutes,
@@ -162,7 +201,13 @@ async def change_password(
     user: AuthContext = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """DIRECTIVE 005 Task 5: password change with current-password re-auth."""
+    """DIRECTIVE 005 Task 5: password change with current-password re-auth.
+
+    DIRECTIVE 006 Task 1: the change timestamps the credential update so
+    every token issued BEFORE it is revoked at the auth dependency - other
+    sessions (other browsers, stolen tokens) are logged out immediately.
+    Outstanding password-reset tokens for the account are invalidated too.
+    """
     row = await session.get(UserModel, user.user_id)
     if row is None:  # pragma: no cover - token implies existence
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="user not found")
@@ -171,16 +216,31 @@ async def change_password(
             status.HTTP_403_FORBIDDEN, detail="current password is incorrect"
         )
     row.password_hash = hash_password(body.new_password)
+    # DIRECTIVE 006 Task 1: bump the credential epoch (revokes every token
+    # issued before this change) and invalidate outstanding reset tokens.
+    row.credentials_updated_at = utcnow()
+    row.credentials_epoch = int(row.credentials_epoch or 0) + 1
+    stale = (
+        await session.execute(
+            select(PasswordResetTokenModel).where(
+                PasswordResetTokenModel.user_id == row.id
+            )
+        )
+    ).scalars()
+    now = datetime.now(UTC)
+    for token_row in stale:
+        if token_row.used_at is None:
+            token_row.used_at = now
     session.add(
         AuditEventModel(
             tenant_id=user.tenant_id,
             actor=user.email,
             action="user.password_changed",
-            detail={"user_id": user.user_id},
+            detail={"user_id": user.user_id, "sessions_revoked": True},
         )
     )
     await session.commit()
-    return {"status": "changed"}
+    return {"status": "changed", "sessions_revoked": True}
 
 
 @router.post("/recovery/request")
@@ -191,14 +251,31 @@ async def request_recovery(
 
     The response is IDENTICAL whether or not the account exists (no account
     enumeration). When it exists, a one-shot expiring token is stored
-    (hash-only) and the reset link goes through the mailer abstraction (the
-    development mailer logs it; an SMTP mailer is a deployment concern).
+    (hash-only) and the reset link goes through the configured mailer.
+
+    DIRECTIVE 006 Task 1: the endpoint is gated on the fail-closed recovery
+    rule - available in development (documented console mailer) or wherever
+    a verified SMTP mailer actually delivers mail - and is abuse-throttled
+    per source IP so reset-link flooding cannot enumerate or spam.
     """
-    if request.app.state.settings.environment != "dev":
+    settings = request.app.state.settings
+    if not recovery_available(settings, request.app.state.mailer):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Account recovery is not available until secure email delivery is configured.",
         )
+    throttle = request.app.state.recovery_throttle
+    ip_key = f"recovery-ip:{client_ip(request)}"
+    retry_after = throttle.retry_after(ip_key)
+    if retry_after > 0.0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="too many recovery requests; try again later",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
+    # Every admitted request counts toward the per-IP cap so flooding the
+    # endpoint (reset-link spam / enumeration probing) hits a hard wall.
+    throttle.record_failure(ip_key)
     await request_reset(session, body.email)
     await session.commit()
     return {
@@ -214,8 +291,14 @@ async def request_recovery(
 async def reset_password(
     body: RecoveryResetRequest, request: Request, session: AsyncSession = Depends(get_db)
 ) -> dict[str, object]:
-    """DIRECTIVE 005 Task 5: consume a reset token and set a new password."""
-    if request.app.state.settings.environment != "dev":
+    """DIRECTIVE 005 Task 5: consume a reset token and set a new password.
+
+    DIRECTIVE 006 Task 1: the new password also revokes every previously
+    issued session for the account (credentials_updated_at is stamped by
+    consume_reset) - see lightworld_ai.recovery.
+    """
+    settings = request.app.state.settings
+    if not recovery_available(settings, request.app.state.mailer):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Account recovery is not available until secure email delivery is configured.",

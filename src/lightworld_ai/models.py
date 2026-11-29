@@ -3,7 +3,17 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -34,6 +44,15 @@ class UserModel(Base):
     password_hash: Mapped[str] = mapped_column(String(512))
     display_name: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(32), default="member")
+    # DIRECTIVE 006 Task 1: credential-change tracking for SESSION
+    # REVOCATION. ``credentials_epoch`` increments on every password change
+    # (direct or through recovery); every access token embeds the epoch it
+    # was issued with and the auth dependency rejects any token carrying a
+    # stale epoch - deterministic revocation at any clock precision.
+    credentials_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    credentials_epoch: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -339,11 +358,20 @@ class PasswordResetTokenModel(Base):
 class SubscriptionModel(Base):
     """DIRECTIVE 005 Task 5: tenant subscription state.
 
-    One subscription row per tenant (the active one or the last cancelled
-    one). ``plan`` is a catalog code (free/pro/business). Sandbox activations
-    are always labelled: ``payment_provider`` records the provider that
-    produced the payment intent (offline-sandbox / hubtel-sandbox) and the
-    ledger records the checkout reference.
+    One subscription row per tenant (the newest one for the requested plan
+    wins). ``plan`` is a catalog code (free/pro/business).
+
+    DIRECTIVE 006 Task 1: paid subscriptions are created in ``pending``
+    status and carry an ``entitlement_activated_at`` timestamp only after
+    INDEPENDENTLY VERIFIED payment settlement confirms the linked payment
+    transaction. Entitlement activation before verified settlement is
+    impossible by construction: the quota/plan lookup filters on
+    ``status == 'active'`` AND a non-null entitlement activation, so an
+    unconfirmed payment can never raise a tenant's quota.
+
+    Sandbox activations are always labelled: ``payment_provider`` records
+    the provider that produced the payment intent (offline-sandbox /
+    hubtel-sandbox) and the ledger records the checkout reference.
     """
 
     __tablename__ = "subscriptions"
@@ -354,13 +382,87 @@ class SubscriptionModel(Base):
         String(36), ForeignKey("tenants.id"), index=True
     )
     plan: Mapped[str] = mapped_column(String(32))
-    status: Mapped[str] = mapped_column(String(16))  # active/cancelled
+    # pending / active / cancelled (pending = awaiting verified settlement)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
     payment_provider: Mapped[str] = mapped_column(String(32), default="")
     checkout_reference: Mapped[str] = mapped_column(String(255), default="")
+    entitlement_activated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     current_period_start: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class PaymentTransactionModel(Base):
+    """DIRECTIVE 006 Task 1: payment transaction lifecycle ledger.
+
+    One row per payment intent, carrying the FULL lifecycle:
+
+        pending -> confirmed | failed | expired | cancelled
+        confirmed -> refunded
+
+    Illegal transitions are rejected in the billing service (fail-closed).
+    Columns of record:
+
+      * ``reference``        - provider checkout reference (unique).
+      * ``idempotency_key``  - caller-supplied key; replaying a subscribe
+        request with the same key returns the ORIGINAL transaction instead
+        of creating a duplicate charge (unique constraint enforced in SQL).
+      * ``settlement_verified`` - True only after settlement has been
+        confirmed through an independently verified channel (provider webhook
+        with a valid HMAC signature, or a sandbox-ledger confirmation call
+        that is only accepted outside production). Entitlement activation
+        is gated on this flag plus the status transition to ``confirmed``.
+      * ``status_history``   - append-only JSON trail of every transition
+        (from, to, actor, reason, timestamp) for reconciliation and audit.
+    """
+
+    __tablename__ = "payment_transactions"
+    __table_args__ = (
+        Index("ix_paytxn_tenant", "tenant_id", "status"),
+        Index("ix_paytxn_provider_ref", "provider", "reference"),
+        # Idempotency is TENANT-SCOPED: the same caller-supplied key replayed
+        # within one tenant maps to the original transaction, while distinct
+        # tenants may reuse a key independently (per-account idempotency).
+        Index(
+            "uq_paytxn_tenant_idempotency",
+            "tenant_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    subscription_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("subscriptions.id"), nullable=True
+    )
+    plan_code: Mapped[str] = mapped_column(String(32))
+    provider: Mapped[str] = mapped_column(String(32))
+    reference: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=True)
+    amount_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    # pending/confirmed/failed/expired/cancelled/refunded
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    settlement_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    settlement_channel: Mapped[str] = mapped_column(String(32), default="")
+    settlement_evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    status_history: Mapped[list] = mapped_column(JSON, default=list)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    settled_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -53,6 +53,19 @@ class Settings(BaseSettings):
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.
     local_training_url: str | None = None
+    # DIRECTIVE 006 Task 1: configurable secure email delivery. The
+    # development console mailer is the default (it logs links; nothing is
+    # transmitted). A real SMTP mailer requires the FULL configuration below
+    # AND the explicit ``email_delivery_verified`` flag set by an operator
+    # after verifying the delivery contract - fail-closed, like every other
+    # external integration on this platform.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = Field(default="no-reply@lightworld.local")
+    smtp_use_tls: bool = Field(default=True)
+    email_delivery_verified: bool = Field(default=False)
     # DIRECTIVE 005 Task 5: payment providers. The offline sandbox is the
     # default (no network, no credentials, no real money); Hubtel's sandbox
     # API is an explicitly enabled opt-in requiring sandbox credentials.
@@ -105,6 +118,15 @@ class Settings(BaseSettings):
             and self.external_chat_model
         )
 
+    @property
+    def smtp_fully_configured(self) -> bool:
+        return bool(
+            self.smtp_host
+            and self.smtp_username
+            and self.smtp_password
+            and self.smtp_from
+        )
+
     def validate_runtime(self) -> None:
         """Apply fail-closed production rules. Raises ValueError on violation."""
         if self.environment == "production":
@@ -115,6 +137,12 @@ class Settings(BaseSettings):
             if self.database_url.startswith("sqlite"):
                 raise ValueError(
                     "production requires a non-SQLite LIGHTWORLD_DATABASE_URL"
+                )
+            if self.smtp_fully_configured and not self.email_delivery_verified:
+                raise ValueError(
+                    "production SMTP email delivery is configured but not "
+                    "verified: set LIGHTWORLD_EMAIL_DELIVERY_VERIFIED=true only "
+                    "after the delivery contract has been independently checked"
                 )
         if self.chat_provider == "openai-compatible":
             if not self.external_provider_configured:

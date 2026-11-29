@@ -230,9 +230,11 @@ class TestPlansAndSubscriptions:
         assert body["usage"]["quota"] == DEFAULT_PLAN.daily_chat_messages
         assert body["usage"]["remaining"] == DEFAULT_PLAN.daily_chat_messages
 
-    async def test_subscribe_activates_with_sandbox_label(
+    async def test_subscribe_requires_settlement_then_activates(
         self, client: AsyncClient
     ) -> None:
+        """DIRECTIVE 006 Task 1: paid plans activate ONLY after independently
+        verified settlement (sandbox-ledger confirm in dev)."""
         headers = await register_and_login(client, "plans-3@example.com")
         response = await client.post(
             "/api/v1/billing/subscribe",
@@ -241,23 +243,51 @@ class TestPlansAndSubscriptions:
         )
         assert response.status_code == 200, response.text
         body = response.json()
-        assert body["subscription"]["status"] == "active"
-        assert body["subscription"]["plan"] == PRO.code
-        # The offline sandbox provider is always labelled sandbox.
-        assert body["subscription"]["sandbox"] is True
-        assert body["subscription"]["payment_provider"] == "offline-sandbox"
-        assert body["checkout"]["sandbox"] is True
+        # The entitlement is NOT granted yet: settlement first.
+        assert body["subscription"]["status"] == "pending"
+        assert body["settlement_required"] is True
+        assert body["transaction"]["status"] == "pending"
+        assert body["transaction"]["amount_ghs"] == PRO.price_ghs_month
+        assert body["transaction"]["sandbox"] is True
+        reference = body["transaction"]["reference"]
 
+        # Before settlement the quota stays on the free tier.
         quota = await client.get("/api/v1/billing/subscription", headers=headers)
-        assert quota.json()["usage"]["quota"] == PRO.daily_chat_messages
+        assert quota.json()["usage"]["quota"] == DEFAULT_PLAN.daily_chat_messages
+
+        confirm = await client.post(
+            f"/api/v1/billing/checkout/{reference}/confirm", headers=headers
+        )
+        assert confirm.status_code == 200, confirm.text
+        confirmed = confirm.json()["transaction"]
+        assert confirmed["status"] == "confirmed"
+        assert confirmed["settlement_verified"] is True
+        assert confirmed["settlement_channel"] == "sandbox-ledger"
+
+        subscription = await client.get(
+            "/api/v1/billing/subscription", headers=headers
+        )
+        sub_body = subscription.json()
+        assert sub_body["subscription"]["status"] == "active"
+        assert sub_body["subscription"]["entitlement_active"] is True
+        assert sub_body["subscription"]["plan"] == PRO.code
+        # The offline sandbox provider is always labelled sandbox.
+        assert sub_body["subscription"]["sandbox"] is True
+        assert sub_body["subscription"]["payment_provider"] == "offline-sandbox"
+        assert sub_body["usage"]["quota"] == PRO.daily_chat_messages
 
     async def test_downgrade_and_cancel(self, client: AsyncClient) -> None:
         headers = await register_and_login(client, "plans-4@example.com")
-        await client.post(
+        subscribe = await client.post(
             "/api/v1/billing/subscribe",
             json={"plan_code": PRO.code},
             headers=headers,
         )
+        reference = subscribe.json()["transaction"]["reference"]
+        confirm = await client.post(
+            f"/api/v1/billing/checkout/{reference}/confirm", headers=headers
+        )
+        assert confirm.status_code == 200
         # Free downgrade cancels the paid subscription without payment.
         downgrade = await client.post(
             "/api/v1/billing/subscribe",
@@ -407,6 +437,11 @@ class TestMeteringAndQuota:
             headers=headers,
         )
         assert subscribe_response.status_code == 200
+        reference = subscribe_response.json()["transaction"]["reference"]
+        confirm = await client.post(
+            f"/api/v1/billing/checkout/{reference}/confirm", headers=headers
+        )
+        assert confirm.status_code == 200
 
         allowed = await client.post(
             "/api/v1/chat",
