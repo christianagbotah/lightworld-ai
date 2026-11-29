@@ -28,6 +28,7 @@ export interface SidebarProps {
   onSelect: (sessionId: string) => void;
   onNewChat: () => void;
   onDelete: (sessionId: string) => void;
+  onOpenWorkspaces: () => void;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenBilling: () => void;
@@ -46,6 +47,7 @@ export function Sidebar({
   onSelect,
   onNewChat,
   onDelete,
+  onOpenWorkspaces,
   onOpenSettings,
   onOpenAccount,
   onOpenBilling,
@@ -148,6 +150,7 @@ export function Sidebar({
             <p className="truncate text-xs font-medium text-ink">{user?.display_name ?? 'Signed in'}</p>
             <p className="truncate text-[11px] text-muted">{user?.email ?? ''}</p>
           </div>
+          <IconButton label="Open Lumi workspaces" icon="grid" size="sm" onClick={onOpenWorkspaces} />
           <IconButton label="Open account and security" icon="user" size="sm" onClick={onOpenAccount} />
           <IconButton label="Open billing" icon="card" size="sm" onClick={onOpenBilling} />
           <IconButton label="Open settings" icon="settings" size="sm" onClick={onOpenSettings} />

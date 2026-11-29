@@ -7,6 +7,8 @@ import { AccountPanel } from './AccountPanel';
 import { AdminBillingPanel } from './AdminBillingPanel';
 import { BillingPanel } from './BillingPanel';
 import { ChatPane } from './ChatPane';
+import { DocumentsPanel } from './DocumentsPanel';
+import { WorkspacesPanel } from './WorkspacesPanel';
 import { GateError, GateSplash } from './GateStates';
 import { OnboardingOverlay } from './OnboardingOverlay';
 import { SettingsDialog } from './SettingsDialog';
@@ -42,6 +44,9 @@ export function Workspace() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // DIRECTIVE 006 Task 1: account + billing surfaces.
   const [accountOpen, setAccountOpen] = useState(false);
+  // DIRECTIVE 006 Task 3: workspace switcher + documents surface.
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [documentsOpen, setDocumentsOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   const [onboardingVisible, setOnboardingVisible] = useState(false);
   const [highlightSourceId, setHighlightSourceId] = useState<string | null>(null);
@@ -221,6 +226,7 @@ export function Workspace() {
         onNewChat={handleNewChat}
         onDelete={handleDeleteSession}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenWorkspaces={() => setWorkspacesOpen(true)}
         onOpenAccount={() => setAccountOpen(true)}
         onOpenBilling={() => setBillingOpen(true)}
         onLogout={handleLogout}
@@ -248,6 +254,23 @@ export function Workspace() {
       />
 
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} onClearCredentials={handleClearCredentials} />
+
+      <DialogShell open={workspacesOpen} onClose={() => setWorkspacesOpen(false)} title="Lumi workspaces" wide>
+        {token !== null && (
+          <WorkspacesPanel
+            token={token}
+            onOpenWorkspace={(workspaceId) => {
+              setWorkspacesOpen(false);
+              if (workspaceId === 'documents') setDocumentsOpen(true);
+              // 'chat' simply returns to the current workspace.
+            }}
+          />
+        )}
+      </DialogShell>
+
+      <DialogShell open={documentsOpen} onClose={() => setDocumentsOpen(false)} title="Lumi Documents" wide>
+        {token !== null && <DocumentsPanel token={token} />}
+      </DialogShell>
 
       <DialogShell open={accountOpen} onClose={() => setAccountOpen(false)} title="Account and security" wide>
         {user !== null && token !== null && (

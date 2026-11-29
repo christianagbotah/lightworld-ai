@@ -22,6 +22,7 @@ from lightworld_ai.api import (
     routes_research,
     routes_sessions,
     routes_sources,
+    routes_workspaces,
 )
 from lightworld_ai.api.deps import FailureThrottle, RateLimiter
 from lightworld_ai.billing.providers import build_payment_provider
@@ -142,5 +143,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_admin.router, prefix=API_PREFIX)
     app.include_router(routes_billing.router, prefix=API_PREFIX)
     app.include_router(routes_research.router, prefix=API_PREFIX)
+    app.include_router(routes_workspaces.router, prefix=API_PREFIX)
 
     return app

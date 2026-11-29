@@ -24,7 +24,8 @@ export type IconName =
   | 'book'
   | 'shield'
   | 'user'
-  | 'card';
+  | 'card'
+  | 'grid';
 
 const PATHS: Record<IconName, ReactNode> = {
   menu: (
@@ -131,6 +132,14 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
+  grid: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
   card: (
     <>
       <rect x="2" y="5" width="20" height="14" rx="2" />
