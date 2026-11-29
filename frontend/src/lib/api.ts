@@ -9,15 +9,22 @@
  */
 import { API_ROOT, BACKEND_URL } from './config';
 import type {
+  AdminBillingSummary,
+  AdminTransactionRecord,
   HealthResponse,
   LoginResponse,
+  PaymentTransaction,
+  Plan,
   ReadyResponse,
   RegisterInput,
   RegisterResponse,
   SessionDetail,
   SessionSummary,
   Source,
+  SubscribeResponse,
+  SubscriptionResponse,
   User,
+  WorkspaceDescriptor,
 } from './types';
 
 export class ApiError extends Error {
@@ -73,7 +80,7 @@ export function describeError(error: unknown): string {
 }
 
 interface JsonRequestInit {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   token?: string | null;
   body?: unknown;
 }
@@ -152,6 +159,40 @@ export function fetchCurrentUser(token: string): Promise<User> {
   return requestJson<User>('/auth/me', { token });
 }
 
+/** DIRECTIVE 006 Task 1: profile management (display name). */
+export function updateProfile(token: string, displayName: string): Promise<User> {
+  return requestJson<User>('/auth/me', {
+    method: 'PATCH',
+    token,
+    body: { display_name: displayName },
+  });
+}
+
+/** DIRECTIVE 006 Task 1: password change; revokes every other session. */
+export function changePassword(token: string, currentPassword: string, newPassword: string): Promise<{ status: string; sessions_revoked: boolean }> {
+  return requestJson('/auth/me/password', {
+    method: 'POST',
+    token,
+    body: { current_password: currentPassword, new_password: newPassword },
+  });
+}
+
+/** DIRECTIVE 006 Task 1: password recovery request (enumeration-proof). */
+export function requestPasswordRecovery(email: string): Promise<{ status: string; detail: string }> {
+  return requestJson('/auth/recovery/request', {
+    method: 'POST',
+    body: { email },
+  });
+}
+
+/** DIRECTIVE 006 Task 1: consume a one-shot reset token. */
+export function resetPasswordWithToken(token: string, newPassword: string): Promise<{ status: string }> {
+  return requestJson('/auth/recovery/reset', {
+    method: 'POST',
+    body: { token, new_password: newPassword },
+  });
+}
+
 /* ---------- sessions ---------- */
 
 export function listSessions(token: string): Promise<SessionSummary[]> {
@@ -196,7 +237,6 @@ export function fetchReadiness(): Promise<ReadyResponse> {
 }
 
 /* ---------- chat (SSE over POST) ---------- */
-
 export async function openChatStream(
   token: string,
   sessionId: string,
@@ -221,4 +261,63 @@ export async function openChatStream(
   }
   if (!response.ok) throw await toApiError(response);
   return response;
+}
+
+/* ---------- DIRECTIVE 006 Task 1: billing & subscription ---------- */
+
+export function listPlans(token: string): Promise<Plan[]> {
+  return requestJson<Plan[]>('/billing/plans', { token });
+}
+
+export function fetchSubscription(token: string): Promise<SubscriptionResponse> {
+  return requestJson<SubscriptionResponse>('/billing/subscription', { token });
+}
+
+export function subscribeToPlan(token: string, planCode: string, idempotencyKey?: string): Promise<SubscribeResponse> {
+  return requestJson<SubscribeResponse>('/billing/subscribe', {
+    method: 'POST',
+    token,
+    body: idempotencyKey === undefined ? { plan_code: planCode } : { plan_code: planCode, idempotency_key: idempotencyKey },
+  });
+}
+
+/** Sandbox settlement confirmation (development/staging only; the backend
+ * refuses in production until the Hubtel contract is verified). */
+export function confirmSandboxSettlement(token: string, reference: string): Promise<{ transaction: PaymentTransaction }> {
+  return requestJson<{ transaction: PaymentTransaction }>(
+    `/billing/checkout/${encodeURIComponent(reference)}/confirm`,
+    { method: 'POST', token },
+  );
+}
+
+export function cancelCheckout(token: string, reference: string): Promise<{ transaction: PaymentTransaction }> {
+  return requestJson<{ transaction: PaymentTransaction }>(
+    `/billing/checkout/${encodeURIComponent(reference)}/cancel`,
+    { method: 'POST', token },
+  );
+}
+
+export function cancelSubscription(token: string): Promise<{ subscription: SubscriptionResponse['subscription'] }> {
+  return requestJson('/billing/cancel', { method: 'POST', token });
+}
+
+/** Tenant payment ledger (tenant admin only). */
+export function listTransactions(token: string): Promise<PaymentTransaction[]> {
+  return requestJson<PaymentTransaction[]>('/billing/transactions', { token });
+}
+
+/* ---------- DIRECTIVE 006 Task 1: administrative billing dashboard ---------- */
+
+export function fetchAdminBillingSummary(token: string): Promise<AdminBillingSummary> {
+  return requestJson<AdminBillingSummary>('/admin/billing/summary', { token });
+}
+
+export function fetchAdminBillingTransactions(token: string): Promise<AdminTransactionRecord[]> {
+  return requestJson<AdminTransactionRecord[]>('/admin/billing/transactions', { token });
+}
+
+/* ---------- DIRECTIVE 006 Task 3: AI workspace registry ---------- */
+
+export function listWorkspaces(token: string): Promise<WorkspaceDescriptor[]> {
+  return requestJson<WorkspaceDescriptor[]>('/workspaces', { token });
 }

@@ -29,6 +29,8 @@ export interface SidebarProps {
   onNewChat: () => void;
   onDelete: (sessionId: string) => void;
   onOpenSettings: () => void;
+  onOpenAccount: () => void;
+  onOpenBilling: () => void;
   onLogout: () => void;
   onClose: () => void;
 }
@@ -45,6 +47,8 @@ export function Sidebar({
   onNewChat,
   onDelete,
   onOpenSettings,
+  onOpenAccount,
+  onOpenBilling,
   onLogout,
   onClose,
 }: SidebarProps) {
@@ -144,6 +148,8 @@ export function Sidebar({
             <p className="truncate text-xs font-medium text-ink">{user?.display_name ?? 'Signed in'}</p>
             <p className="truncate text-[11px] text-muted">{user?.email ?? ''}</p>
           </div>
+          <IconButton label="Open account and security" icon="user" size="sm" onClick={onOpenAccount} />
+          <IconButton label="Open billing" icon="card" size="sm" onClick={onOpenBilling} />
           <IconButton label="Open settings" icon="settings" size="sm" onClick={onOpenSettings} />
           <IconButton label="Sign out" icon="logout" size="sm" onClick={onLogout} />
         </div>

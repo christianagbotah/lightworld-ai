@@ -5,7 +5,7 @@ import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Icon } from './Icon';
 
-export type BannerTone = 'error' | 'info';
+export type BannerTone = 'error' | 'info' | 'success' | 'warning';
 
 export interface BannerAction {
   label: string;
@@ -21,19 +21,32 @@ export interface BannerProps {
   className?: string;
 }
 
-/** Inline feedback banner: role=alert for errors, role=status for notes. */
+const TONE_STYLES: Record<Exclude<BannerTone, 'error'>, string> = {
+  info: 'border-line bg-surface-2',
+  success: 'border-brand/30 bg-brand-soft',
+  warning: 'border-gold/60 bg-surface',
+};
+
+const TONE_TEXT: Record<Exclude<BannerTone, 'error'>, string> = {
+  info: 'text-muted',
+  success: 'text-brand',
+  warning: 'text-gold',
+};
+
+/** Inline feedback banner: role=alert for errors/warnings, role=status for notes. */
 export function Banner({ tone = 'info', message, action, secondaryAction, onDismiss, className }: BannerProps) {
   const isError = tone === 'error';
+  const isAlert = isError || tone === 'warning';
   return (
     <div
-      role={isError ? 'alert' : 'status'}
+      role={isAlert ? 'alert' : 'status'}
       className={cn(
         'flex flex-col gap-2 rounded-xl border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3',
-        isError ? 'border-danger/40 bg-danger-soft' : 'border-line bg-surface-2',
+        isError ? 'border-danger/40 bg-danger-soft' : TONE_STYLES[tone],
         className,
       )}
     >
-      <p className={cn('flex items-start gap-2 text-xs leading-relaxed', isError ? 'text-danger' : 'text-muted')}>
+      <p className={cn('flex items-start gap-2 text-xs leading-relaxed', isError ? 'text-danger' : TONE_TEXT[tone])}>
         <Icon name="alert" size="sm" className="mt-0.5 shrink-0" />
         <span>{message}</span>
       </p>

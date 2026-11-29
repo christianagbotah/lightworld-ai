@@ -23,7 +23,8 @@ export type IconName =
   | 'database'
   | 'book'
   | 'shield'
-  | 'user';
+  | 'user'
+  | 'card';
 
 const PATHS: Record<IconName, ReactNode> = {
   menu: (
@@ -130,6 +131,12 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
+  card: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+    </>
+  ),
   user: (
     <>
       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />

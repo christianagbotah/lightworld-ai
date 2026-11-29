@@ -121,3 +121,96 @@ export interface StreamDone {
 export interface StreamErrorPayload {
   detail: string;
 }
+
+/* ---------- DIRECTIVE 006 Task 1: commercial application ---------- */
+
+export interface Plan {
+  code: string;
+  name: string;
+  daily_chat_messages: number;
+  price_ghs_month: number;
+  description: string;
+}
+
+export interface SubscriptionState {
+  subscription_id: string | null;
+  plan: string | null;
+  status: 'none' | 'pending' | 'active' | 'cancelled';
+  payment_provider: string | null;
+  sandbox: boolean;
+  checkout_reference: string | null;
+  entitlement_active: boolean;
+  current_period_start: string | null;
+  current_period_end: string | null;
+}
+
+export interface TransactionStatusHistoryEntry {
+  from: string;
+  to: string;
+  actor: string;
+  reason: string;
+  at: string;
+}
+
+export interface PaymentTransaction {
+  transaction_id: string;
+  reference: string;
+  plan_code: string;
+  provider: string;
+  amount_ghs: number;
+  currency: string;
+  status: 'pending' | 'confirmed' | 'failed' | 'expired' | 'cancelled' | 'refunded';
+  settlement_verified: boolean;
+  settlement_channel: string | null;
+  status_history: TransactionStatusHistoryEntry[];
+  expires_at: string | null;
+  settled_at: string | null;
+  created_at: string | null;
+  sandbox: boolean;
+}
+
+export interface UsageState {
+  used_today: number;
+  quota: number;
+  remaining: number;
+}
+
+export interface SubscriptionResponse {
+  subscription: SubscriptionState;
+  pending_subscription: SubscriptionState | null;
+  usage: UsageState;
+}
+
+export interface SubscribeResponse {
+  subscription: SubscriptionState;
+  plan: Plan;
+  transaction?: PaymentTransaction;
+  settlement_required: boolean;
+  settlement_hint?: string;
+  checkout?: { reference: string; redirect_url: string; sandbox: boolean; provider: string };
+}
+
+export interface AdminBillingSummary {
+  transactions_by_status: Record<string, number>;
+  settled_ghs_this_month: number;
+  refunded_ghs_total: number;
+  currency: string;
+  active_entitlements_by_plan: Record<string, number>;
+  note: string;
+}
+
+export interface AdminTransactionRecord extends PaymentTransaction {
+  tenant_id: string;
+}
+
+/* ---------- Task 3: AI workspace registry (honest availability) ---------- */
+
+export type WorkspaceAvailability = 'available' | 'partial' | 'unavailable';
+
+export interface WorkspaceDescriptor {
+  id: string;
+  name: string;
+  tagline: string;
+  availability: WorkspaceAvailability;
+  availability_label: string;
+}

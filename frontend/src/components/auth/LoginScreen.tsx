@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthLayout } from './AuthLayout';
+import { RecoveryDialog } from './RecoveryDialog';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { Banner } from '@/components/ui/Banner';
@@ -21,6 +22,7 @@ export function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
 
   // Already signed in? Straight to the workspace (the workspace re-verifies the token).
   useEffect(() => {
@@ -86,7 +88,22 @@ export function LoginScreen() {
         <Button type="submit" variant="primary" size="lg" block loading={submitting}>
           Sign in
         </Button>
+              <div className="text-center">
+          <button
+            type="button"
+            className="text-xs font-medium text-brand underline-offset-2 hover:underline"
+            onClick={() => setRecoveryOpen(true)}
+          >
+            Forgot your password?
+          </button>
+        </div>
       </form>
+
+      <RecoveryDialog
+        open={recoveryOpen}
+        onClose={() => setRecoveryOpen(false)}
+        onResetComplete={() => setNotice('Password changed. Sign in with your new password.')}
+      />
       <p className="mt-6 text-center text-xs text-muted">
         New here?{' '}
         <Link href="/register" className="font-medium text-brand hover:underline">

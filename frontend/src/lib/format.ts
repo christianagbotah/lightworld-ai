@@ -60,3 +60,9 @@ export function cssEscape(value: string): string {
   }
   return value.replace(/[^a-zA-Z0-9_-]/g, '\\$&');
 }
+
+/** Formats an amount in Ghana cedis with the ₵ symbol (user-facing money
+ * is always displayed in cedi per DIRECTIVE 006 Task 1). */
+export function formatCedi(amount: number): string {
+  return `₵${amount.toFixed(2)}`;
+}

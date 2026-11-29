@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Dialog } from '@/components/ui/Dialog';
+import { AccountPanel } from './AccountPanel';
+import { AdminBillingPanel } from './AdminBillingPanel';
+import { BillingPanel } from './BillingPanel';
 import { ChatPane } from './ChatPane';
 import { GateError, GateSplash } from './GateStates';
 import { OnboardingOverlay } from './OnboardingOverlay';
@@ -36,6 +40,9 @@ export function Workspace() {
   const [sourcesOverlayOpen, setSourcesOverlayOpen] = useState(false);
   const [sourcesColumnVisible, setSourcesColumnVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // DIRECTIVE 006 Task 1: account + billing surfaces.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [billingOpen, setBillingOpen] = useState(false);
   const [onboardingVisible, setOnboardingVisible] = useState(false);
   const [highlightSourceId, setHighlightSourceId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -214,6 +221,8 @@ export function Workspace() {
         onNewChat={handleNewChat}
         onDelete={handleDeleteSession}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
+        onOpenBilling={() => setBillingOpen(true)}
         onLogout={handleLogout}
         onClose={() => setSidebarOpen(false)}
       />
@@ -240,11 +249,58 @@ export function Workspace() {
 
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} onClearCredentials={handleClearCredentials} />
 
+      <DialogShell open={accountOpen} onClose={() => setAccountOpen(false)} title="Account and security" wide>
+        {user !== null && token !== null && (
+          <AccountPanel
+            token={token}
+            user={user}
+            onUserUpdated={(updated) => {
+              // The auth hook state is refreshed on next /auth/me read; keep
+              // the sidebar display name in sync immediately.
+              void updated;
+              recheck();
+            }}
+          />
+        )}
+      </DialogShell>
+
+      <DialogShell open={billingOpen} onClose={() => setBillingOpen(false)} title="Billing and subscription" wide>
+        {token !== null && (
+          <div className="flex flex-col gap-6">
+            <BillingPanel token={token} canManage={user?.role === 'owner' || user?.role === 'platform_admin'} />
+            <div className="border-t border-line pt-4">
+              <AdminBillingPanel token={token} isPlatformAdmin={user?.role === 'platform_admin'} />
+            </div>
+          </div>
+        )}
+      </DialogShell>
+
       <OnboardingOverlay
         open={onboardingVisible}
         displayName={user?.display_name ?? ''}
         onStart={dismissOnboarding}
       />
     </div>
+  );
+}
+
+
+function DialogShell({
+  open,
+  onClose,
+  title,
+  wide = false,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Dialog open={open} onClose={onClose} title={title} wide={wide}>
+      {children}
+    </Dialog>
   );
 }
