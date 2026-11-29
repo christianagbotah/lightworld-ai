@@ -62,6 +62,8 @@ def _hash_artifact_set(root: Path, allowed_suffixes: set[str]) -> dict[str, obje
         raise ArtifactVerificationError(f"artifact directory not found: {root}")
     records: list[tuple[str, int, str]] = []
     for path in sorted(resolved.rglob("*")):
+        if path.is_symlink():
+            raise ArtifactVerificationError("artifact symlinks are not permitted")
         if not path.is_file():
             continue
         if path.suffix.lower() not in allowed_suffixes:
@@ -180,4 +182,4 @@ def is_verification_fresh(verified_at: float, max_age_seconds: float) -> bool:
     """Staleness gate: verification older than max age counts as absent."""
     if max_age_seconds <= 0:
         return False
-    return (time.time() - verified_at) <= max_age_seconds
+    return 0 <= (time.time() - verified_at) <= max_age_seconds

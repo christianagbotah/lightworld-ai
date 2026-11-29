@@ -179,7 +179,13 @@ class LocalOpenWeightGateway(ChatProvider):
         gate. A MISMATCHED report is REJECTED: the mismatch flag refuses
         all subsequent traffic until a matching verification is recorded.
         """
-        if report.verified:
+        if (
+            report.verified
+            and report.expected_sha256 == self._artifact_sha256.lower()
+            and report.computed_sha256 == self._artifact_sha256.lower()
+            and report.file_count > 0
+            and report.total_bytes > 0
+        ):
             self._independent_verification = {
                 "verified_at": time.time(),
                 "combined_sha256": report.computed_sha256,

@@ -188,6 +188,16 @@ class TestGatewayEnforcement:
         assert summary["weights_independently_verified"] is True
         assert summary["weights_evidence_tier"] == "independently-verified"
 
+    def test_successful_report_for_unrelated_weights_is_rejected(self, tmp_path: Path) -> None:
+        weights, combined = _make_weights_dir(tmp_path)
+        gateway = self._gateway(artifact_sha256="c" * 64)
+        report = verify_weight_artifact(weights, combined)
+        assert report.verified
+        gateway.record_independent_verification(report)
+        state = gateway.independent_verification_state()
+        assert state["verified"] is False
+        assert state["mismatched"] is True
+
     @pytest.mark.anyio
     async def test_mismatched_verification_poisons_the_gateway(
         self, tmp_path: Path
@@ -349,3 +359,14 @@ class TestCheckpointFileVerification:
         ok, reason = verify_checkpoint_path(manifest, artifact)
         assert not ok
         assert "mismatch" in reason
+
+
+def test_future_verification_timestamp_is_not_fresh() -> None:
+    assert not is_verification_fresh(time.time() + 3600, 7200)
+
+
+def test_weight_hash_rejects_symlink(tmp_path: Path) -> None:
+    weights, _ = _make_weights_dir(tmp_path)
+    (weights / "linked.safetensors").symlink_to(weights / "model-000.safetensors")
+    with pytest.raises(ArtifactVerificationError, match="symlink"):
+        hash_weight_files(weights)
