@@ -134,6 +134,10 @@ class RateLimiter:
         self._hits[key] = recent
         return True
 
+    def reset(self) -> None:
+        """Clear all counters (test seam and operator reset)."""
+        self._hits.clear()
+
 
 class FailureThrottle:
     """DIRECTIVE 006 Task 1: login and password-recovery abuse prevention.

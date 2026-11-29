@@ -120,6 +120,14 @@ class Settings(BaseSettings):
     production_promotion_enabled: bool = Field(default=False)
 
     chat_rate_limit_per_minute: int = Field(default=20, ge=1)
+    # DIRECTIVE 006 Task 6: generic per-IP request limiter (defence in depth
+    # beyond the chat limiter and the login/recovery throttles). Per-process
+    # by design (documented placeholder for a durable quota service).
+    global_rate_limit_per_minute: int = Field(default=600, ge=10)
+    global_rate_limit_exempt_paths: str = Field(
+        default="/api/v1/health,/api/v1/ready",
+        description="Comma-separated paths exempt from the global limiter.",
+    )
 
     cors_origins: str = Field(default=",".join(DEFAULT_CORS_ORIGINS))
     auto_create_tables: bool = Field(default=True)

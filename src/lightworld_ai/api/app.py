@@ -25,7 +25,7 @@ from lightworld_ai.api import (
     routes_sources,
     routes_workspaces,
 )
-from lightworld_ai.api.deps import FailureThrottle, RateLimiter
+from lightworld_ai.api.deps import FailureThrottle, RateLimiter, client_ip
 from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
@@ -75,6 +75,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # configuration plus independent verification).
     app.state.embedding_provider = build_embedding_provider(settings)
     app.state.rate_limiter = RateLimiter(limit=settings.chat_rate_limit_per_minute)
+    # DIRECTIVE 006 Task 6: global per-IP request limiter (defence in depth).
+    app.state.global_rate_limiter = RateLimiter(
+        limit=settings.global_rate_limit_per_minute
+    )
     # DIRECTIVE 006 Task 1: configurable secure email delivery (console
     # mailer by default; verified SMTP when fully configured and the
     # operator has set email_delivery_verified - fail-closed otherwise).
@@ -108,6 +112,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
         request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
         request.state.request_id = request_id
+
+        # DIRECTIVE 006 Task 6: global per-IP rate limiting (defence in
+        # depth behind the per-user chat limiter and the login/recovery
+        # throttles). Health/readiness probes are exempt so orchestrators
+        # and the monitoring runbook never self-throttle.
+        exempt = {
+            p.strip()
+            for p in settings.global_rate_limit_exempt_paths.split(",")
+            if p.strip()
+        }
+        if request.url.path not in exempt:
+            limiter: RateLimiter = app.state.global_rate_limiter
+            if not limiter.allow(client_ip(request)):
+                response = JSONResponse(
+                    status_code=429,
+                    content={
+                        "detail": "global rate limit exceeded; slow down and retry shortly",
+                        "request_id": request_id,
+                    },
+                    headers={"Retry-After": "30", "X-Request-Id": request_id},
+                )
+                return response
+
         response = await call_next(request)
         response.headers["X-Request-Id"] = request_id
         return response

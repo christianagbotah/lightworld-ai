@@ -1,0 +1,57 @@
+# DIRECTIVE 006 Task 6: staging rehearsal stack (app + PostgreSQL + frontend).
+# This is NOT a production deployment - production remains blocked until the
+# release gates in docs/PRODUCTION_READINESS.md are all green.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lightworld
+      POSTGRES_PASSWORD: ${LIGHTWORLD_PG_PASSWORD:?set LIGHTWORLD_PG_PASSWORD}
+      POSTGRES_DB: lightworld
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lightworld -d lightworld"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      LIGHTWORLD_ENVIRONMENT: staging
+      LIGHTWORLD_DATABASE_URL: postgresql+psycopg://lightworld:${LIGHTWORLD_PG_PASSWORD}@postgres:5432/lightworld
+      LIGHTWORLD_JWT_SECRET: ${LIGHTWORLD_JWT_SECRET:?set LIGHTWORLD_JWT_SECRET}
+      LIGHTWORLD_CORS_ORIGINS: ${LIGHTWORLD_CORS_ORIGINS:-http://localhost:3000}
+      LIGHTWORLD_CHAT_RATE_LIMIT_PER_MINUTE: "20"
+      LIGHTWORLD_GLOBAL_RATE_LIMIT_PER_MINUTE: "600"
+      LIGHTWORLD_DOCUMENTS_STORAGE_ROOT: /var/lib/lightworld/documents
+    volumes:
+      - documents:/var/lib/lightworld/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_BACKEND_URL: http://localhost:8000
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  documents:

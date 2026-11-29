@@ -25,3 +25,8 @@ htmlcov/
 # Embedded test PostgreSQL data (never commit databases)
 /tmp_pgdata/
 pgdata/
+
+# DIRECTIVE 006 Task 6: staging secrets and backups never enter git
+deploy/.env.staging
+deploy/backups/
+data/
