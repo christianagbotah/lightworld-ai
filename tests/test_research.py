@@ -130,11 +130,10 @@ class TestEvaluationHarness:
     async def test_deterministic_provider_passes_benchmark(self, app) -> None:  # type: ignore[no-untyped-def]
         factory = app.state.session_factory
         provider = DeterministicChatProvider()
+        attestation = provider.attestation()
         retriever = HybridRetriever()
         from lightworld_ai.research.evaluation import BENCHMARK_VERSION
 
-        model = None
-        dataset = None
         async with factory() as session:
             from lightworld_ai.models import DatasetModel, ModelRecordModel
 
@@ -145,7 +144,8 @@ class TestEvaluationHarness:
                 weights_source="lightworld-adapter",
                 license_reference="internal",
                 version="1.0",
-                artifact_sha256="a" * 64,
+                artifact_sha256=attestation.implementation_sha256,
+                parameters={"runtime_identity": attestation.identity},
             )
             session.add(model)
             dataset = DatasetModel(
@@ -161,8 +161,10 @@ class TestEvaluationHarness:
             session.add(dataset)
             await session.commit()
         async with factory() as session:
-            model = await session.get(type(model), "m-deterministic")
-            dataset = await session.get(type(dataset), "ds-bench")
+            from lightworld_ai.models import DatasetModel, ModelRecordModel
+
+            model = await session.get(ModelRecordModel, "m-deterministic")
+            dataset = await session.get(DatasetModel, "ds-bench")
             run = await run_evaluation(
                 session, provider, retriever, model=model, dataset=dataset
             )
@@ -179,17 +181,51 @@ class TestEvaluationHarness:
         # P1-A binding recorded on the run
         assert run.model_id == "m-deterministic"
         assert run.model_version == "1.0"
-        assert run.model_artifact_sha256 == "a" * 64
+        assert run.model_artifact_sha256 == attestation.implementation_sha256
         assert run.dataset_id == "ds-bench"
         assert run.dataset_sha256 == "b" * 64
 
     async def test_eval_run_persisted(self, app) -> None:  # type: ignore[no-untyped-def]
+        """DIRECTIVE 004-A: unbound runs are no longer possible - the run is
+        bound to the registered deterministic runtime model + dataset."""
+
         factory = app.state.session_factory
-        from lightworld_ai.models import EvalRunModel
+        from lightworld_ai.models import DatasetModel, EvalRunModel, ModelRecordModel
 
         provider = DeterministicChatProvider()
+        attestation = provider.attestation()
         async with factory() as session:
-            run = await run_evaluation(session, provider, HybridRetriever())
+            session.add(
+                ModelRecordModel(
+                    model_id="m-persist",
+                    name="Deterministic persist",
+                    family="inhouse",
+                    weights_source="lightworld-adapter",
+                    license_reference="internal",
+                    version="1.0",
+                    artifact_sha256=attestation.implementation_sha256,
+                    parameters={"runtime_identity": attestation.identity},
+                )
+            )
+            session.add(
+                DatasetModel(
+                    dataset_id="ds-persist",
+                    name="Persist dataset",
+                    version="v1",
+                    license_reference="synthetic fixture - development only",
+                    permitted_uses=["retrieval"],
+                    synthetic=True,
+                    artifact_sha256="e" * 64,
+                    item_count=1,
+                )
+            )
+            await session.commit()
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, "m-persist")
+            dataset = await session.get(DatasetModel, "ds-persist")
+            run = await run_evaluation(
+                session, provider, HybridRetriever(), model=model, dataset=dataset
+            )
             await session.commit()
         async with factory() as session:
             stored = await session.get(EvalRunModel, run.eval_run_id)
@@ -297,17 +333,23 @@ class TestModelRegistryAndGates:
         )
         assert ds_resp.status_code == 201, ds_resp.text
 
-        # register a candidate model with its immutable artifact binding
+        # register the deterministic RUNTIME as the candidate model: the
+        # executing provider attests identity+hash, and the record must
+        # declare exactly that (DIRECTIVE 004-A) or the run is refused.
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+
+        attestation = DeterministicChatProvider().attestation()
         model_resp = await client.post(
             "/api/v1/admin/research/models",
             json={
                 "model_id": "cand-api-001",
-                "name": "Candidate via API",
-                "family": "open-8b",
-                "weights_source": "open-weights-upstream",
+                "name": "Candidate via API (deterministic runtime)",
+                "family": "inhouse",
+                "weights_source": "lightworld-adapter",
                 "license_reference": "apache-2.0",
                 "version": "1.0",
-                "artifact_sha256": "c" * 64,
+                "artifact_sha256": attestation.implementation_sha256,
+                "parameters": {"runtime_identity": attestation.identity},
             },
             headers=headers,
         )
@@ -324,7 +366,10 @@ class TestModelRegistryAndGates:
         assert eval_run["passed"] is True
         assert eval_run["metrics"]["determinism"] == 1.0
         assert eval_run["model_id"] == "cand-api-001"
-        assert eval_run["model_artifact_sha256"] == "c" * 64
+        assert eval_run["model_artifact_sha256"] == attestation.implementation_sha256
+        assert eval_run["execution_config"]["runtime_identity"] == attestation.identity
+        assert eval_run["execution_config"]["benchmark_scope"] == "synthetic-only"
+        assert len(eval_run["execution_config"]["benchmark_content_sha256"]) == 64
         assert eval_run["dataset_id"] == "ds-api-bench"
         assert eval_run["dataset_sha256"]
         assert eval_run["benchmark_version"]

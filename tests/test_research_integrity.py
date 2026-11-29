@@ -17,6 +17,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from tests.conftest import register_and_login
 
+from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.models import (
     AuditEventModel,
     DatasetModel,
@@ -32,18 +33,34 @@ ITEMS = [
 ]
 
 
-async def _register_model_and_dataset(app, *, model_id="m-a", artifact="a" * 64,
+async def _register_model_and_dataset(app, *, model_id="m-a", artifact=None,
                                       dataset_id="ds-a", synthetic=True):  # type: ignore[no-untyped-def]
+    """Register a model + dataset pair.
+
+    By default the model IS the deterministic runtime (runtime_identity +
+    the attested implementation hash), so bound evaluations execute. An
+    explicit ``artifact`` registers unrelated registered weights instead
+    (runtime-identity not declared -> binding must fail closed).
+    """
+    from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+
+    attestation = DeterministicChatProvider().attestation()
+    runtime_model = artifact is None
+    model_artifact = attestation.implementation_sha256 if runtime_model else artifact
+    parameters = (
+        {"runtime_identity": attestation.identity} if runtime_model else {}
+    )
     factory = app.state.session_factory
     async with factory() as session:
         model = ModelRecordModel(
             model_id=model_id,
             name=f"Model {model_id}",
             family="open-8b",
-            weights_source="open-weights-upstream",
+            weights_source="lightworld-adapter" if runtime_model else "open-weights-upstream",
             license_reference="apache-2.0",
             version="1.0",
-            artifact_sha256=artifact,
+            artifact_sha256=model_artifact,
+            parameters=parameters,
         )
         session.add(model)
         dataset = DatasetModel(
@@ -97,6 +114,7 @@ class TestEvalRunBinding:
         from lightworld_ai.gateway.deterministic import DeterministicChatProvider
         from lightworld_ai.research.evaluation import BENCHMARK_ID, BENCHMARK_VERSION
 
+        attestation = DeterministicChatProvider().attestation()
         model_id, dataset_id = await _register_model_and_dataset(app)
         provider = DeterministicChatProvider()
         run_id = await _run_bound_eval(app, model_id, dataset_id, provider)
@@ -106,14 +124,156 @@ class TestEvalRunBinding:
             run = await session.get(EvalRunModel, run_id)
             assert run.model_id == model_id
             assert run.model_version == "1.0"
-            assert run.model_artifact_sha256 == "a" * 64
+            assert run.model_artifact_sha256 == attestation.implementation_sha256
             assert run.dataset_id == dataset_id
             assert run.dataset_version == "v1"
             assert run.dataset_sha256 == "d" * 64
             assert run.benchmark == BENCHMARK_ID
             assert run.benchmark_version == BENCHMARK_VERSION
-            assert isinstance(run.execution_config, dict)
+            config = run.execution_config
+            # DIRECTIVE 004-A: the run records the ATTESTED runtime identity,
+            # implementation hash, tokenizer, benchmark scope and content hash.
+            assert config["runtime_identity"] == attestation.identity
+            assert config["runtime_implementation_sha256"] == attestation.implementation_sha256
+            assert config["runtime_kind"] == attestation.kind
+            assert config["tokenizer"] == attestation.tokenizer
+            assert config["benchmark_scope"] == "synthetic-only"
+            assert len(config["benchmark_content_sha256"]) == 64
+            assert isinstance(run.passed, bool)
             assert run.passed is True
+
+    async def test_unrelated_weights_cannot_be_attributed_results(self, app) -> None:  # type: ignore[no-untyped-def]
+        """DIRECTIVE 004-A core case: a deterministic provider run must NOT
+        be recordable against a model registered with unrelated weights."""
+        import pytest
+
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError
+
+        # m-weights declares no runtime identity and an unrelated artifact hash
+        model_id, dataset_id = await _register_model_and_dataset(
+            app, model_id="m-weights", artifact="9" * 64
+        )
+        provider = DeterministicChatProvider()
+        factory = app.state.session_factory
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            dataset = await session.get(DatasetModel, dataset_id)
+            with pytest.raises(BindingError) as exc_info:
+                await run_evaluation(
+                    session, provider, HybridRetriever(), model=model, dataset=dataset
+                )
+            assert exc_info.value.code in {
+                "runtime_identity_undeclared",
+                "runtime_artifact_mismatch",
+            }
+
+    async def test_declared_identity_with_wrong_hash_fails_closed(self, app) -> None:  # type: ignore[no-untyped-def]
+        """A model declaring the runtime identity but a wrong artifact hash
+        (classic cross-attribution) is refused."""
+        import pytest
+
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError, verify_runtime_binding
+
+        attestation = DeterministicChatProvider().attestation()
+        model = ModelRecordModel(
+            model_id="m-spoof",
+            name="Spoof",
+            family="inhouse",
+            weights_source="lightworld-adapter",
+            license_reference="internal",
+            version="1.0",
+            artifact_sha256="7" * 64,
+            parameters={"runtime_identity": attestation.identity},
+        )
+        with pytest.raises(BindingError) as exc_info:
+            verify_runtime_binding(model, attestation)
+        assert exc_info.value.code == "runtime_artifact_mismatch"
+
+    async def test_retired_model_refused(self, app) -> None:  # type: ignore[no-untyped-def]
+        import pytest
+
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError
+
+        model_id, dataset_id = await _register_model_and_dataset(app, model_id="m-old")
+        factory = app.state.session_factory
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            model.status = "retired"
+            session.add(model)
+            await session.commit()
+        provider = DeterministicChatProvider()
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            dataset = await session.get(DatasetModel, dataset_id)
+            with pytest.raises(BindingError) as exc_info:
+                await run_evaluation(
+                    session, provider, HybridRetriever(), model=model, dataset=dataset
+                )
+            assert exc_info.value.code == "model_retired"
+
+    async def test_deprecated_dataset_refused(self, app) -> None:  # type: ignore[no-untyped-def]
+        import pytest
+
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError
+
+        model_id, dataset_id = await _register_model_and_dataset(app, model_id="m-live")
+        factory = app.state.session_factory
+        async with factory() as session:
+            dataset = await session.get(DatasetModel, dataset_id)
+            dataset.status = "deprecated"
+            session.add(dataset)
+            await session.commit()
+        provider = DeterministicChatProvider()
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            dataset = await session.get(DatasetModel, dataset_id)
+            with pytest.raises(BindingError) as exc_info:
+                await run_evaluation(
+                    session, provider, HybridRetriever(), model=model, dataset=dataset
+                )
+            assert exc_info.value.code == "dataset_not_live"
+
+    async def test_synthetic_only_benchmark_refused_on_non_synthetic_dataset(
+        self, app
+    ) -> None:  # type: ignore[no-untyped-def]
+        """DIRECTIVE 004-B closure: a synthetic-only benchmark cannot be bound
+        to a caller-labelled non-synthetic dataset."""
+        import pytest
+
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError
+
+        # The dataset is directly inserted with synthetic=False (caller
+        # label) - the synthetic benchmark must refuse to bind to it.
+        model_id, _ = await _register_model_and_dataset(app, model_id="m-scope")
+        factory = app.state.session_factory
+        async with factory() as session:
+            session.add(
+                DatasetModel(
+                    dataset_id="ds-verified-label",
+                    name="Caller-labelled verified",
+                    version="v1",
+                    license_reference="unknown",
+                    permitted_uses=["retrieval"],
+                    synthetic=False,
+                    artifact_sha256="5" * 64,
+                    item_count=1,
+                )
+            )
+            await session.commit()
+        provider = DeterministicChatProvider()
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            dataset = await session.get(DatasetModel, "ds-verified-label")
+            with pytest.raises(BindingError) as exc_info:
+                await run_evaluation(
+                    session, provider, HybridRetriever(), model=model, dataset=dataset
+                )
+            assert exc_info.value.code == "scope_dataset_mismatch"
 
 
 class TestCrossModelPromotionBlocked:
@@ -165,17 +325,40 @@ class TestProductionPromotion:
         assert any("synthetic" in r for r in record.reasons)
 
     async def test_production_promotion_with_verified_dataset(self, app) -> None:  # type: ignore[no-untyped-def]
+        """DIRECTIVE 004-B closure: a synthetic-only benchmark run can never
+        be bound to a caller-labelled non-synthetic dataset, so the old
+        'verified dataset label unlocks production' path is closed at the
+        evaluation-binding level already."""
+        import pytest
+
         from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+        from lightworld_ai.research.binding import BindingError
 
-        model_id, dataset_id = await _register_model_and_dataset(
-            app, model_id="m-prod-ok", dataset_id="ds-verified", synthetic=False
-        )
+        model_id, _ = await _register_model_and_dataset(app, model_id="m-prod-ok")
+        factory = app.state.session_factory
+        async with factory() as session:
+            session.add(
+                DatasetModel(
+                    dataset_id="ds-verified",
+                    name="Verified dataset",
+                    version="v1",
+                    license_reference="unknown",
+                    permitted_uses=["retrieval"],
+                    synthetic=False,
+                    artifact_sha256="5" * 64,
+                    item_count=1,
+                )
+            )
+            await session.commit()
         provider = DeterministicChatProvider()
-        run_id = await _run_bound_eval(app, model_id, dataset_id, provider)
-
-        record = await _promote(app, model_id=model_id, eval_run_id=run_id, stage="production")
-        assert record.decision == "promoted", record.reasons
-        assert record.stage == "production"
+        async with factory() as session:
+            model = await session.get(ModelRecordModel, model_id)
+            dataset = await session.get(DatasetModel, "ds-verified")
+            with pytest.raises(BindingError) as exc_info:
+                await run_evaluation(
+                    session, provider, HybridRetriever(), model=model, dataset=dataset
+                )
+            assert exc_info.value.code == "scope_dataset_mismatch"
 
     async def test_research_stage_is_separate_from_production(self, app) -> None:  # type: ignore[no-untyped-def]
         from lightworld_ai.gateway.deterministic import DeterministicChatProvider
@@ -196,18 +379,45 @@ class TestProductionPromotion:
             assert model.status == "research-approved"
 
     async def test_unbound_run_cannot_be_promoted(self, app) -> None:  # type: ignore[no-untyped-def]
-        """An unbound run (no model binding) can never promote any model."""
-        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
-        from lightworld_ai.knowledge.retrieval import HybridRetriever
+        """A legacy unbound run (no model binding, pre-DIRECTIVE-004 shape)
+        can never promote any model. Bound evaluation is now mandatory, so
+        the legacy row is inserted directly to keep this regression."""
+        import uuid as uuid_mod
 
         model_id, _ = await _register_model_and_dataset(app, model_id="m-unbound")
         factory = app.state.session_factory
         async with factory() as session:
-            run = await run_evaluation(session, DeterministicChatProvider(), HybridRetriever())
+            session.add(
+                EvalRunModel(
+                    eval_run_id=f"eval-{uuid_mod.uuid4()}",
+                    provider="legacy",
+                    benchmark="legacy",
+                    benchmark_version="0",
+                    model_id="",
+                    model_version="",
+                    model_artifact_sha256="",
+                    dataset_id="",
+                    dataset_version="",
+                    dataset_sha256="",
+                    execution_config={},
+                    metrics={},
+                    cases_total=1,
+                    cases_passed=1,
+                    passed=True,
+                    case_results=[],
+                )
+            )
             await session.commit()
-        assert run.model_id == ""  # unbound run
 
-        record = await _promote(app, model_id=model_id, eval_run_id=str(run.eval_run_id))
+        async with factory() as session:
+            run = (
+                await session.execute(
+                    select(EvalRunModel).where(EvalRunModel.provider == "legacy")
+                )
+            ).scalars().first()
+            run_id = str(run.eval_run_id)
+
+        record = await _promote(app, model_id=model_id, eval_run_id=run_id)
         assert record.decision == "rejected"
         assert any("belongs to model" in r for r in record.reasons)
 
@@ -224,7 +434,7 @@ class TestDecisionPersistence:
 
         model_ok, ds = await _register_model_and_dataset(app, model_id="m-ok")
         model_bad, _ = await _register_model_and_dataset(
-            app, model_id="m-bad", artifact="f" * 64, dataset_id="ds-bad"
+            app, model_id="m-bad", dataset_id="ds-bad"
         )
         provider = DeterministicChatProvider()
 

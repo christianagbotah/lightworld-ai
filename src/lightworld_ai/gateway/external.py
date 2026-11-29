@@ -24,6 +24,7 @@ from lightworld_ai.gateway.base import (
     DeltaEvent,
     DoneEvent,
     RetrievedChunk,
+    RuntimeAttestation,
 )
 
 
@@ -126,4 +127,20 @@ class OpenAICompatibleChatProvider(ChatProvider):
             grounded=False,
             provider=self.name,
             citations=citations,
+        )
+
+    def attestation(self) -> RuntimeAttestation:
+        """Attest what this provider executes.
+
+        The external HTTP provider CANNOT prove any local artifact: the
+        implementation hash is empty by design, so it can never be bound to
+        an evaluation run or a registered model record (fail-closed) until
+        an independently verified external path exists.
+        """
+        return RuntimeAttestation(
+            identity=f"openai-compatible:{self._model}",
+            implementation_sha256="",
+            kind="external-http",
+            version="0",
+            tokenizer="unknown-remote",
         )

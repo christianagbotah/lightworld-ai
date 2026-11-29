@@ -20,6 +20,7 @@ from lightworld_ai.api.deps import (
 from lightworld_ai.gateway.base import ChatProvider
 from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.models import DatasetModel, EvalRunModel, ModelRecordModel
+from lightworld_ai.research.binding import BindingError
 from lightworld_ai.research.datasets import as_public, register_dataset, verify_integrity
 from lightworld_ai.research.evaluation import run_evaluation
 from lightworld_ai.research.registry import (
@@ -329,11 +330,14 @@ async def run_eval(
     admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """P1-005/P1-A: run the pinned benchmark with FULL binding and persist.
+    """P1-005/P1-A/DIRECTIVE-004-A: run the pinned benchmark with FULL binding.
 
-    The run is bound to the model record (id, version, artifact hash), the
-    dataset record (id, version, artifact hash), the benchmark version and
-    the execution configuration supplied by the caller.
+    The run binds to the RUNTIME-ATTESTED identity of the executing provider
+    (identity, implementation hash, tokenizer) which must match the model
+    record, plus the live dataset record (id, version, artifact hash), the
+    benchmark version + content hash, and the execution configuration. Any
+    binding mismatch (unrelated weights, retired model, deprecated dataset,
+    malformed hash, experiment mismatch) fails closed with 400 + code.
     """
     model = await session.get(ModelRecordModel, body.model_id)
     if model is None:
@@ -349,20 +353,22 @@ async def run_eval(
     retriever = HybridRetriever()
     execution_config: dict[str, object] = {
         **dict(body.execution_config),
-        "benchmark_id": "ghana-synthetic-v1",
         "provider": provider.name,
         "retriever": retriever.__class__.__name__,
         "requested_by": admin.email,
     }
-    run = await run_evaluation(
-        session,
-        provider,
-        retriever,
-        body.experiment_id,
-        model=model,
-        dataset=dataset,
-        execution_config=execution_config,
-    )
+    try:
+        run = await run_evaluation(
+            session,
+            provider,
+            retriever,
+            body.experiment_id,
+            model=model,
+            dataset=dataset,
+            execution_config=execution_config,
+        )
+    except BindingError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {
         "eval_run_id": run.eval_run_id,
         "experiment_id": run.experiment_id,
@@ -563,10 +569,15 @@ async def run_benchmark_route(
     admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """Run LumiBench-GH over the ACTIVE items and persist a bound run."""
+    """Run LumiBench-GH over the ACTIVE items and persist a bound run.
+
+    DIRECTIVE 004-A: binding is verified before execution (runtime
+    attestation vs model record, dataset liveness, benchmark scope and
+    content hash); binding failures fail closed with 400 + code.
+    """
     from lightworld_ai.models import BenchmarkItemModel
     from lightworld_ai.research.lumibench.registry import active_items
-    from lightworld_ai.research.lumibench.runner import LUMIBENCH_ID, run_benchmark
+    from lightworld_ai.research.lumibench.runner import run_benchmark
 
     model = await session.get(ModelRecordModel, body.model_id)
     if model is None:
@@ -589,19 +600,20 @@ async def run_benchmark_route(
     retriever = HybridRetriever()
     execution_config: dict[str, object] = {
         **dict(body.execution_config),
-        "benchmark_id": LUMIBENCH_ID,
-        "item_count": len(items),
         "requested_by": admin.email,
     }
-    run = await run_benchmark(
-        session,
-        provider,
-        retriever,
-        model=model,
-        dataset=dataset,
-        items=items,
-        execution_config=execution_config,
-    )
+    try:
+        run = await run_benchmark(
+            session,
+            provider,
+            retriever,
+            model=model,
+            dataset=dataset,
+            items=items,
+            execution_config=execution_config,
+        )
+    except BindingError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     await session.commit()
     return {
         "eval_run_id": run.eval_run_id,

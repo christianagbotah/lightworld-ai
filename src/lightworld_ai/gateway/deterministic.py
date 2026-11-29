@@ -19,6 +19,7 @@ from lightworld_ai.gateway.base import (
     DeltaEvent,
     DoneEvent,
     RetrievedChunk,
+    RuntimeAttestation,
 )
 from lightworld_ai.text_contract import ABSTENTION_TEMPLATE, SYNTHETIC_CAUTION
 
@@ -98,6 +99,9 @@ class DeterministicChatProvider(ChatProvider):
 
     name = "deterministic-v1"
 
+    def attestation(self) -> RuntimeAttestation:
+        return _RUNTIME_ATTESTATION
+
     def __init__(self, max_sentences_per_chunk: int = 2) -> None:
         self._max_sentences = max_sentences_per_chunk
 
@@ -173,3 +177,28 @@ class DeterministicChatProvider(ChatProvider):
             provider=self.name,
             citations=citations,
         )
+
+
+def _implementation_sha256() -> str:
+    """sha256 of this module's source: verifiable offline."""
+    import hashlib
+    from pathlib import Path
+
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+_RUNTIME_ATTESTATION = RuntimeAttestation(
+    identity="deterministic-v1",
+    implementation_sha256=_implementation_sha256(),
+    kind="deterministic-rules",
+    version="1.0.0",
+    tokenizer="regex-whitespace-v1",
+)
+
+
+# The deterministic provider's own runtime attestation (DIRECTIVE 004-A):
+# evaluation runs executed by this provider can ONLY be bound to a model
+# record that declares runtime_identity="deterministic-v1" and carries this
+# exact implementation hash - never to unrelated registered weights.
+def deterministic_attestation() -> RuntimeAttestation:
+    return _RUNTIME_ATTESTATION

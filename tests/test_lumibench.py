@@ -77,15 +77,17 @@ class TestBenchmarkRun:
     async def test_run_benchmark_synthetic_bank(self, app) -> None:  # type: ignore[no-untyped-def]
         factory = app.state.session_factory
         provider = DeterministicChatProvider()
+        attestation = provider.attestation()
         async with factory() as session:
             model = ModelRecordModel(
                 model_id="m-lumibench",
                 name="LumiBench candidate",
-                family="open-8b",
-                weights_source="open-weights-upstream",
+                family="inhouse",
+                weights_source="lightworld-adapter",
                 license_reference="apache-2.0",
                 version="1.0",
-                artifact_sha256="1" * 64,
+                artifact_sha256=attestation.implementation_sha256,
+                parameters={"runtime_identity": attestation.identity},
             )
             session.add(model)
             dataset = DatasetModel(
@@ -115,7 +117,7 @@ class TestBenchmarkRun:
         assert run.benchmark == LUMIBENCH_ID
         assert run.benchmark_version == LUMIBENCH_VERSION
         assert run.model_id == "m-lumibench"
-        assert run.model_artifact_sha256 == "1" * 64
+        assert run.model_artifact_sha256 == attestation.implementation_sha256
         assert run.dataset_id == "ds-lumibench"
         assert run.dataset_sha256 == "2" * 64
         assert run.cases_total == bank_item_count()
@@ -334,16 +336,20 @@ class TestBenchmarkRoutes:
             assert activated.json()["reviewer"] == "platform-admin@example.com"
 
         # bind model + dataset, then run the benchmark through the API
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+
+        attestation = DeterministicChatProvider().attestation()
         await client.post(
             "/api/v1/admin/research/models",
             json={
                 "model_id": "m-bench-api",
                 "name": "Bench candidate",
-                "family": "open-8b",
-                "weights_source": "open-weights-upstream",
+                "family": "inhouse",
+                "weights_source": "lightworld-adapter",
                 "license_reference": "apache-2.0",
                 "version": "1.0",
-                "artifact_sha256": "3" * 64,
+                "artifact_sha256": attestation.implementation_sha256,
+                "parameters": {"runtime_identity": attestation.identity},
             },
             headers=headers,
         )
@@ -371,7 +377,7 @@ class TestBenchmarkRoutes:
         assert body["benchmark"] == "lumibench-gh"
         assert body["cases_total"] == 2
         assert body["model_id"] == "m-bench-api"
-        assert body["model_artifact_sha256"] == "3" * 64
+        assert body["model_artifact_sha256"] == attestation.implementation_sha256
         assert body["dataset_id"] == "ds-bench-api"
         assert body["metrics"]["overall"]["accuracy"] == 1.0
         assert body["metrics"]["synthetic"]["cases"] == 2.0
