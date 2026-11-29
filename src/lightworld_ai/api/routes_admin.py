@@ -488,3 +488,52 @@ async def admin_billing_transactions(
             }
         )
     return ledger
+
+
+# ---------------------------------------------------------------------------
+# DIRECTIVE 007 Task 2: orphaned document blob reconciliation.
+# ---------------------------------------------------------------------------
+
+
+@router.post("/documents/reconcile")
+async def admin_reconcile_documents(
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Reconcile the document blob store against document records.
+
+    Platform-admin maintenance operation. Deletes ONLY blobs referenced by
+    no record of any status; reports referenced digests whose file is
+    missing; never touches records. Every deletion is audited per tenant.
+    """
+    from pathlib import Path
+
+    from lightworld_ai.documents.reconciliation import reconcile_document_storage
+
+    storage_root = Path(
+        str(getattr(request.app.state.settings, "documents_storage_root", "./data/documents"))
+    )
+    report = await reconcile_document_storage(
+        session, storage_root=storage_root, actor_email=admin.email
+    )
+    summary = report.to_dict()
+    session.add(
+        AuditEventModel(
+            tenant_id=None,
+            actor=admin.email,
+            action="admin.documents.reconciled",
+            detail={
+                "tenants_scanned": report.tenants_scanned,
+                "scanned_blobs": report.scanned_blobs,
+                "referenced_blobs": report.referenced_blobs,
+                "orphans_deleted": report.orphans_deleted,
+                "orphan_bytes_reclaimed": report.orphan_bytes_reclaimed,
+                "orphans_failed_count": len(report.orphans_failed),
+                "missing_blobs_count": len(report.missing_blobs),
+                "skipped_paths_count": len(report.skipped_paths),
+            },
+        )
+    )
+    await session.commit()
+    return summary

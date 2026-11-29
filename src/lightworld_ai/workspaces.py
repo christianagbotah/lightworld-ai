@@ -54,13 +54,18 @@ def _documents_availability() -> WorkspaceDescriptor:
     return WorkspaceDescriptor(
         id="documents",
         name="Lumi Documents",
-        tagline="Secure upload, parsing and prompt-injection-protected text extraction.",
+        tagline="Secure upload, bounded parsing and deterministic analysis.",
         availability=Availability.PARTIAL,
         availability_label=(
             "Available: tenant-isolated upload, validation, malware-scan "
-            "interfaces, parsing (PDF/Word/Excel/CSV/text, image metadata) and "
-            "injection-protected extraction. Not yet available: AI-assisted "
-            "question answering over uploaded documents."
+            "interfaces, bounded parsing (PDF/Word/Excel/CSV/text, image "
+            "metadata) with decompression-bomb guards, injection-protected "
+            "extraction, orphan reconciliation and DETERMINISTIC analysis "
+            "(extractive summary, document comparison, structured "
+            "extraction, spreadsheet calculations, keyword lookup). Not yet "
+            "available: model-powered document question-answering - no "
+            "document-QA provider is wired; the interface refuses honestly "
+            "instead of simulating."
         ),
     )
 

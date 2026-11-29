@@ -1,4 +1,5 @@
-"""Document intelligence endpoints (DIRECTIVE 006 Task 2).
+"""Document intelligence endpoints (DIRECTIVE 006 Task 2, extended in
+DIRECTIVE 007 Task 2).
 
 Tenant-scoped and authenticated multipart upload with:
 
@@ -7,7 +8,11 @@ Tenant-scoped and authenticated multipart upload with:
   * malware-scanning interfaces (fail-closed quarantine on scan failure);
   * parsing for PDF/Word/Excel/CSV/text and honest metadata-only images;
   * prompt-injection protection on every piece of extracted text;
-  * deletion (record + blob) with audit.
+  * deletion (record + blob) with audit;
+  * DETERMINISTIC analysis endpoints (summary / compare / structured
+    extraction / spreadsheet calculations / keyword lookup) - every response
+    carries its method label, and model-powered analysis is returned as
+    UNAVAILABLE with a concrete reason instead of being simulated.
 """
 from __future__ import annotations
 
@@ -15,11 +20,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.api.deps import AuthContext, get_current_user, get_db
 from lightworld_ai.billing.service import lock_tenant
+from lightworld_ai.documents import analysis as analysis_module
 from lightworld_ai.documents.service import (
     DocumentRejected,
     delete_document,
@@ -232,6 +238,194 @@ async def document_blob(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# DIRECTIVE 007 Task 2: deterministic analysis endpoints.
+# ---------------------------------------------------------------------------
+
+
+def _ready_document(
+    row: DocumentModel | None, document_id: str
+) -> DocumentModel:
+    """Tenant-checked, non-quarantined document or a precise HTTP error."""
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="document not found")
+    if row.status == "quarantined":
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail=f"document is quarantined: {row.quarantine_reason}",
+        )
+    if row.status == "parse_failed":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=f"document text unavailable: {row.quarantine_reason}",
+        )
+    return row
+
+
+def _document_meta(row: DocumentModel) -> dict[str, object]:
+    return {
+        "document_id": row.id,
+        "filename": row.filename,
+        "kind": row.kind,
+        "size_bytes": row.size_bytes,
+        "sha256": row.sha256,
+        "parser_kind": row.parser_kind,
+    }
+
+
+async def _document_payload(
+    request: Request, row: DocumentModel, tenant_id: str
+) -> bytes:
+    storage_root = Path(
+        str(getattr(request.app.state.settings, "documents_storage_root", "./data/documents"))
+    )
+    try:
+        return read_document(root=storage_root, tenant_id=tenant_id, sha256_hex=row.sha256)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="stored blob is missing"
+        ) from exc
+
+
+@router.post("/{document_id}/summary")
+async def document_summary(
+    document_id: str,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Deterministic extractive summary over the parsed document text.
+
+    Honest labels: the result is term-frequency sentence selection computed
+    over the extracted text; NO model summarization is simulated.
+    """
+    row = _ready_document(
+        await tenant_document(session, user.tenant_id, document_id), document_id
+    )
+    if not (row.protected_text or "").strip():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="no extractable text for this document kind",
+        )
+    text = analysis_module.unwrap_protected(row.protected_text)
+    result = analysis_module.extractive_summary(text)
+    return {
+        "document_id": row.id,
+        "summary": result.sentences,
+        "method": result.method,
+        "computed": result.computed,
+        "note": result.note,
+    }
+
+
+class CompareRequest(BaseModel):
+    other_document_id: str = Field(min_length=1)
+
+
+@router.post("/{document_id}/compare")
+async def document_compare(
+    document_id: str,
+    body: CompareRequest,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Deterministic comparison of two tenant documents."""
+    row = _ready_document(
+        await tenant_document(session, user.tenant_id, document_id), document_id
+    )
+    other = _ready_document(
+        await tenant_document(session, user.tenant_id, body.other_document_id),
+        body.other_document_id,
+    )
+    if not (row.protected_text or "").strip() or not (other.protected_text or "").strip():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="comparison requires two documents with extractable text",
+        )
+    result = analysis_module.compare_documents(
+        text_a=analysis_module.unwrap_protected(row.protected_text),
+        text_b=analysis_module.unwrap_protected(other.protected_text),
+        meta_a=_document_meta(row),
+        meta_b=_document_meta(other),
+    )
+    return result
+
+
+@router.get("/{document_id}/structured")
+async def document_structured(
+    document_id: str,
+    request: Request,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Structured data analysis (CSV/XLSX; other kinds refuse honestly)."""
+    row = _ready_document(
+        await tenant_document(session, user.tenant_id, document_id), document_id
+    )
+    try:
+        payload = await _document_payload(request, row, user.tenant_id)
+        return analysis_module.extract_structured(row.kind, payload)
+    except analysis_module.CapabilityUnavailable as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=exc.reason) from exc
+
+
+@router.get("/{document_id}/spreadsheet")
+async def document_spreadsheet(
+    document_id: str,
+    request: Request,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Spreadsheet calculation analysis (cached values, formulas, mismatches)."""
+    row = _ready_document(
+        await tenant_document(session, user.tenant_id, document_id), document_id
+    )
+    if row.kind != "xlsx":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=(
+                "spreadsheet calculation analysis is implemented for xlsx "
+                f"documents only (document kind is {row.kind!r})"
+            ),
+        )
+    try:
+        payload = await _document_payload(request, row, user.tenant_id)
+        return analysis_module.spreadsheet_calculations(payload)
+    except analysis_module.CapabilityUnavailable as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=exc.reason) from exc
+
+
+class QuestionRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/{document_id}/question")
+async def document_question(
+    document_id: str,
+    body: QuestionRequest,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Deterministic keyword lookup over the extracted text.
+
+    The model-QA interface is implemented but UNAVAILABLE (no provider is
+    wired): the response says so explicitly and returns deterministic
+    keyword matches instead of fabricating a generated answer.
+    """
+    row = _ready_document(
+        await tenant_document(session, user.tenant_id, document_id), document_id
+    )
+    if not (row.protected_text or "").strip():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="no extractable text for this document kind",
+        )
+    text = analysis_module.unwrap_protected(row.protected_text)
+    return {
+        "document_id": row.id,
+        **analysis_module.keyword_lookup(body.question, text),
+    }
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_200_OK)
