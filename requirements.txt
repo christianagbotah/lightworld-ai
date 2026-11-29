@@ -4,7 +4,7 @@ fastapi==0.165.0
 uvicorn==0.44.0
 pydantic==2.14.4
 pydantic-settings==2.16.3
-SQLAlchemy==2.1.9
+SQLAlchemy[asyncio]==2.1.9
 alembic==1.20.1
 psycopg[binary]==3.3.9
 aiosqlite==0.22.1
