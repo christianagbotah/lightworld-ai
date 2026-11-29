@@ -1,0 +1,35 @@
+{
+  "scope": "synthetic causal transformer mechanics only",
+  "seed": 20261129,
+  "torch_version": "2.10.0+cpu",
+  "device": "cpu",
+  "steps": 160,
+  "batch_size": 32,
+  "learning_rate": 0.003,
+  "parameters": 18125,
+  "train_examples": 80,
+  "heldout_examples": 20,
+  "corpus_sha256": "bd8b95cfc510694249b8a2977781b6fab88124dd0ad82daabc88d67fbd1b6ef0",
+  "script_sha256": "251d5dc3a18d238fc45dbdcce7a5173f5c078631b09ed5ea28aaf3ecad04eee0",
+  "state_tensor_sha256": "03cfb164196b5f5f56aa82cccef443c8e1cf31cdf47d275c413c81f4a584e658",
+  "initial_heldout": {
+    "next_token_loss": 2.583025,
+    "perplexity": 13.2371,
+    "exact_sum_count": 0,
+    "examples": 20
+  },
+  "final_heldout": {
+    "next_token_loss": 0.964055,
+    "perplexity": 2.6223,
+    "exact_sum_count": 0,
+    "examples": 20
+  },
+  "final_train": {
+    "next_token_loss": 0.540528,
+    "perplexity": 1.7169,
+    "exact_sum_count": 60,
+    "examples": 80
+  },
+  "commercial_model": false,
+  "checkpoint_saved": false
+}

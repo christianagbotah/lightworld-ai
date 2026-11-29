@@ -1,0 +1,11 @@
+# Independent research checkpoint
+- [x] Candidate model shortlist with publisher model-card references.
+- [x] 14 discovery-only candidate source entries; zero permitted artifacts.
+- [x] Public 24-case exact-match dev benchmark and scorer; 7 tests pass.
+- [x] LUMI-SMOKE-001 isolated CPU training; mechanics verified, held-out arithmetic failed (0/20).
+- [ ] Review source artifact permissions and verify provenance.
+- [ ] Obtain expert-reviewed Ghana factual and language evaluation; holdout separate from training.
+- [ ] Pin compatible upstream model/tokenizer revisions and hashes, evaluate actual instruct baseline with isolated approved compute.
+- [ ] Train Lightworld adapter only after permission-reviewed dataset and verified baseline.
+- [ ] Integrate research assets with app P1 after security review; no changes to Z.ai branches.
+- [ ] CI independent verification remains pending (GitHub budget); no production release.
