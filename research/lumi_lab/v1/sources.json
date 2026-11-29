@@ -1,0 +1,156 @@
+[
+  {
+    "id": "ghana-open-data",
+    "sector": "cross-sector",
+    "url": "https://data.gov.gh/faq",
+    "note": "ODC-BY policy with exceptions; inspect each dataset",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "gss",
+    "sector": "statistics",
+    "url": "https://statsghana.gov.gh/",
+    "note": "StatsBank and national statistics",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "bog",
+    "sector": "finance",
+    "url": "https://www.bog.gov.gh/publications/statistical-bulletin/",
+    "note": "Dated monetary and financial releases",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "gra",
+    "sector": "tax-law",
+    "url": "https://gra.gov.gh/acts/",
+    "note": "Check current legislation and effective dates",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "gra-customs",
+    "sector": "logistics",
+    "url": "https://gra.gov.gh/customs/customs-tariffs-and-levies/",
+    "note": "Tariffs and levies; verify effective dates",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "mof",
+    "sector": "economy",
+    "url": "https://www.mofep.gov.gh/publications/budget-statements",
+    "note": "Distinguish proposals from enacted measures",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "parliament",
+    "sector": "law",
+    "url": "https://www.parliament.gh/docs",
+    "note": "Distinguish bills, acts and instruments",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "nacca",
+    "sector": "education",
+    "url": "https://nacca.gov.gh/reporting/",
+    "note": "Curriculum and reporting; verify resource licenses",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "ghs",
+    "sector": "health",
+    "url": "https://www.ghs.gov.gh/",
+    "note": "Public health guidance only; no patient records",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "gpha",
+    "sector": "ports",
+    "url": "https://www.ghanaports.gov.gh/",
+    "note": "Ports information",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "nca",
+    "sector": "telecoms",
+    "url": "https://nca.org.gh/reports/",
+    "note": "Communications statistical bulletins",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "ghananlp",
+    "sector": "languages",
+    "url": "https://huggingface.co/Ghana-NLP/datasets",
+    "note": "Review each parallel corpus separately",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "ghana-corpus",
+    "sector": "languages",
+    "url": "https://huggingface.co/datasets/ghananlpcommunity/ghana-corpus",
+    "note": "Mixed provenance; inspect component licenses and PII",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  },
+  {
+    "id": "ghananlp-community",
+    "sector": "languages",
+    "url": "https://huggingface.co/ghananlpcommunity/datasets",
+    "note": "Review component rights, speech consent and contamination",
+    "discovered_on": "2026-11-29",
+    "status": "candidate",
+    "approved_uses": [],
+    "reviewer": null,
+    "license_evidence": null
+  }
+]

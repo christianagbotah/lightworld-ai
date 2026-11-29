@@ -1,0 +1,34 @@
+# Lumi Lab v1 — independent research track
+2026-11-29. Isolated from Z.ai's P0/P1 code to avoid parallel edits.
+No paid compute, no approved real data or trained commercial model.
+
+## Model shortlist
+Start with a stable comparison rather than chasing release names:
+- Qwen3-4B and Qwen3-8B, Apache-2.0 per publisher: https://huggingface.co/Qwen/Qwen3-4B and https://huggingface.co/Qwen/Qwen3-8B
+- Qwen3.5-4B and Qwen3.5-4B-Base, Apache-2.0 per publisher, multimodal architecture; verify training/serving compatibility: https://huggingface.co/Qwen/Qwen3.5-4B and https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Gemma 3 4B IT, comparator only pending commercial terms review: https://huggingface.co/google/gemma-3-4b-it
+- SmolLM2-135M-Instruct, Apache-2.0, pipeline smoke baseline only: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+
+No winner chosen before measured Ghana evaluation. Pin revision, weight hashes, tokenizer and library versions before download/run. Compare original instruct model with RAG, then LoRA adaptation with and without RAG. Base and instruct checkpoints answer different research questions. A 4B model's BF16 weights alone are about 8 GB (decimal); 8B about 16 GB; 4-bit nominal weights about 2/4 GB, not including metadata, vision components, KV cache, activations or runtime. 16–24 GB VRAM is a planning target for constrained 4B adaptation experiments, not a guarantee. No model download to the shared VPS.
+
+## Data discovery
+sources.json records discovery metadata only. No document ingested. All candidate uses default denied until dataset-specific rights, privacy and reviewer evidence are recorded. Ghana Open Data FAQ describes ODC-BY with exceptions; do not apply blanket permission. GhanaNLP's catalog states each dataset/model has separate terms. Inspect data rights, third-party origin, redistribution, commercial training, consent and PII for each artifact. Preserve document version/effective dates and supersession. Human experts and native speakers must review factual and language evaluation.
+- https://data.gov.gh/faq
+- https://github.com/GhanaNLP/ghanaian-nlp-datasets-models
+
+## Benchmark
+Public development smoke suite, not a hidden evaluation or Ghana expertise certification. Original hypothetical calculations and evidence-constrained prompts, no claims about current Ghana regulations. Exact match is deliberately narrow: only short numeric/choice/ABSTAIN responses. Run with same prompt/decoding across candidates. Report per-domain scores; no fabricated scores for unrun models.
+```sh
+python3 research/lumi_lab/v1/bench.py validate
+python3 research/lumi_lab/v1/bench.py self-test
+python3 research/lumi_lab/v1/bench.py prompts > prompts.jsonl
+python3 research/lumi_lab/v1/bench.py score predictions.jsonl
+```
+Predictions JSONL: one object per case, fields id and answer; missing cases count as failures; unexpected/duplicate IDs rejected. Self-test exercises the scorer with known answers, NOT an inference result. Store real run manifests separately: exact weight hash, dataset hash, prompt template, decoding seed/settings, runtime, latency, peak memory and errors. Do not put confidential held-out cases in public dev artifacts.
+
+## Next gates
+1. License/privacy approval per actual artifact; versioned factual sources, sector expert and native-speaker review.
+2. Collect independently authored held-out sets (not in training, not this public suite); split by document/topic family and detect duplicates; evaluate citation entailment, abstention, privacy and safety; manually adjudicate long-form cases.
+3. Run baseline on isolated CPU/GPU with approved resources; report accuracy and latency by sector/language; no commercial promotion from smoke data.
+4. Compare RAG vs LoRA with held-out test; only promote exact evaluated checkpoint with verified rights and safety.
+5. Expand language benchmark with Twi, Ewe, Ga reviewers; medical/legal/tax answers require dated authoritative sources.
