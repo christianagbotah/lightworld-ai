@@ -168,7 +168,18 @@ def canonical_items(items: list[Any]) -> list[dict[str, object]]:
             "version": item.version,
             "origin": item.origin,
             "question": item.question,
+            "difficulty": item.difficulty,
+            "expected": {
+                "source_id": item.expected.expected_source_id,
+                "keywords": list(item.expected.expected_keywords),
+                "forbidden_keywords": list(item.expected.forbidden_keywords),
+                "value": item.expected.expected_value,
+            },
+            "provenance": item.provenance,
+            "reviewer": item.reviewer,
+            "status": item.status,
             "scoring_method": item.scoring.method,
+            "pass_threshold": item.scoring.pass_threshold,
         }
         for item in items
     ]
