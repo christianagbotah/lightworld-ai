@@ -121,6 +121,26 @@ export function useChat(options: UseChatOptions): ChatController {
       const detail = await fetchSessionDetail(token, id);
       loadedIdRef.current = id;
       setMessages(detail.messages);
+      // DIRECTIVE 005 Task 2: rebuild the per-message verification metadata
+      // from the SERVER-PERSISTED state so reloaded conversations keep the
+      // grounded/provider lines. Persisted interrupted marker messages
+      // render with the unverified-partial treatment, never as validated
+      // answers.
+      const restoredMeta: Record<string, MessageMeta> = {};
+      for (const message of detail.messages) {
+        if (message.role !== 'assistant') continue;
+        if (message.interrupted === true || message.grounded == null) {
+          // Interrupted partials and legacy messages without a verdict stay
+          // unmeta'd: the bubble renders without any verified/grounded line.
+          continue;
+        }
+        restoredMeta[message.message_id] = {
+          provider: typeof message.provider === 'string' ? message.provider : null,
+          grounded: message.grounded === true,
+          replaced: false,
+        };
+      }
+      setMeta(restoredMeta);
       setLoadStatus('idle');
     } catch (err) {
       loadedIdRef.current = id;

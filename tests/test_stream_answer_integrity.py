@@ -119,7 +119,11 @@ class MismatchedContentProvider(ChatProvider):
 
 
 class OversizeProvider(ChatProvider):
-    """Emits a drafted answer beyond the bounded-output limit."""
+    """Emits a drafted answer beyond the bounded-output limit.
+
+    A single huge delta: stopped by the DIRECTIVE 005 during-generation
+    output limiter before any byte beyond the cap is streamed.
+    """
 
     name = "oversize-v1"
 
@@ -134,6 +138,60 @@ class OversizeProvider(ChatProvider):
         yield DoneEvent(
             message_id=str(uuid.uuid4()),
             content=huge,
+            grounded=False,
+            provider=self.name,
+            citations=[],
+        )
+
+
+class SlowOverflowProvider(ChatProvider):
+    """Crosses the cap with MANY small deltas, mid-stream.
+
+    The DIRECTIVE 005 during-generation limiter must stop reading the
+    provider as soon as the NEXT delta would exceed the cap - never after
+    buffering the whole oversized answer.
+    """
+
+    name = "slow-overflow-v1"
+
+    async def generate(
+        self,
+        question: str,
+        context: list[RetrievedChunk],
+        history: list[tuple[str, str]],
+    ):
+        for _ in range(200):
+            yield DeltaEvent(content="x" * 50)
+        yield DoneEvent(
+            message_id=str(uuid.uuid4()),
+            content="x" * 10000,
+            grounded=False,
+            provider=self.name,
+            citations=[],
+        )
+
+
+class TerminalOnlyOverflowProvider(ChatProvider):
+    """Streams within the cap but reports a huge terminal content.
+
+    The during-generation gate lets the stream finish (every delta fits),
+    and the post-generation guard still rejects the mismatched oversize
+    terminal content through the replaced/done path.
+    """
+
+    name = "terminal-overflow-v1"
+
+    async def generate(
+        self,
+        question: str,
+        context: list[RetrievedChunk],
+        history: list[tuple[str, str]],
+    ):
+        small = "based on approved sources: within cap. "
+        yield DeltaEvent(content=small)
+        yield DoneEvent(
+            message_id=str(uuid.uuid4()),
+            content=small + ("y" * 7000),
             grounded=False,
             provider=self.name,
             citations=[],
@@ -311,7 +369,12 @@ class TestStreamedFinalConsistency:
             assert assistant["content"] == done["content"]
         await _dispose(app, _db_url)
 
-    async def test_oversize_answer_is_replaced(self) -> None:
+    async def test_oversize_answer_is_stopped_during_generation(self) -> None:
+        """DIRECTIVE 005 Task 2: the output limit is enforced DURING
+        generation - a single huge delta is stopped before any byte beyond
+        the cap is streamed. The provisional draft is withdrawn (replaced
+        frame), no done frame is ever emitted, the draft is never persisted
+        as an assistant message, and the enforcement is audited."""
         app, _db_url = await _make_app()
         app.state.chat_provider = OversizeProvider()
         async with await _client(app) as client:
@@ -320,10 +383,69 @@ class TestStreamedFinalConsistency:
             frames = await _chat_collect(
                 client, headers, session_id, "cocoa throughput fixture"
             )
+            names = [name for name, _data in frames]
+            assert "done" not in names, "oversized draft must never be finalized"
+            assert "error" in names
+            replaced = [data for name, data in frames if name == "replaced"][0]
+            assert replaced["code"] == "output_limit_exceeded"
+            deltas = [data for name, data in frames if name == "delta"]
+            streamed = sum(len(d["content"]) for d in deltas)
+            assert streamed == 0, "no byte of the oversized delta may be streamed"
+            # Nothing is persisted as an assistant message: only the user
+            # turn exists in the session history.
+            detail = (
+                await client.get(f"/api/v1/sessions/{session_id}", headers=headers)
+            ).json()
+            roles = [m["role"] for m in detail["messages"]]
+            assert roles == ["user"], "no assistant message may be persisted"
+        await _dispose(app, _db_url)
+
+    async def test_slow_overflow_stops_exactly_at_the_cap(self) -> None:
+        """Many small deltas crossing the cap mid-stream: the limiter stops
+        reading the provider the moment the next delta would exceed the
+        bound, so the client never receives more than the cap."""
+        app, _db_url = await _make_app()
+        app.state.chat_provider = SlowOverflowProvider()
+        async with await _client(app) as client:
+            headers = await register_and_login(client, "slow-overflow@example.com")
+            session_id = await _new_session(client, headers)
+            frames = await _chat_collect(
+                client, headers, session_id, "cocoa throughput fixture"
+            )
+            names = [name for name, _data in frames]
+            assert "done" not in names
+            assert "error" in names
+            deltas = [data for name, data in frames if name == "delta"]
+            streamed = sum(len(d["content"]) for d in deltas)
+            assert streamed <= 6000
+            assert streamed >= 5950, "must stop at the cap, not far before it"
+            replaced = [data for name, data in frames if name == "replaced"][0]
+            assert replaced["code"] == "output_limit_exceeded"
+            detail = (
+                await client.get(f"/api/v1/sessions/{session_id}", headers=headers)
+            ).json()
+            roles = [m["role"] for m in detail["messages"]]
+            assert roles == ["user"], "no assistant message may be persisted"
+        await _dispose(app, _db_url)
+
+    async def test_terminal_only_overflow_is_replaced_by_guard(self) -> None:
+        """Delta stream within the cap but a huge terminal content: the
+        during-generation gate passes, and the post-generation guard still
+        rejects the oversize/inconsistent terminal content."""
+        app, _db_url = await _make_app()
+        app.state.chat_provider = TerminalOnlyOverflowProvider()
+        async with await _client(app) as client:
+            headers = await register_and_login(
+                client, "terminal-overflow@example.com"
+            )
+            session_id = await _new_session(client, headers)
+            frames = await _chat_collect(
+                client, headers, session_id, "cocoa throughput fixture"
+            )
             done = [data for name, data in frames if name == "done"][0]
             assert done["replaced"] is True
+            assert done["grounded"] is False
             assert len(done["content"]) < 1000, "bounded output: notice only"
-            assert done["content"] == f"{REPLACED_NOTICE} {SYNTHETIC_CAUTION}"
         await _dispose(app, _db_url)
 
 

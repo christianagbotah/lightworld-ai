@@ -31,6 +31,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Install pinned dependencies
         run: |
           python -m pip install --upgrade pip
@@ -52,10 +55,14 @@ jobs:
         run: |
           pip install "playwright==1.58.0"
           python -m playwright install --with-deps chromium
-      - name: Browser-to-FastAPI E2E
+      - name: Install frontend dependencies for rendered-UI E2E
+        run: |
+          cd frontend
+          bun install --frozen-lockfile
+      - name: Browser-to-FastAPI E2E (API-level + rendered Next.js UI)
         run: PYTHONPATH=src python -m pytest tests/browser -v --junitxml=/tmp/lumi-browser.xml
       - name: Require executed browser tests
-        run: python scripts/check_junit.py /tmp/lumi-browser.xml 3
+        run: python scripts/check_junit.py /tmp/lumi-browser.xml 8
       - name: Independent research tests
         run: python -m unittest discover -s research/lumi_lab/v1 -v
       - name: Dependency vulnerability audit

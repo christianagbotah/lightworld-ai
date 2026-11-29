@@ -38,6 +38,15 @@ export function MessageBubble({ message, meta, interrupted = false, onCitationFo
       </span>
       <div className="min-w-0 max-w-[85%] flex-1 sm:max-w-[75%]">
         <div className="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5">
+          {interrupted && (
+            <p
+              className="mb-2 inline-flex items-center gap-1 rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-medium text-gold"
+              data-testid="unverified-partial-badge"
+            >
+              <Icon name="alert" size="sm" />
+              Unverified partial answer — never validated
+            </p>
+          )}
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.content}</p>
           {meta !== undefined && (
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-[11px] text-muted">
@@ -56,12 +65,15 @@ export function MessageBubble({ message, meta, interrupted = false, onCitationFo
           )}
           {interrupted && (
             <p className="mt-2 border-t border-line pt-2 text-[11px] italic text-muted">
-              Response stopped before completion.
+              Response stopped before completion. This partial draft is unvalidated and must not be treated as verified information.
             </p>
           )}
         </div>
-        <CitationChips citations={message.citations} onCitationFocus={onCitationFocus} />
-        {message.citations.length > 0 && (
+        {/* DIRECTIVE 005 Task 2: interrupted partial answers never show their
+            streamed citations - unvalidated citation chips must not be
+            presented as validated sources. */}
+        {!interrupted && <CitationChips citations={message.citations} onCitationFocus={onCitationFocus} />}
+        {!interrupted && message.citations.length > 0 && (
           <ul className="mt-2 flex flex-col gap-2">
             {message.citations.map((citation) => (
               <CitationCard
@@ -86,12 +98,22 @@ export interface StreamingBubbleProps {
 /** Assistant answer while it is still streaming (aria-live region). */
 export function StreamingBubble({ text, citations, onCitationFocus }: StreamingBubbleProps) {
   return (
-    <article className="flex gap-3" aria-label="Assistant response in progress">
+    <article className="flex gap-3" aria-label="Assistant response in progress (unverified draft)">
       <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface">
         <BrandMark className="h-5 w-5" />
       </span>
       <div className="min-w-0 max-w-[85%] flex-1 sm:max-w-[75%]">
         <div className="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5">
+          {/* DIRECTIVE 005 Task 2: provisional streamed answers are VISIBLY
+              identified as unverified drafts, not only flagged in the wire
+              protocol. The badge stays until the validated done frame lands. */}
+          <p
+            className="mb-2 inline-flex items-center gap-1 rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-medium text-gold"
+            data-testid="unverified-draft-badge"
+          >
+            <Icon name="alert" size="sm" />
+            Unverified draft — pending validation
+          </p>
           {/* The streaming text is announced incrementally to screen readers. */}
           <div aria-live="polite" className="min-h-6 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
             {text.length > 0 ? (

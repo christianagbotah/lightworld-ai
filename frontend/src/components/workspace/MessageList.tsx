@@ -72,6 +72,7 @@ export function MessageList({ chat, starters, hasConversations, onCitationFocus 
               key={message.message_id}
               message={message}
               meta={chat.meta[message.message_id]}
+              interrupted={message.interrupted === true}
               onCitationFocus={onCitationFocus}
             />
           ))}

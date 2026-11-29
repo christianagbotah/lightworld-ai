@@ -113,7 +113,7 @@ else
   bad "security-regressions"
 fi
 
-step "7/8 genuine browser-to-FastAPI E2E (real uvicorn server + real Chromium)"
+step "7/8 genuine browser-to-FastAPI E2E incl. RENDERED Next.js UI (real uvicorn + real Chromium)"
 if python3 -c "import playwright" 2>/dev/null; then
   if python3 - <<'PY' 2>/dev/null
 from playwright.sync_api import sync_playwright
@@ -122,10 +122,21 @@ with sync_playwright() as p:
     browser.close()
 PY
   then
-    if timeout 600 python3 -m pytest tests/browser -q; then
-      ok "browser-e2e"
+    if command -v bun >/dev/null 2>&1; then
+      if timeout 900 python3 -m pytest tests/browser -q; then
+        ok "browser-e2e"
+      else
+        bad "browser-e2e"
+      fi
     else
-      bad "browser-e2e"
+      # API-level browser E2E still runs; the RENDERED Next.js UI suite
+      # skips itself without bun (strict mode treats that as a failure).
+      if timeout 600 python3 -m pytest tests/browser/test_browser_e2e.py -q; then
+        ok "browser-e2e (api-level; bun missing for rendered-UI suite)"
+      else
+        bad "browser-e2e"
+      fi
+      strict_bad_skip "rendered-ui-e2e (bun not installed)"
     fi
   else
     strict_bad_skip "browser-e2e (Playwright chromium build not installed)"

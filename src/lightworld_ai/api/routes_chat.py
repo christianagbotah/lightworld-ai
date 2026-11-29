@@ -73,6 +73,13 @@ logger = logging.getLogger("lightworld_ai.chat")
 
 HISTORY_WINDOW = 20
 
+# DIRECTIVE 005 Task 2: bounded output is enforced DURING GENERATION, not
+# merely after it. The cap matches the citation guard's default
+# max_answer_chars so the during-generation gate and the post-generation
+# integrity gate agree on one bound. Aligned with citation_guard.enforce()
+# defaults.
+MAX_STREAMED_ANSWER_CHARS = 6000
+
 # Strong references for fire-and-forget interrupted-stream marker tasks so
 # they are never garbage-collected mid-flight.
 _BACKGROUND_MARKER_TASKS: set[asyncio.Task[None]] = set()
@@ -264,6 +271,8 @@ async def chat(
         stream_session: AsyncSession = factory()
         request_id = getattr(request.state, "request_id", "")
         streamed_text: list[str] = []
+        streamed_chars = 0
+        output_overflow = False
         interrupted = False
         completed = False
         try:
@@ -273,7 +282,16 @@ async def chat(
                 question=body.message, context=chunks, history=history
             ):
                 if isinstance(event, DeltaEvent):
+                    # DIRECTIVE 005 Task 2: output size limits are enforced
+                    # DURING generation. The cap is checked BEFORE the delta
+                    # is appended or yielded: no byte beyond the bound is ever
+                    # streamed to the client, and the provider loop is stopped
+                    # immediately instead of buffering an oversized answer.
+                    if streamed_chars + len(event.content) > MAX_STREAMED_ANSWER_CHARS:
+                        output_overflow = True
+                        break
                     streamed_text.append(event.content)
+                    streamed_chars += len(event.content)
                     # DIRECTIVE 004-C: delta frames are explicitly
                     # PROVISIONAL. Unvalidated content is never presented as
                     # verified information; it is confirmed only by the done
@@ -288,6 +306,54 @@ async def chat(
                     buffered_citations.append(event)
                 elif isinstance(event, DoneEvent):
                     done_event = event
+
+            if output_overflow:
+                # DIRECTIVE 005 Task 2: an answer that would exceed the
+                # bounded-output limit is stopped mid-generation. The unsafe
+                # partial draft is WITHDRAWN ("replaced" frame clears the
+                # provisional text on the client), never persisted as an
+                # assistant message, never confirmed, and the failure is
+                # surfaced as a bounded generic error. The enforcement is
+                # recorded in the audit trail with the request id.
+                logger.warning(
+                    "answer exceeded the bounded-output limit mid-generation "
+                    "(request %s): %d characters streamed, cap %d",
+                    request_id,
+                    streamed_chars,
+                    MAX_STREAMED_ANSWER_CHARS,
+                )
+                yield _sse(
+                    "replaced",
+                    {
+                        "code": "output_limit_exceeded",
+                        "provisional_characters": streamed_chars,
+                        "violations": 1,
+                    },
+                )
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-output-limiter",
+                        action="chat.output_limit_enforced",
+                        detail={
+                            "session_id": session_id,
+                            "request_id": request_id,
+                            "provisional_characters": streamed_chars,
+                            "cap": MAX_STREAMED_ANSWER_CHARS,
+                        },
+                    )
+                )
+                await stream_session.commit()
+                yield _sse(
+                    "error",
+                    {
+                        "detail": (
+                            "The drafted answer exceeded the output limit and "
+                            "was stopped before completion. Nothing was saved."
+                        )
+                    },
+                )
+                return
 
             if done_event is None:
                 # Provider contract violation: no terminal event.
@@ -309,6 +375,7 @@ async def chat(
                 provider_reported_grounded=done_event.grounded,
                 citations=buffered_citations,
                 retrieved=chunks,
+                max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
             )
             streamed_joined = "".join(streamed_text)
             content_consistent = streamed_joined == done_event.content

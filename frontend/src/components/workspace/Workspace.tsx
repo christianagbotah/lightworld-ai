@@ -15,6 +15,7 @@ import { useHealth } from '@/hooks/useHealth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useSessions } from '@/hooks/useSessions';
 import { useSources } from '@/hooks/useSources';
+import type { SessionSummary } from '@/lib/types';
 import { completeOnboarding, isOnboardingPending } from '@/lib/storage';
 import { cn } from '@/lib/cn';
 
@@ -48,11 +49,26 @@ export function Workspace() {
   const sources = useSources(token, handleUnauthorized);
   const health = useHealth();
 
+  // DIRECTIVE 005 Task 2 (application integrity): when the chat hook lazily
+  // creates the session for a NEW conversation, that session must become
+  // the ACTIVE conversation. Before this fix the created session was only
+  // upserted into the sidebar list while activeId stayed null, so after the
+  // stream completed the chat hook's cleanup saw sessionId === null and
+  // reset the transcript - the just-validated answer disappeared from the
+  // current view. The completed conversation is now kept on screen.
+  const handleSessionCreated = useCallback(
+    (session: SessionSummary): void => {
+      sessions.upsert(session);
+      setActiveId(session.session_id);
+    },
+    [sessions],
+  );
+
   const chat = useChat({
     token,
     sessionId: activeId,
     onUnauthorized: handleUnauthorized,
-    onSessionCreated: sessions.upsert,
+    onSessionCreated: handleSessionCreated,
     onActivity: () => void sessions.reload(),
   });
 

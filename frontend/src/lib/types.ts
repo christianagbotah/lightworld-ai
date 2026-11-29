@@ -22,6 +22,13 @@ export interface Message {
   content: string;
   citations: Citation[];
   created_at: string;
+  /** Server-persisted verification state (present on messages loaded
+   * from the session history; local optimistic messages omit them). */
+  provider?: string | null;
+  grounded?: boolean | null;
+  /** True for persisted interrupted-stream marker messages: partial
+   * unvalidated drafts recorded when a stream was cut off mid-flight. */
+  interrupted?: boolean;
 }
 
 export interface SessionSummary {
