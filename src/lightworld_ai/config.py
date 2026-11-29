@@ -1,0 +1,86 @@
+"""Application settings with fail-closed validation for production."""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_JWT_SECRET = "dev-only-insecure-secret-do-not-use-in-production"  # noqa: S105 - explicit dev default
+
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+)
+
+
+class Settings(BaseSettings):
+    """Runtime configuration, loaded from environment variables.
+
+    Fail-closed rules:
+    * ``environment == production`` requires an explicit ``jwt_secret``; the
+      development default is rejected.
+    * The external chat provider is never enabled implicitly: it requires the
+      provider name AND its endpoint AND a key. The deterministic offline
+      provider is the only default.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="LIGHTWORLD_", env_file=".env", extra="ignore")
+
+    environment: str = Field(default="dev", pattern="^(dev|staging|production)$")
+    database_url: str = Field(default="sqlite+aiosqlite:///./lightworld_dev.db")
+
+    jwt_secret: str = Field(default=_DEV_JWT_SECRET)
+    jwt_algorithm: str = "HS256"
+    jwt_ttl_minutes: int = Field(default=60, ge=1)
+
+    chat_provider: str = Field(default="deterministic-v1")
+    external_chat_url: str | None = None
+    external_chat_key: str | None = None
+    external_chat_model: str | None = None
+
+    chat_rate_limit_per_minute: int = Field(default=20, ge=1)
+
+    cors_origins: str = Field(default=",".join(DEFAULT_CORS_ORIGINS))
+    auto_create_tables: bool = Field(default=True)
+
+    @field_validator("environment")
+    @classmethod
+    def _lower(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @property
+    def cors_origin_list(self) -> tuple[str, ...]:
+        return tuple(o.strip() for o in self.cors_origins.split(",") if o.strip())
+
+    @property
+    def external_provider_configured(self) -> bool:
+        return bool(
+            self.external_chat_url
+            and self.external_chat_key
+            and self.external_chat_model
+        )
+
+    def validate_runtime(self) -> None:
+        """Apply fail-closed production rules. Raises ValueError on violation."""
+        if self.environment == "production":
+            if self.jwt_secret == _DEV_JWT_SECRET:
+                raise ValueError(
+                    "production requires LIGHTWORLD_JWT_SECRET to be set explicitly"
+                )
+            if self.database_url.startswith("sqlite"):
+                raise ValueError(
+                    "production requires a non-SQLite LIGHTWORLD_DATABASE_URL"
+                )
+        if self.chat_provider == "openai-compatible" and not self.external_provider_configured:
+            raise ValueError(
+                "chat_provider=openai-compatible requires external_chat_url, "
+                "external_chat_key and external_chat_model"
+            )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    settings.validate_runtime()
+    return settings
