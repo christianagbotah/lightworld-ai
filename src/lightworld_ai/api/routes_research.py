@@ -1,5 +1,10 @@
-"""Admin research endpoints: datasets, model registry, evaluation runs,
-experiment manifests and promotion gates."""
+"""Platform-admin research endpoints (P1-A/P1-B/P1-C surface).
+
+Global research management: datasets, model registry, bound evaluation runs,
+experiment manifests, promotion gates and lifecycle auditing. All routes
+require a platform administrator (P0-A); reviewer/actor identities are always
+derived from the authenticated principal.
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -7,16 +12,22 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.api.deps import AuthContext, get_db, require_admin
+from lightworld_ai.api.deps import (
+    AuthContext,
+    get_db,
+    require_platform_admin,
+)
 from lightworld_ai.gateway.base import ChatProvider
 from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.models import DatasetModel, EvalRunModel, ModelRecordModel
 from lightworld_ai.research.datasets import as_public, register_dataset, verify_integrity
 from lightworld_ai.research.evaluation import run_evaluation
 from lightworld_ai.research.registry import (
+    deprecate_dataset,
     record_experiment,
     register_model,
     request_promotion,
+    retire_model,
 )
 
 router = APIRouter(prefix="/admin/research", tags=["research"])
@@ -31,10 +42,15 @@ class DatasetRegisterRequest(BaseModel):
     permitted_uses: list[str] = Field(min_length=1)
     items: list[str] = Field(min_length=1)
     provenance: dict[str, str] = Field(default_factory=dict)
+    synthetic: bool = True
 
 
 class DatasetVerifyRequest(BaseModel):
     items: list[str] = Field(min_length=1)
+
+
+class LifecycleRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=2000)
 
 
 class ModelRegisterRequest(BaseModel):
@@ -46,6 +62,8 @@ class ModelRegisterRequest(BaseModel):
     )
     license_reference: str = Field(min_length=3, max_length=255)
     base_model: str | None = Field(default=None, max_length=255)
+    version: str = Field(default="v1", min_length=1, max_length=64)
+    artifact_sha256: str = Field(default="", max_length=64, pattern=r"^[a-f0-9]*$")
     parameters: dict[str, str] = Field(default_factory=dict)
     notes: str = Field(default="", max_length=2000)
 
@@ -57,22 +75,41 @@ class ExperimentRequest(BaseModel):
     model_id: str = Field(min_length=3, max_length=64)
     config: dict[str, str] = Field(default_factory=dict)
     seed: int = Field(default=0, ge=0)
+    use: str = Field(default="training", pattern=r"^(training|retrieval|redistribution)$")
     notes: str = Field(default="", max_length=2000)
 
 
 class EvalRunRequest(BaseModel):
+    """Bound evaluation run request (P1-A).
+
+    model_id and dataset_id are REQUIRED: every run is bound to the exact
+    model identifier + artifact hash + version and the dataset id + version +
+    artifact hash, plus the benchmark version and execution configuration.
+    """
+
+    model_id: str = Field(min_length=3, max_length=64)
+    dataset_id: str = Field(min_length=3, max_length=64)
     experiment_id: str | None = None
+    execution_config: dict[str, str] = Field(default_factory=dict)
 
 
 class PromotionRequest(BaseModel):
+    """Promotion request payload.
+
+    ``reviewer`` is intentionally ABSENT: the deciding reviewer identity is
+    derived from the authenticated platform-admin principal, never from the
+    request body (P0-A correction). ``stage`` separates research-stage
+    approval from production promotion (P1-A).
+    """
+
     model_id: str = Field(min_length=3, max_length=64)
     eval_run_id: str = Field(min_length=3, max_length=64)
-    reviewer: str = Field(min_length=1, max_length=255)
+    stage: str = Field(default="research", pattern="^(research|production)$")
 
 
 @router.get("/datasets")
 async def list_datasets(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, object]]:
     rows = (await session.execute(select(DatasetModel).order_by(DatasetModel.dataset_id))).scalars()
@@ -82,7 +119,7 @@ async def list_datasets(
 @router.post("/datasets", status_code=status.HTTP_201_CREATED)
 async def create_dataset(
     body: DatasetRegisterRequest,
-    admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """P1-002: register a versioned, content-addressed dataset manifest."""
@@ -98,6 +135,7 @@ async def create_dataset(
             items=body.items,
             provenance=dict(body.provenance),
             actor=admin.email,
+            synthetic=body.synthetic,
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -108,7 +146,7 @@ async def create_dataset(
 async def verify_dataset(
     dataset_id: str,
     body: DatasetVerifyRequest,
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """P1-002: recompute content hashes and verify dataset integrity."""
@@ -119,9 +157,26 @@ async def verify_dataset(
     return {"dataset_id": dataset_id, "integrity": "ok" if ok else "failed", "detail": message}
 
 
+@router.post("/datasets/{dataset_id}/lifecycle")
+async def dataset_lifecycle(
+    dataset_id: str,
+    body: LifecycleRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """P1-A: deprecate/restore a dataset with lifecycle auditing."""
+    try:
+        dataset = await deprecate_dataset(
+            session, dataset_id=dataset_id, actor=admin.email, reason=body.reason
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return as_public(dataset)
+
+
 @router.get("/models")
 async def list_models(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, object]]:
     rows = (
@@ -135,6 +190,8 @@ async def list_models(
             "weights_source": row.weights_source,
             "base_model": row.base_model,
             "license_reference": row.license_reference,
+            "version": row.version,
+            "artifact_sha256": row.artifact_sha256,
             "status": row.status,
             "created_at": row.created_at.isoformat(),
         }
@@ -145,7 +202,7 @@ async def list_models(
 @router.post("/models", status_code=status.HTTP_201_CREATED)
 async def create_model(
     body: ModelRegisterRequest,
-    admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     try:
@@ -157,6 +214,8 @@ async def create_model(
             weights_source=body.weights_source,
             license_reference=body.license_reference,
             base_model=body.base_model,
+            version=body.version,
+            artifact_sha256=body.artifact_sha256,
             parameters=dict(body.parameters),
             notes=body.notes,
             actor=admin.email,
@@ -168,17 +227,42 @@ async def create_model(
         "name": model.name,
         "family": model.family,
         "weights_source": model.weights_source,
+        "version": model.version,
+        "artifact_sha256": model.artifact_sha256,
         "status": model.status,
     }
+
+
+@router.post("/models/{model_id}/lifecycle")
+async def model_lifecycle(
+    model_id: str,
+    body: LifecycleRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """P1-A: retire/reactivate a model with lifecycle auditing."""
+    try:
+        model = await retire_model(
+            session, model_id=model_id, actor=admin.email, reason=body.reason
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"model_id": model.model_id, "status": model.status}
 
 
 @router.post("/experiments", status_code=status.HTTP_201_CREATED)
 async def create_experiment(
     body: ExperimentRequest,
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """P2 hook: record a reproducible experiment manifest (nothing executed)."""
+    """P2 hook: record a reproducible experiment manifest (nothing executed).
+
+    P1-A: dataset existence, exact version and permitted usage are verified
+    before the manifest is recorded.
+    """
     try:
         experiment = await record_experiment(
             session,
@@ -189,9 +273,12 @@ async def create_experiment(
             config=dict(body.config),
             seed=body.seed,
             notes=body.notes,
+            use=body.use,
         )
     except LookupError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {
         "experiment_id": experiment.experiment_id,
         "name": experiment.name,
@@ -205,7 +292,7 @@ async def create_experiment(
 
 @router.get("/evaluations")
 async def list_evaluations(
-    _admin: AuthContext = Depends(require_admin),
+    _admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, object]]:
     rows = (
@@ -217,6 +304,14 @@ async def list_evaluations(
             "experiment_id": row.experiment_id,
             "provider": row.provider,
             "benchmark": row.benchmark,
+            "benchmark_version": row.benchmark_version,
+            "model_id": row.model_id,
+            "model_version": row.model_version,
+            "model_artifact_sha256": row.model_artifact_sha256,
+            "dataset_id": row.dataset_id,
+            "dataset_version": row.dataset_version,
+            "dataset_sha256": row.dataset_sha256,
+            "execution_config": row.execution_config,
             "metrics": row.metrics,
             "cases_total": row.cases_total,
             "cases_passed": row.cases_passed,
@@ -231,20 +326,56 @@ async def list_evaluations(
 async def run_eval(
     body: EvalRunRequest,
     request: Request,
-    _admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """P1-005: run the pinned Ghana synthetic benchmark and persist results."""
+    """P1-005/P1-A: run the pinned benchmark with FULL binding and persist.
+
+    The run is bound to the model record (id, version, artifact hash), the
+    dataset record (id, version, artifact hash), the benchmark version and
+    the execution configuration supplied by the caller.
+    """
+    model = await session.get(ModelRecordModel, body.model_id)
+    if model is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown model: {body.model_id}"
+        )
+    dataset = await session.get(DatasetModel, body.dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown dataset: {body.dataset_id}"
+        )
     provider: ChatProvider = request.app.state.chat_provider
     retriever = HybridRetriever()
+    execution_config: dict[str, object] = {
+        **dict(body.execution_config),
+        "benchmark_id": "ghana-synthetic-v1",
+        "provider": provider.name,
+        "retriever": retriever.__class__.__name__,
+        "requested_by": admin.email,
+    }
     run = await run_evaluation(
-        session, provider, retriever, experiment_id=body.experiment_id
+        session,
+        provider,
+        retriever,
+        body.experiment_id,
+        model=model,
+        dataset=dataset,
+        execution_config=execution_config,
     )
     return {
         "eval_run_id": run.eval_run_id,
         "experiment_id": run.experiment_id,
         "provider": run.provider,
         "benchmark": run.benchmark,
+        "benchmark_version": run.benchmark_version,
+        "model_id": run.model_id,
+        "model_version": run.model_version,
+        "model_artifact_sha256": run.model_artifact_sha256,
+        "dataset_id": run.dataset_id,
+        "dataset_version": run.dataset_version,
+        "dataset_sha256": run.dataset_sha256,
+        "execution_config": run.execution_config,
         "metrics": run.metrics,
         "cases_total": run.cases_total,
         "cases_passed": run.cases_passed,
@@ -255,24 +386,30 @@ async def run_eval(
 @router.post("/promotions")
 async def create_promotion(
     body: PromotionRequest,
-    admin: AuthContext = Depends(require_admin),
+    admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """Promotion gate: promote only with all gates green; otherwise record
-    a rejection with machine-readable reasons."""
+    """Promotion gate: research-stage or production-stage decisions.
+
+    The reviewer identity recorded is the authenticated platform-admin
+    principal. Synthetic benchmark results alone can never qualify a model
+    for production deployment (fail-closed inside request_promotion).
+    """
     try:
         record = await request_promotion(
             session,
             model_id=body.model_id,
             eval_run_id=body.eval_run_id,
-            reviewer=body.reviewer,
+            reviewer=admin.email,
             actor=admin.email,
+            stage=body.stage,
         )
     except (ValueError, LookupError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {
         "model_id": record.model_id,
         "eval_run_id": record.eval_run_id,
+        "stage": record.stage,
         "decision": record.decision,
         "gates": record.gates,
         "reasons": record.reasons,

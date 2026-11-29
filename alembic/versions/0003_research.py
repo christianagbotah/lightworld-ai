@@ -1,8 +1,8 @@
 """Research foundation tables: datasets, model registry, experiments,
 eval runs and promotion decisions.
 
-Revision ID: 0002_research
-Revises: 0001_initial
+Revision ID: 0003_research
+Revises: 0002_security_stream
 Create Date: 2026-11-29
 """
 from __future__ import annotations
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0002_research"
-down_revision = "0001_initial"
+revision = "0003_research"
+down_revision = "0002_security_stream"
 branch_labels = None
 depends_on = None
 

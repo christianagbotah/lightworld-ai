@@ -51,8 +51,14 @@ async def register_dataset(
     items: list[str],
     provenance: dict[str, object],
     actor: str,
+    synthetic: bool = True,
 ) -> DatasetModel:
-    """Register a versioned dataset artifact manifest (P1-002)."""
+    """Register a versioned dataset artifact manifest (P1-002).
+
+    ``synthetic`` (default True) marks development fixtures; datasets built
+    from verified, reviewed sources must declare synthetic=False explicitly
+    - only those can ever support production promotion (P1-A fail-closed).
+    """
     invalid = [u for u in permitted_uses if u not in _ALLOWED_USES]
     if invalid:
         raise ValueError(f"unknown uses: {invalid}")
@@ -94,6 +100,7 @@ async def register_dataset(
         license_reference=license_reference,
         permitted_uses=permitted_uses,
         status="registered",
+        synthetic=synthetic,
         source_id=str(source_id) if source_id else None,
         provenance=provenance,
         content_manifest=manifest,
@@ -139,6 +146,7 @@ def as_public(dataset: DatasetModel) -> dict[str, object]:
         "license_reference": dataset.license_reference,
         "permitted_uses": list(dataset.permitted_uses or []),
         "status": dataset.status,
+        "synthetic": dataset.synthetic,
         "source_id": dataset.source_id,
         "provenance": dataset.provenance,
         "artifact_sha256": dataset.artifact_sha256,

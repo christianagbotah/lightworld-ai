@@ -5,6 +5,12 @@ measures pipeline behaviour (grounding, citation accuracy, abstention,
 determinism), never factual knowledge of Ghana. The benchmark version is
 pinned so results are comparable across runs.
 
+P1-A research-integrity binding: every persisted run is bound to the exact
+model identifier, the model's immutable artifact hash and version, the
+dataset identifier, version and artifact hash, the benchmark version and
+the execution configuration. A run can never be reused for a different
+model or dataset than the one actually evaluated.
+
 Metrics:
   * grounded_accuracy   - grounded answers exactly when a matching approved source exists
   * citation_accuracy   - cited source ids match the expected source
@@ -21,9 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.gateway.base import ChatProvider, CitationEvent, DoneEvent
 from lightworld_ai.knowledge.retrieval import HybridRetriever
-from lightworld_ai.models import EvalRunModel
+from lightworld_ai.models import DatasetModel, EvalRunModel, ModelRecordModel
 
 BENCHMARK_ID = "ghana-synthetic-v1"
+BENCHMARK_VERSION = "1.0.0"
 
 
 @dataclass(frozen=True)
@@ -136,12 +143,23 @@ async def run_evaluation(
     provider: ChatProvider,
     retriever: HybridRetriever | None = None,
     experiment_id: str | None = None,
+    *,
+    model: ModelRecordModel | None = None,
+    dataset: DatasetModel | None = None,
+    execution_config: dict[str, object] | None = None,
 ) -> EvalRunModel:
     """Run the pinned synthetic benchmark twice and persist results.
 
     The second execution measures determinism (byte-identical answers).
+
+    P1-A: the run is BOUND to the model record (id, version, artifact hash)
+    and the dataset record (id, version, artifact hash) plus the benchmark
+    version and execution configuration. Binding is mandatory for
+    promotion: a run without a model binding cannot be used for promotion
+    (request_promotion rejects model_id mismatches and hash mismatches).
     """
     retriever = retriever or HybridRetriever()
+    execution_config = dict(execution_config or {})
 
     results: list[dict[str, object]] = []
     deterministic_count = 0
@@ -187,6 +205,14 @@ async def run_evaluation(
         experiment_id=experiment_id,
         provider=provider.name,
         benchmark=BENCHMARK_ID,
+        benchmark_version=BENCHMARK_VERSION,
+        model_id=model.model_id if model is not None else "",
+        model_version=model.version if model is not None else "",
+        model_artifact_sha256=model.artifact_sha256 if model is not None else "",
+        dataset_id=dataset.dataset_id if dataset is not None else "",
+        dataset_version=dataset.version if dataset is not None else "",
+        dataset_sha256=dataset.artifact_sha256 if dataset is not None else "",
+        execution_config=execution_config,
         metrics=metrics,
         cases_total=len(BENCHMARK_CASES),
         cases_passed=cases_passed,

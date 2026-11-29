@@ -131,8 +131,41 @@ class TestEvaluationHarness:
         factory = app.state.session_factory
         provider = DeterministicChatProvider()
         retriever = HybridRetriever()
+        from lightworld_ai.research.evaluation import BENCHMARK_VERSION
+
+        model = None
+        dataset = None
         async with factory() as session:
-            run = await run_evaluation(session, provider, retriever)
+            from lightworld_ai.models import DatasetModel, ModelRecordModel
+
+            model = ModelRecordModel(
+                model_id="m-deterministic",
+                name="Deterministic v1",
+                family="inhouse",
+                weights_source="lightworld-adapter",
+                license_reference="internal",
+                version="1.0",
+                artifact_sha256="a" * 64,
+            )
+            session.add(model)
+            dataset = DatasetModel(
+                dataset_id="ds-bench",
+                name="Benchmark dataset",
+                version="v1",
+                license_reference="synthetic",
+                permitted_uses=["retrieval"],
+                synthetic=True,
+                artifact_sha256="b" * 64,
+                item_count=1,
+            )
+            session.add(dataset)
+            await session.commit()
+        async with factory() as session:
+            model = await session.get(type(model), "m-deterministic")
+            dataset = await session.get(type(dataset), "ds-bench")
+            run = await run_evaluation(
+                session, provider, retriever, model=model, dataset=dataset
+            )
             await session.commit()
         assert run.cases_total == len(BENCHMARK_CASES) == 8
         assert run.cases_passed == run.cases_total
@@ -142,6 +175,13 @@ class TestEvaluationHarness:
         assert run.metrics["abstention_accuracy"] == 1.0
         assert run.metrics["determinism"] == 1.0
         assert run.benchmark == "ghana-synthetic-v1"
+        assert run.benchmark_version == BENCHMARK_VERSION
+        # P1-A binding recorded on the run
+        assert run.model_id == "m-deterministic"
+        assert run.model_version == "1.0"
+        assert run.model_artifact_sha256 == "a" * 64
+        assert run.dataset_id == "ds-bench"
+        assert run.dataset_sha256 == "b" * 64
 
     async def test_eval_run_persisted(self, app) -> None:  # type: ignore[no-untyped-def]
         factory = app.state.session_factory
@@ -180,6 +220,18 @@ class TestModelRegistryAndGates:
     async def test_experiment_manifest_recorded(self, app) -> None:  # type: ignore[no-untyped-def]
         factory = app.state.session_factory
         async with factory() as session:
+            dataset = await register_dataset(
+                session,
+                dataset_id="ds-retrieval-001",
+                name="Retrieval fixture dataset",
+                version="v1",
+                description="",
+                license_reference="synthetic fixture - development only, no real license",
+                permitted_uses=["retrieval"],
+                items=ITEMS,
+                provenance={"origin": "synthetic"},
+                actor="tester",
+            )
             model = await register_model(
                 session,
                 model_id="cand-001",
@@ -197,8 +249,10 @@ class TestModelRegistryAndGates:
                 model_id=model.model_id,
                 config={"lora_rank": 16, "epochs": 3},
                 seed=42,
+                use="retrieval",
             )
             await session.commit()
+        assert dataset.dataset_id == "ds-retrieval-001"
         assert experiment.experiment_id.startswith("exp-")
         assert experiment.seed == 42 and experiment.status == "recorded"
 
@@ -222,8 +276,28 @@ class TestModelRegistryAndGates:
         assert not ok3
         assert len(reasons3) == len(DEFAULT_GATES)
 
-    async def test_promotion_flow_via_api(self, client, auth_headers) -> None:  # type: ignore[no-untyped-def]
-        # register a candidate model
+    async def test_promotion_flow_via_api(self, client, platform_admin_headers) -> None:  # type: ignore[no-untyped-def]
+        headers = platform_admin_headers
+
+        # register the benchmark dataset (synthetic, retrieval-only)
+        ds_resp = await client.post(
+            "/api/v1/admin/research/datasets",
+            json={
+                "dataset_id": "ds-api-bench",
+                "name": "API benchmark dataset",
+                "version": "v1",
+                "description": "synthetic benchmark items",
+                "license_reference": "synthetic fixture - development only, no real license",
+                "permitted_uses": ["retrieval"],
+                "items": ITEMS,
+                "provenance": {"origin": "synthetic"},
+                "synthetic": True,
+            },
+            headers=headers,
+        )
+        assert ds_resp.status_code == 201, ds_resp.text
+
+        # register a candidate model with its immutable artifact binding
         model_resp = await client.post(
             "/api/v1/admin/research/models",
             json={
@@ -232,43 +306,58 @@ class TestModelRegistryAndGates:
                 "family": "open-8b",
                 "weights_source": "open-weights-upstream",
                 "license_reference": "apache-2.0",
+                "version": "1.0",
+                "artifact_sha256": "c" * 64,
             },
-            headers=auth_headers,
+            headers=headers,
         )
         assert model_resp.status_code == 201, model_resp.text
 
-        # run the evaluation harness through the API
+        # run the evaluation harness through the API with full binding
         eval_resp = await client.post(
-            "/api/v1/admin/research/evaluations/run", json={}, headers=auth_headers
+            "/api/v1/admin/research/evaluations/run",
+            json={"model_id": "cand-api-001", "dataset_id": "ds-api-bench"},
+            headers=headers,
         )
         assert eval_resp.status_code == 200, eval_resp.text
         eval_run = eval_resp.json()
         assert eval_run["passed"] is True
         assert eval_run["metrics"]["determinism"] == 1.0
+        assert eval_run["model_id"] == "cand-api-001"
+        assert eval_run["model_artifact_sha256"] == "c" * 64
+        assert eval_run["dataset_id"] == "ds-api-bench"
+        assert eval_run["dataset_sha256"]
+        assert eval_run["benchmark_version"]
 
-        # request promotion - all gates green -> promoted
+        # request research-stage promotion - all gates green -> approved
         promo_resp = await client.post(
             "/api/v1/admin/research/promotions",
             json={
                 "model_id": "cand-api-001",
                 "eval_run_id": eval_run["eval_run_id"],
-                "reviewer": "Lead reviewer",
+                "stage": "research",
             },
-            headers=auth_headers,
+            headers=headers,
         )
         assert promo_resp.status_code == 200, promo_resp.text
         body = promo_resp.json()
         assert body["decision"] == "promoted"
+        assert body["stage"] == "research"
         assert body["gates"]["determinism"]["passed"] is True
+        # reviewer identity derived from the authenticated principal
+        assert body["decided_by"] == "platform-admin@example.com"
 
-        # the evaluation listing shows the run
+        # the evaluation listing shows the run with its binding
         listing = await client.get(
-            "/api/v1/admin/research/evaluations", headers=auth_headers
+            "/api/v1/admin/research/evaluations", headers=headers
         )
         assert listing.status_code == 200
         assert any(r["eval_run_id"] == eval_run["eval_run_id"] for r in listing.json())
 
-    async def test_dataset_api_roundtrip_and_fail_closed(self, client, auth_headers) -> None:  # type: ignore[no-untyped-def]
+    async def test_dataset_api_roundtrip_and_fail_closed(  # type: ignore[no-untyped-def]
+        self, client, platform_admin_headers
+    ) -> None:
+        auth_headers = platform_admin_headers
         reg = await client.post(
             "/api/v1/admin/research/datasets",
             json={

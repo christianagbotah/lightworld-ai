@@ -126,6 +126,10 @@ class DatasetModel(Base):
     its own sha256 and the whole manifest carries an artifact hash. Training
     use requires the linked source to permit TRAINING through the canonical
     fail-closed contract.
+
+    P1-A: ``synthetic`` distinguishes synthetic development datasets from
+    verified datasets. Synthetic-only results can never qualify a model for
+    production promotion (enforced in research.registry.request_promotion).
     """
 
     __tablename__ = "datasets"
@@ -137,6 +141,7 @@ class DatasetModel(Base):
     license_reference: Mapped[str] = mapped_column(String(255))
     permitted_uses: Mapped[list] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(16), default="registered")
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=True)
     source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
     content_manifest: Mapped[list] = mapped_column(JSON, default=list)
@@ -151,7 +156,12 @@ class DatasetModel(Base):
 class ModelRecordModel(Base):
     """Model registry entry. Distinguishes provider models, upstream weights,
     adapters and Lightworld-trained weights; never claims training without
-    artifacts."""
+    artifacts.
+
+    P1-A: ``version`` and ``artifact_sha256`` are the immutable model
+    binding: evaluation runs record them so a result can never be reused for
+    a different model version or artifact.
+    """
 
     __tablename__ = "model_registry"
 
@@ -161,6 +171,8 @@ class ModelRecordModel(Base):
     weights_source: Mapped[str] = mapped_column(String(64))
     base_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
     license_reference: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(64), default="v1")
+    artifact_sha256: Mapped[str] = mapped_column(String(64), default="")
     parameters: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(32), default="registered")
     notes: Mapped[str] = mapped_column(Text, default="")
@@ -190,7 +202,14 @@ class ExperimentModel(Base):
 
 
 class EvalRunModel(Base):
-    """P1-005: persisted evaluation runs of the Ghana evaluation harness."""
+    """P1-005: persisted evaluation runs with full research-integrity binding.
+
+    P1-A: every run is bound to the exact model identifier, its immutable
+    artifact hash and version, the dataset identifier, version and artifact
+    hash, the benchmark version and the execution configuration. A run can
+    therefore never be reused to promote a different model or a different
+    artifact than the one actually evaluated.
+    """
 
     __tablename__ = "eval_runs"
 
@@ -198,6 +217,14 @@ class EvalRunModel(Base):
     experiment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     provider: Mapped[str] = mapped_column(String(64))
     benchmark: Mapped[str] = mapped_column(String(128))
+    benchmark_version: Mapped[str] = mapped_column(String(64), default="")
+    model_id: Mapped[str] = mapped_column(String(64), default="")
+    model_version: Mapped[str] = mapped_column(String(64), default="")
+    model_artifact_sha256: Mapped[str] = mapped_column(String(64), default="")
+    dataset_id: Mapped[str] = mapped_column(String(64), default="")
+    dataset_version: Mapped[str] = mapped_column(String(64), default="")
+    dataset_sha256: Mapped[str] = mapped_column(String(64), default="")
+    execution_config: Mapped[dict] = mapped_column(JSON, default=dict)
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
     cases_total: Mapped[int] = mapped_column(Integer, default=0)
     cases_passed: Mapped[int] = mapped_column(Integer, default=0)
@@ -207,13 +234,21 @@ class EvalRunModel(Base):
 
 
 class PromotionDecisionModel(Base):
-    """Promotion gate decisions. Promotion only with all gates green."""
+    """Promotion gate decisions. Promotion only with all gates green.
+
+    P1-A: ``stage`` separates research-stage approval from production
+    promotion. Both accepted and rejected decisions are persisted with
+    machine-readable reasons; synthetic-only benchmark results can never
+    qualify a model for production deployment (fail-closed in
+    research.registry.request_promotion).
+    """
 
     __tablename__ = "promotion_decisions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     model_id: Mapped[str] = mapped_column(String(64))
     eval_run_id: Mapped[str] = mapped_column(String(64))
+    stage: Mapped[str] = mapped_column(String(16), default="research")
     decision: Mapped[str] = mapped_column(String(16))
     gates: Mapped[dict] = mapped_column(JSON, default=dict)
     reasons: Mapped[list] = mapped_column(JSON, default=list)
