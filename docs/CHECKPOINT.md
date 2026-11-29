@@ -608,3 +608,21 @@ SSRF guard), audited proposals, and a REFUSING default fetcher - no
 unauthorized ingestion is possible and no external fetch capability is
 active. 36 new tests; 650 total local backend tests green; ruff + mypy
 clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 4 complete
+
+LoRA/QLoRA execution infrastructure completed: the training executor runs
+the full lifecycle (submission gates re-verified on the runtime side -
+dataset/model binding hashes, manifest hash equality, authorization block,
+backend availability; step scheduling with loss/token records;
+content-addressed checkpoints; interruption recovery from VERIFIED
+checkpoints with tamper refusal; budget enforcement; evaluation; adapter
+export with content hashes; reproducible job state across executor
+restarts). The genuine torch-peft backend refuses to construct without
+torch/peft/transformers (fail-closed, no substitution); the labelled
+deterministic-reference backend exercises the pipeline only and flags
+genuine_training=False everywhere. The standalone training-runtime service
+implements the /jobs contract in its own process. Training stays disabled
+until the model, dataset, resource and authorization gates pass. No
+duplication of ChatGPT's model comparison experiments. 21 new tests; 671
+total local backend green; ruff + mypy clean.

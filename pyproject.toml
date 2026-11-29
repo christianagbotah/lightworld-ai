@@ -67,6 +67,9 @@ ignore = [
 # operators the calculator accepts; eʋe is the correct Ewe autonym.
 "src/lightworld_ai/routing/*" = ["RUF001", "RUF002", "RUF003"]
 "tests/test_routing_d008.py" = ["RUF001", "RUF002", "RUF003"]
+# Training reference backend: seeded random.Random produces deterministic
+# pseudo-training data (loss/tokens) - explicitly NOT cryptographic use.
+"src/lightworld_ai/research/training/execution.py" = ["S311"]
 "scripts/*" = ["S105", "S106"]
 # Canonical fail-closed contract from the original repository; kept byte-identical.
 "src/lightworld_ai/source_policy.py" = ["UP042", "I001", "E501", "W"]
