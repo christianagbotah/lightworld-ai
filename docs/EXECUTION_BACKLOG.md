@@ -163,3 +163,24 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 ### Cross-cutting fixes during DIRECTIVE 007
 - [x] PR #7 CI lint failure fixed without touching ChatGPT's commit (12be630 on top of 284d8f4).
 - [x] lxml dependency break resolved by pinning: python-docx's unpinned lxml bound resolved to a source-only release (6.2.1, no cp312 wheels) breaking CI installs; pinned 6.1.3 (wheel-available AND PYSEC-2026-87-clean; pip-audit reports zero known vulnerabilities). (Evidence: requirements.txt + docs/DEPENDENCIES.md)
+
+---
+
+## DIRECTIVE 008 progress (2026-11-30, branch feat/d008-genuine-ai-capabilities)
+
+### Pre-work — integrate independently verified PRs [COMPLETE]
+- [x] Merge PR #10 (review/d007-artifact-binding, head 9e13aa0) — ChatGPT's model artifact security corrections: weight verification evidence binds to the EXACT gateway artifact (unrelated successful digests rejected), symlinked artifact files refused, future-dated freshness evidence refused; 3 regression tests; hosted Foundation CI green (runs 46319141900/46319136662).
+- [x] Merge PR #9 (research/hosted-smollm-baseline, head 4c06f45) — ChatGPT's first genuine pretrained model evaluation evidence preserved in-repo (LUMI-BASELINE-001: 2/24 strict exact matches, qualification FAILED; hosted CPU run 46319036595); research line preserved, no weights committed.
+
+### Task 1 — Genuine AI inference integration [COMPLETE]
+- [x] Isolated local model-serving runtime (src/lightworld_ai/serving/): OpenAI-compatible HTTP surface (/v1/models, /v1/chat/completions SSE + non-streaming, /v1/tokenizer, /v1/identity, /health, /ready, /v1/stats, per-generation cancel endpoint) designed to run in its own process (scripts/serve_local_model.py) - no DB, no tenant state, no app settings.
+- [x] Actual model loading: engines must physically READ artifact bytes and return LoadedArtifactEvidence computed from the bytes read; the runtime cross-checks engine loaded-bytes hash against independent on-disk verification BEFORE serving; a mismatch refuses startup. Model-name checks are never treated as proof of loaded weights.
+- [x] Two engine kinds, honestly separated: artifact-hash-deterministic (genuine artifact loading, deterministic artifact-grounded continuations - proves the serving pipeline, claims no intelligence) and transformers (genuine open-weight inference; refuses to construct without transformers/torch - no silent substitution).
+- [x] Immutable artifact binding: on-disk hash must match the expected manifest value before load; load-time stat snapshot; stat-level tamper detection (structural drift) + full re-hash tier (same-size rewrites); sticky fail-closed poisoning (only a fresh reload clears it).
+- [x] Resource controls: artifact size ceiling, bounded concurrent generations (capacity refusal, not unbounded queueing), per-request token budget ceiling, wall-clock generation budget; non-finite/non-positive limits refused at construction.
+- [x] Cancellation: per-generation cancel events (endpoint + client disconnect), clean mid-stream abort, cancellation counters.
+- [x] Context management: bounded conversation history within the engine context window (oldest-first truncation); single oversized message REFUSED instead of silently truncated.
+- [x] Health monitoring: liveness/readiness split (ready = loaded + untampered + capacity), started/completed/cancelled/failed/active counters, last error, engine kind + token counter kind reported.
+- [x] Gateway integration: LocalOpenWeightGateway.verify_loaded_weights() consumes GET /v1/identity (artifact sha256 computed from loaded bytes); new served-loaded-weights evidence tier recorded in verification reports; identity mismatch POISONS the gateway (refuses traffic); servers without /v1/identity honestly report unavailable. Genuine loopback uvicorn integration test included.
+- [x] Research evidence integrated into the CENTRAL model registry: ingest gate verifies the full in-repo hash chain (canonical snapshot hash, benchmark hash, runner hash, per-domain score arithmetic, prediction counts, Apache-2.0 license, honesty flags); SmolLM2-135M-Instruct registered (open-weights-upstream) bound to the canonical combined artifact hash derived from pinned digests+sizes; EvalRun is external_execution (evidence record only, never promotable) recording the executed result EXACTLY (2/24, qualification FAILED); audit event persisted; re-binding other snapshots refused.
+- Evidence: tests/test_serving_runtime_d008.py + tests/test_baseline_ingest_d008.py (48 new tests; full local suite 557 passed; ruff + mypy clean).

@@ -543,3 +543,39 @@ research (PR #3) remains preserved on its own branch.
 
 ### Independent research: LUMI-BASELINE-001
 Executed actual SmolLM2-135M-Instruct inference on free standard hosted CPU CI, run 46319036595, source 24805ae. Pinned public snapshot, publisher weight SHA-256 verified. 24 public synthetic development cases: 2/24 exact (8.33%), 0 missing; qualification rejected. Raw predictions, runtime environment, snapshot manifest and provenance stored in docs/research/evidence/LUMI-BASELINE-001. No weights retained, no training, no commercial data or deployment. This supersedes the earlier isolated-environment download blocker for this small baseline only. Actual Ghana-language evaluation and larger model comparison remain pending.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 1 complete
+
+Directive 007 remains independently verified (main 02adfea; hosted Foundation CI
+run 46299274866 + staging rehearsal run 46299274774; 553 tests across suites).
+DIRECTIVE 008 work proceeds on feat/d008-genuine-ai-capabilities.
+
+Integrated after verification (no force-push, all ChatGPT commits preserved):
+- PR #10 (review/d007-artifact-binding 9e13aa0) — model artifact security
+  corrections; hosted Foundation CI green before merge (runs 46319141900,
+  46319136662).
+- PR #9 (research/hosted-smollm-baseline 4c06f45) — hosted SmolLM2 baseline
+  evidence preserved in-repo; qualification FAILED (2/24) recorded as-is.
+
+Task 1 (genuine AI inference integration) implemented:
+- Isolated serving runtime with OpenAI-compatible surface + /v1/identity
+  live proof-of-loaded-weights endpoint; engine must genuinely read artifact
+  bytes (loaded-bytes evidence cross-checked against independent on-disk
+  verification); immutable artifact binding with two-tier tamper detection
+  (stat-level + full re-hash, sticky poisoning); resource controls (size
+  ceiling, concurrency, token + wall-clock budgets); cancellation; context
+  management (bounded history, oversized single message refused); health
+  monitoring; standalone process launcher scripts/serve_local_model.py.
+- Gateway upgraded: verify_loaded_weights() + served-loaded-weights
+  evidence tier; mismatched /v1/identity poisons the gateway.
+- LUMI-BASELINE-001 integrated into the central model registry through a
+  fail-closed ingest gate (full in-repo hash chain verified: canonical
+  snapshot hash, benchmark hash, runner hash, score arithmetic, license,
+  honesty flags); run is external_execution — never promotable.
+- 48 new tests (test_serving_runtime_d008.py, test_baseline_ingest_d008.py);
+  full local backend suite 557 passed; ruff + mypy clean.
+
+Security posture unchanged: no paid services, no GPU rentals, no weights
+committed, no fabricated results, no production deployment. Production
+promotion stays disabled. The deterministic artifact-hash engine is
+labelled non-neural everywhere it is reported.

@@ -1,0 +1,393 @@
+"""DIRECTIVE 008 Task 1: hosted-baseline evidence ingest gate.
+
+Integrates ChatGPT's FIRST GENUINE PRETRAINED MODEL EVALUATION (PR #9,
+branch ``research/hosted-smollm-baseline``, hosted run 46319036595) into
+the CENTRAL model registry, following the same fail-closed discipline as
+the Lumi Lab contribution gate (``research.contrib``):
+
+* the evidence under ``docs/research/evidence/LUMI-BASELINE-001/`` is
+  verified against the IN-REPO hash chain before anything is persisted:
+  - sha256(snapshot.json) MUST equal the ``snapshot_manifest_sha256``
+    recorded inside result.json;
+  - sha256(research/lumi_lab/v1/cases.jsonl) MUST equal the recorded
+    ``benchmark_sha256`` (the exact public synthetic suite that ran);
+  - sha256(research/lumi_lab/v1/baseline.py) MUST equal the recorded
+    ``runner_sha256`` (the exact runner that executed);
+* the model artifact hash for the registry record is derived from the
+  pinned upstream snapshot itself (file digests from snapshot.json +
+  pinned sizes from the preserved fetch script) using the SAME canonical
+  algorithm as ``gateway.weight_verification.hash_weight_files`` - so a
+  future platform-bound re-evaluation of the same snapshot binds to the
+  identical value;
+* the result is recorded EXACTLY as executed: 2/24 strict exact matches
+  (8.33%) - the experiment SUCCEEDED, model qualification FAILED. The
+  EvalRun is marked ``external_execution`` (evidence record only, never
+  promotable) and carries the full hosted-run provenance.
+
+No weights are committed or archived; no production promotion happens.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import re
+import uuid
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from lightworld_ai.gateway.weight_verification import WEIGHT_SUFFIXES
+from lightworld_ai.models import (
+    AuditEventModel,
+    DatasetModel,
+    EvalRunModel,
+    ModelRecordModel,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_EVIDENCE_DIR = _REPO_ROOT / "docs" / "research" / "evidence" / "LUMI-BASELINE-001"
+_LUMI_LAB = _REPO_ROOT / "research" / "lumi_lab" / "v1"
+_FETCH_SCRIPT = _LUMI_LAB / "fetch_smollm.py"
+_BENCHMARK_FILE = _LUMI_LAB / "cases.jsonl"
+_RUNNER_FILE = _LUMI_LAB / "baseline.py"
+
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+BASELINE_MODEL_ID = "smollm2-135m-instruct"
+BASELINE_MODEL_NAME = "SmolLM2-135M-Instruct (HuggingFaceTB, Apache-2.0)"
+BASELINE_DATASET_ID = "lumibaseline-public-synthetic-v1"
+BASELINE_BENCHMARK = "lumi-baseline-001"
+BASELINE_PROVIDER = "hosted-cpu-runner"
+BASELINE_EVIDENCE_TAG = "LUMI-BASELINE-001"
+
+
+class BaselineEvidenceError(ValueError):
+    """The hosted-baseline evidence failed verification (fail-closed)."""
+
+
+def _sha256_file(path: Path) -> str:
+    if not path.is_file():
+        raise BaselineEvidenceError(f"required evidence file missing: {path}")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _pinned_file_sizes() -> dict[str, int]:
+    """Parse the pinned (size, digest) table from the preserved fetch script.
+
+    The fetch script is the VERIFIED acquisition manifest: publisher sizes
+    plus expected digests for every file in the upstream snapshot. Parsing
+    it (ast, no execution) keeps the chain fully in-repo.
+    """
+    source = _FETCH_SCRIPT.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id == "FILES":
+                literal = ast.literal_eval(node.value)
+                return {name: int(size) for name, (size, _dg) in literal.items()}
+    raise BaselineEvidenceError(
+        "could not locate the pinned FILES table in the preserved fetch script"
+    )
+
+
+def compute_baseline_artifact_sha256(snapshot: dict[str, Any]) -> str:
+    """Combined artifact hash for the pinned upstream snapshot.
+
+    Mirrors ``hash_weight_files``: sha256 over
+    ``relative_path\\0<size>\\0<file-digest>\\n`` records for WEIGHT-suffix
+    files only, in sorted path order. Sizes come from the pinned fetch
+    script; digests from the verified snapshot manifest - both preserved
+    in-repo, so the value is recomputable by any party without the
+    weights themselves.
+    """
+    sizes = _pinned_file_sizes()
+    files = snapshot.get("files")
+    if not isinstance(files, dict) or not files:
+        raise BaselineEvidenceError("snapshot manifest carries no file digests")
+    records: list[tuple[str, int, str]] = []
+    for name in sorted(files):
+        digest = str(files[name])
+        if not _HEX64.match(digest):
+            raise BaselineEvidenceError(f"snapshot digest is not 64-hex: {name}")
+        if Path(name).suffix.lower() not in WEIGHT_SUFFIXES:
+            continue
+        size = sizes.get(name)
+        if size is None:
+            raise BaselineEvidenceError(
+                f"pinned size missing for weight file {name!r}"
+            )
+        records.append((name, size, digest))
+    if not records:
+        raise BaselineEvidenceError("no weight-suffix files in the snapshot")
+    combined = hashlib.sha256()
+    for relative_path, size, digest in records:
+        combined.update(f"{relative_path}\x00{size}\x00{digest}\n".encode())
+    return combined.hexdigest()
+
+
+def verify_baseline_evidence(
+    *, evidence_dir: Path | None = None
+) -> dict[str, Any]:
+    """Verify the preserved hosted-baseline evidence chain fail-closed.
+
+    Returns the verified payload (result + snapshot + derived artifact
+    hash). Raises :class:`BaselineEvidenceError` on ANY mismatch.
+    """
+    root = evidence_dir or _EVIDENCE_DIR
+    result_path = root / "result.json"
+    snapshot_path = root / "snapshot.json"
+    for required in (result_path, snapshot_path, root / "environment.txt"):
+        if not required.is_file():
+            raise BaselineEvidenceError(f"evidence file missing: {required}")
+    try:
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise BaselineEvidenceError(f"result.json is not valid JSON: {exc}") from exc
+    try:
+        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise BaselineEvidenceError(f"snapshot.json is not valid JSON: {exc}") from exc
+    if not isinstance(result, dict) or not isinstance(snapshot, dict):
+        raise BaselineEvidenceError("evidence files must be JSON objects")
+
+    # Chain leg 1: snapshot manifest hash. The hosted runner recorded the
+    # sha256 of the snapshot's CANONICAL JSON form (sort_keys + compact
+    # separators - the same discipline as RuntimeManifest.canonical_json),
+    # so the chain survives pretty-printed preservation while still
+    # binding the exact semantic content.
+    canonical_snapshot = json.dumps(
+        snapshot, sort_keys=True, separators=(",", ":")
+    )
+    snapshot_hash = hashlib.sha256(canonical_snapshot.encode("utf-8")).hexdigest()
+    recorded_snapshot_hash = str(result.get("snapshot_manifest_sha256", ""))
+    if snapshot_hash != recorded_snapshot_hash:
+        raise BaselineEvidenceError(
+            "snapshot manifest hash mismatch: result.json records "
+            f"{recorded_snapshot_hash[:16]}... but the file hashes to "
+            f"{snapshot_hash[:16]}... (tampered or foreign evidence refused)"
+        )
+    # Chain leg 2: the exact benchmark suite that ran.
+    benchmark_hash = _sha256_file(_BENCHMARK_FILE)
+    recorded_benchmark = str(result.get("benchmark_sha256", ""))
+    if benchmark_hash != recorded_benchmark:
+        raise BaselineEvidenceError(
+            "benchmark hash mismatch: result.json records "
+            f"{recorded_benchmark[:16]}... but cases.jsonl hashes to "
+            f"{benchmark_hash[:16]}..."
+        )
+    # Chain leg 3: the exact runner that executed.
+    runner_hash = _sha256_file(_RUNNER_FILE)
+    recorded_runner = str(result.get("runner_sha256", ""))
+    if runner_hash != recorded_runner:
+        raise BaselineEvidenceError(
+            "runner hash mismatch: result.json records "
+            f"{recorded_runner[:16]}... but baseline.py hashes to "
+            f"{runner_hash[:16]}..."
+        )
+    # Honesty flags the result must carry.
+    if str(snapshot.get("license", "")) != "Apache-2.0":
+        raise BaselineEvidenceError("snapshot license is not Apache-2.0")
+    if str(result.get("scope", "")).find("not production qualification") == -1:
+        raise BaselineEvidenceError(
+            "result.json must carry the explicit non-qualification scope"
+        )
+    # Score arithmetic: per-domain sums must equal the overall counts.
+    score = result.get("score")
+    if not isinstance(score, dict):
+        raise BaselineEvidenceError("result.json carries no score object")
+    by_domain = score.get("by_domain")
+    if not isinstance(by_domain, dict):
+        raise BaselineEvidenceError("score carries no per-domain breakdown")
+    domain_correct = sum(int(v.get("correct", 0)) for v in by_domain.values())
+    domain_total = sum(int(v.get("total", 0)) for v in by_domain.values())
+    if domain_correct != int(score.get("correct", -1)) or domain_total != int(
+        score.get("total", -2)
+    ):
+        raise BaselineEvidenceError(
+            "per-domain score sums disagree with the overall score "
+            f"({domain_correct}/{domain_total} vs "
+            f"{score.get('correct')}/{score.get('total')})"
+        )
+    predictions = result.get("predictions")
+    if not isinstance(predictions, list) or len(predictions) != domain_total:
+        raise BaselineEvidenceError(
+            f"predictions count {len(predictions) if isinstance(predictions, list) else 0} "
+            f"does not equal the recorded case total {domain_total}"
+        )
+    if int(score.get("missing", 1)) != 0:
+        raise BaselineEvidenceError("evidence records missing predictions")
+
+    return {
+        "result": result,
+        "snapshot": snapshot,
+        "snapshot_manifest_sha256": snapshot_hash,
+        "artifact_sha256": compute_baseline_artifact_sha256(snapshot),
+    }
+
+
+async def ingest_hosted_baseline_result(
+    session: AsyncSession,
+    *,
+    actor: str,
+    evidence_dir: Path | None = None,
+    model_id: str = BASELINE_MODEL_ID,
+) -> tuple[ModelRecordModel, DatasetModel, EvalRunModel]:
+    """Ingest the VERIFIED hosted baseline evidence into the registry.
+
+    The executed result is preserved exactly: qualification FAILED
+    (2/24). The run is ``external_execution`` (hosted research runner,
+    not a platform-attested runtime) and therefore can never promote any
+    model - it is an evidence record until platform-bound re-evaluation.
+    """
+    verified = verify_baseline_evidence(evidence_dir=evidence_dir)
+    result: dict[str, Any] = verified["result"]
+    snapshot: dict[str, Any] = verified["snapshot"]
+    artifact_sha256 = verified["artifact_sha256"]
+    score = result["score"]
+    cases_total = int(score["total"])
+    cases_correct = int(score["correct"])
+    qualified = cases_correct == cases_total and cases_total > 0
+
+    model = await session.get(ModelRecordModel, model_id)
+    if model is None:
+        model = ModelRecordModel(
+            model_id=model_id,
+            name=BASELINE_MODEL_NAME,
+            family="SmolLM2",
+            weights_source="open-weights-upstream",
+            base_model=None,
+            license_reference="Apache-2.0 (HuggingFaceTB upstream)",
+            version="v1",
+            artifact_sha256=artifact_sha256,
+            parameters={
+                "upstream_id": snapshot.get("model_id"),
+                "upstream_revision": snapshot.get("revision"),
+                "parameters_count": 135_000_000,
+                "file_digests": snapshot.get("files", {}),
+                "qualification": (
+                    "FAILED - 2/24 strict exact matches on the public synthetic "
+                    "baseline (hosted CPU run 46319036595); experiment executed "
+                    "successfully, model NOT qualified"
+                ),
+                "commercial_model": False,
+                "ingested_from": (
+                    "research/hosted-smollm-baseline (PR #9, evidence tag "
+                    f"{BASELINE_EVIDENCE_TAG})"
+                ),
+            },
+            status="registered",
+            notes=(
+                "First genuine pretrained model evaluation on standard "
+                "public hosted CPU infrastructure. SmolLM2-135M-Instruct "
+                "achieved only 2/24 strict exact matches; qualification "
+                "FAILED and is recorded exactly as executed. No weights "
+                "committed or archived; no production promotion."
+            ),
+        )
+        session.add(model)
+    elif model.artifact_sha256 != artifact_sha256:
+        raise BaselineEvidenceError(
+            f"model {model_id} already registered with a different artifact "
+            "hash; evidence cannot re-bind another snapshot"
+        )
+
+    dataset = await session.get(DatasetModel, BASELINE_DATASET_ID)
+    if dataset is None:
+        dataset = DatasetModel(
+            dataset_id=BASELINE_DATASET_ID,
+            name="Lumi public synthetic baseline suite (24 cases)",
+            version="v1",
+            description=(
+                "Public synthetic development baseline executed by the "
+                "hosted research runner; NOT production qualification."
+            ),
+            license_reference="internal - public synthetic evaluation suite",
+            permitted_uses=["evaluation"],
+            status="registered",
+            synthetic=True,
+            source_id=None,
+            provenance={
+                "origin": "research/lumi_lab/v1/cases.jsonl",
+                "benchmark_sha256": result.get("benchmark_sha256"),
+            },
+            content_manifest=[],
+            artifact_sha256=str(result.get("benchmark_sha256", "")),
+            item_count=cases_total,
+        )
+        session.add(dataset)
+    elif dataset.artifact_sha256 != str(result.get("benchmark_sha256", "")):
+        raise BaselineEvidenceError(
+            "baseline dataset already registered with a different benchmark hash"
+        )
+
+    run = EvalRunModel(
+        eval_run_id=f"eval-{uuid.uuid4()}",
+        experiment_id=None,
+        provider=BASELINE_PROVIDER,
+        benchmark=BASELINE_BENCHMARK,
+        benchmark_version="1",
+        model_id=model_id,
+        model_version=model.version,
+        model_artifact_sha256=artifact_sha256,
+        dataset_id=BASELINE_DATASET_ID,
+        dataset_version=dataset.version,
+        dataset_sha256=str(result.get("benchmark_sha256", "")),
+        execution_config={
+            "benchmark_scope": "synthetic-only",
+            "external_execution": True,
+            "external_environment": (
+                "standard public GitHub-hosted CPU runner "
+                "(run 46319036595, ubuntu-24.04)"
+            ),
+            "evidence_tag": BASELINE_EVIDENCE_TAG,
+            "snapshot_manifest_sha256": result.get("snapshot_manifest_sha256"),
+            "benchmark_sha256": result.get("benchmark_sha256"),
+            "runner_sha256": result.get("runner_sha256"),
+            "torch": result.get("torch"),
+            "transformers": result.get("transformers"),
+            "device": result.get("device"),
+            "seed": result.get("seed"),
+            "max_new_tokens": result.get("max_new_tokens"),
+            "do_sample": result.get("do_sample"),
+            "scope": result.get("scope"),
+            "commercial_model": False,
+            "ingested_by": actor,
+        },
+        metrics={
+            "strict_exact_match": round(cases_correct / max(cases_total, 1), 4),
+            "correct": cases_correct,
+            "total": cases_total,
+            "by_domain": score.get("by_domain", {}),
+        },
+        cases_total=cases_total,
+        cases_passed=cases_correct,
+        passed=qualified,  # False: qualification FAILED, recorded honestly
+        case_results=list(result.get("predictions", [])),
+    )
+    session.add(run)
+
+    session.add(
+        AuditEventModel(
+            actor=actor,
+            action="research.hosted_baseline_ingested",
+            detail={
+                "model_id": model_id,
+                "eval_run_id": run.eval_run_id,
+                "benchmark": BASELINE_BENCHMARK,
+                "artifact_sha256": artifact_sha256,
+                "strict_exact_match": f"{cases_correct}/{cases_total}",
+                "qualification": "FAILED" if not qualified else "PASSED",
+                "commercial_model": False,
+                "source": "research/hosted-smollm-baseline (PR #9)",
+            },
+        )
+    )
+    await session.flush()
+    return model, dataset, run

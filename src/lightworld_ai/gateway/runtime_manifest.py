@@ -9,6 +9,12 @@ The core honesty rule this module enforces:
     recorded as such everywhere:
 
       * ``served-name``      - live, over HTTP, names only. Weakest.
+      * ``served-loaded-weights`` - live, over HTTP, from the Lightworld
+        serving runtime's ``/v1/identity`` endpoint: the artifact sha256
+        COMPUTED FROM THE BYTES the engine actually read at load time
+        (DIRECTIVE 008 Task 1). Proves the serving process genuinely
+        loaded the bound bytes; still server-reported, so a step below
+        operator recomputation.
       * ``operator-attested``- the artifact/tokenizer hashes come from the
         operator's provisioning manifest. Recorded, not re-proven.
       * ``independently-verified`` - an operator re-computed the artifact
@@ -33,6 +39,7 @@ HEX64_SET = set("0123456789abcdef")
 
 class EvidenceTier(StrEnum):
     SERVED_NAME = "served-name"
+    SERVED_LOADED_WEIGHTS = "served-loaded-weights"
     OPERATOR_ATTESTED = "operator-attested"
     INDEPENDENTLY_VERIFIED = "independently-verified"
 
