@@ -343,3 +343,82 @@ Document attachments/analysis deferred (next backlog item, not blocked).
 ruff clean; mypy clean (60 files); 274 backend tests; 8 browser tests
 (3 API-level + 5 rendered-UI, all green locally); hosted CI green on
 d9a83fe/a8d9c9f with the full chain above.
+
+---
+
+# DIRECTIVE 006 checkpoint (2026-11-29, feat/p2-commercial-release, PR #6)
+
+## Session start state
+
+Directive 005 was independently reviewed: 274 backend tests, 9 PostgreSQL
+tests, 8 browser tests and 29 Lumi Lab tests green in hosted CI. ChatGPT
+opened PR #5 (review/d005-commercial-safety @ 83b6911, stacked on P1) with
+commercial release guardrails. Local sandbox had been reset between
+sessions - environment rebuilt from the canonical public repository.
+
+## Preservation and integration (verified before any new work)
+
+- `git fetch --prune` + `git ls-remote` verified all five branches; ChatGPT
+  commits 8ac7f80 (P0 head), da1a001 (P1 history) and 83b6911 (PR #5) all
+  present on the remote.
+- Hosted CI verified GREEN on PR #2 (8ac7f80), PR #4 (ae77637) and PR #5
+  (83b6911) BEFORE integration, per the directive's order.
+- PR #5 integrated into feat/p1-research-foundation by FAST-FORWARD only
+  (ae77637..83b6911) - no force-push, no commit rewritten; pushed.
+- Full-history credential scan clean (`git log --all -S` for token
+  prefixes; worktree grep clean) - public-repo hygiene maintained.
+
+## Implementation increments (each committed + pushed immediately)
+
+1. `fe2e3f3` Task 1 backend: settlement-gated payment lifecycle
+   (PaymentTransactionModel, pending->confirmed/failed/expired/cancelled/
+   refunded, tenant-scoped idempotency, reconciliation, HMAC webhook,
+   admin billing dashboards), credential-epoch session revocation, login/
+   recovery abuse throttles, fail-closed secure email delivery. 30 new
+   tests; existing billing tests updated to the settlement contract.
+2. `36d0754` Task 1 frontend: BillingPanel (cedi formatting, pending-
+   settlement actions, tenant ledger), AccountPanel (profile + security
+   with explicit session-revocation confirmation), AdminBillingPanel,
+   RecoveryDialog on login; Banner success/warning tones; card icon.
+3. `392565e` Task 2: documents package (tenant-isolated content-addressed
+   storage, extension+magic-byte validation, NoneScanner/ClamAV INSTREAM
+   interfaces with fail-closed quarantine, six-type parsing with honest
+   metadata-only images, prompt-injection detection+neutralization+
+   untrusted-content wrapper, deletion, provenance). 30 new tests.
+4. `65633e7` Task 3: workspace registry with computed honest availability
+   (8 Lumi workspaces; unimplemented = unavailable with reasons), frontend
+   WorkspacesPanel + DocumentsPanel.
+5. `67cd517` Task 4: two-tier verification contract (EvidenceTier;
+   served-name can never upgrade weights evidence), reproducible runtime
+   manifests, tokenizer identity live probe, server-auth enforcement probe,
+   validated training manifests (binding, permissions, resource caps,
+   explicit execution authorization) - promotion restrictions preserved.
+6. `c0a5b6f` Task 5: language registry (en + tw/ee/gaa/fat/dag corpus-
+   pending), preferences, multilingual chat routing with honest unverified-
+   language audit, anti-fabrication evaluation contract, honest speech
+   interfaces. Fixed flaky clamd fake-server protocol alignment.
+7. `2dce83e` Task 6: Docker packaging (non-root + healthchecks), staging
+   compose, deploy/.env.staging.example, extended /ready subsystem checks,
+   deploy/backup/restore/rollback/monitor scripts, global per-IP rate
+   limiter, docs/PRODUCTION_READINESS.md (nine mandatory release gates).
+8. `7f89f96` Hosted CI failure resolved: python-multipart was missing from
+   pins (multipart upload endpoints); pinned 0.0.31 (audit-clean) and
+   upgraded pypdf to 6.21.4 (CVE fixes); pip-audit fully clean.
+
+## Local verification snapshot (this session)
+
+ruff clean; mypy clean (77 source files); 361 backend tests green; frontend
+tsc/eslint/next build green. All eight increments pushed to
+feat/p2-commercial-release as made; PR #6 open against
+feat/p1-research-foundation.
+
+## Honest limits (unchanged and re-stated)
+
+No verified Ghanaian data ingested; retrieval corpus remains labelled
+synthetic fixtures. No model trained - training requires explicit operator
+authorization AND a configured runtime; none exists. No paid services, no
+GPU rentals, no live payments, no production deployment; the staging stack
+is rehearsal only. Hubtel remains sandbox-labelled until the official
+integration contract is verified and credentials authorized. Lumi Chat is
+the only fully available workspace; Code/Vision/Studio/Voice/Agents are
+labelled unavailable, not simulated.

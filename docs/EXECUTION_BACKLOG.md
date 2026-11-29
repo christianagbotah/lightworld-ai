@@ -48,3 +48,54 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 - [ ] Pilot with sector experts and users; define quality targets, support and incident response.
 - [ ] Verified release, monitoring, rollback, restore drills, business unit economics and expansion.
 - [ ] Independent foundation-model research and compute/funding feasibility study.
+
+---
+
+## DIRECTIVE 006 progress (2026-11-29, branch feat/p2-commercial-release, PR #6)
+
+### Task 1 — Complete commercial application [LARGELY COMPLETE]
+- [x] Payment transaction lifecycle (pending/confirmed/failed/expired/cancelled/refunded) with append-only status history and fail-closed transition enforcement. (Evidence: PaymentTransactionModel + tests/test_commerce_d006.py)
+- [x] Settlement-gated entitlement activation: paid subscriptions stay PENDING until independently verified settlement (webhook HMAC or sandbox-ledger channel; production refuses); unconfirmed payments can never lift a quota. (Evidence: active_subscription requires entitlement_activated_at; amount-mismatch evidence refused; tests)
+- [x] Payment idempotency (tenant-scoped keys, replay returns the original transaction, no double charge) and reconciliation sweep (stale checkouts expire, pending subscriptions abandoned). (Evidence: uq_paytxn_tenant_idempotency; reconcile_pending_transactions tests)
+- [x] HMAC-verified payment webhook (forged callbacks refused + audited) and sandbox settlement confirmation (dev/staging only; production 503 until the Hubtel contract is verified). (Evidence: routes_billing /webhook, /checkout/{ref}/confirm tests)
+- [x] Session revocation after password changes: credential-epoch tokens (ver claim) reject every session minted before a credential change, direct or through recovery; outstanding reset tokens invalidated. (Evidence: deps.get_current_user + tests)
+- [x] Login and password-recovery abuse prevention: sliding-window failure throttles with escalating lockout + Retry-After (per identity AND per IP for login; per IP for recovery with every admitted request counted). (Evidence: FailureThrottle + tests)
+- [x] Configurable secure email delivery: ConsoleMailer default (transmits nothing), SMTPMailer built only with full config + operator verification flag; recovery gate = verified SMTP or explicit dev; production SMTP without verification fails startup validation. (Evidence: mailer.py + tests)
+- [x] Administrative billing dashboards: /admin/billing/summary (status counts, settled/refunded GHS, entitlements by plan) + /admin/billing/transactions global ledger, platform-admin only; sandbox amounts always flagged simulated. (Evidence: routes_admin + tests)
+- [x] Professional subscription management UI, account profile + security settings UI, complete password recovery UI, cedi (₵) formatting throughout user-facing surfaces. (Evidence: BillingPanel, AccountPanel, RecoveryDialog, formatCedi; tsc/eslint/build green)
+- [ ] Live Hubtel integration remains blocked by design until the official contract is verified and credentials authorized (PR #5 guard preserved verbatim).
+
+### Task 2 — Document intelligence [COMPLETE]
+- [x] Uploads + analysis for PDF, Word, Excel, CSV, plain text, images with real parsing (pypdf/python-docx/openpyxl/csv) and honest metadata-only images (no OCR claimed). (Evidence: documents/parsers.py + tests/test_documents.py round-trips)
+- [x] Secure tenant-isolated content-addressed storage (traversal-proof, size-limited before write), extension+magic-byte validation, file-type lying refused. (Evidence: documents/storage.py + validation tests)
+- [x] Malware scanning interfaces: honest NoneScanner (reports no verdict, never clean) + real ClamAV TCP INSTREAM implementation; configured-but-unreachable scanner QUARANTINES (fail-closed); flagged uploads contained and unreadable. (Evidence: validation.py + fake-clamd protocol test)
+- [x] Prompt-injection protection: high-signal detector families, zero-width/control-char neutralization, length caps, unconditional untrusted-content delimiters; findings surfaced via API. (Evidence: documents/injection.py + tests)
+- [x] Deletion (record + blob) and immutable provenance (sha256, parser kind, scan verdict, injection findings, ingested_at). (Evidence: tests)
+
+### Task 3 — AI workspace expansion [COMPLETE]
+- [x] Eight independently modular Lumi workspaces (Chat, Documents, Research, Code, Vision, Studio, Voice, Agents) with availability COMPUTED from live state; unimplemented workspaces visibly labelled unavailable with concrete reasons - never simulated as working AI services. (Evidence: workspaces.py + routes + frontend WorkspacesPanel; anti-claim tests)
+- [x] Lumi Documents UI (upload/list/protected-text viewer/deletion) wired to the Task 2 backend.
+
+### Task 4 — Model inference and training integrity [COMPLETE]
+- [x] Served-model-name verification can NEVER be mistaken for independent weights verification: EvidenceTier (served-name / operator-attested / independently-verified) on every claim, computed honesty warning, weights_independently_verified flag off by default and unreachable by a name check. (Evidence: gateway/runtime_manifest.py + verification_report tests)
+- [x] Trusted runtime artifact verification + reproducible runtime manifests (canonical JSON, recomputable sha256, field-by-field comparison against operator-provided expected values). (Evidence: RuntimeManifest tests)
+- [x] Tokenizer identity verification: live /v1/tokenizer probe when exposed (mismatch refuses to serve), honestly manifest-attested otherwise. (Evidence: HTTP fake-server tests)
+- [x] Model-server authentication: live enforcement probe (anonymous request must be rejected AND credentialed accepted). (Evidence: tests)
+- [x] Training integrity: validated TrainingManifest (artifact binding to registered model+dataset, bounded hyperparameters, resource limits within platform caps), dataset TRAINING permission re-check, EXPLICIT execution authorization (per-job block + platform flag, both off by default); refusals audited with machine-readable reasons; validated manifest + hash travel with the submitted job. (Evidence: research/training_manifest.py + updated route tests)
+- [x] Production promotion restrictions preserved (production_promotion_enabled stays False; synthetic-only results can never qualify).
+
+### Task 5 — Ghanaian language architecture [COMPLETE]
+- [x] Modular registry: English (supported) + Twi, Ewe, Ga, Fante, Dagbani (corpus-pending, native names recorded) with per-capability status; register_language() extensibility that never grants capabilities. (Evidence: languages/registry.py + tests)
+- [x] Language preferences (per-user primary + fallback, registry-validated) and multilingual conversation handling (honest instructions for corpus-pending languages; effective language persisted on messages; unverified-language responses audited). (Evidence: multilingual.py, chat integration + tests)
+- [x] Language-specific evaluation contract: metrics ONLY from verified-origin items; structured not-evaluable verdicts for Ghanaian languages; cross-language metric transplants prohibited. (Evidence: evaluation.py + endpoint tests)
+- [x] Speech recognition/synthesis interfaces declared with an honest NoSpeechProvider (nothing simulated). (Evidence: speech tests)
+- [x] NO native-language accuracy results fabricated anywhere. (Enforced by the evaluation contract and tested.)
+
+### Task 6 — Production infrastructure preparation [COMPLETE — staging rehearsal only]
+- [x] Docker packaging (non-root, health-checked backend + frontend images, .dockerignore), staging compose stack with health-gated PostgreSQL. (Evidence: Dockerfile, Dockerfile.frontend, docker-compose.yml + artifact tests)
+- [x] Staging configuration template covering every settings variable with fail-closed defaults documented. (Evidence: deploy/.env.staging.example + template-sync test)
+- [x] Extended /ready per-subsystem checks (database, documents storage, scanner/email postures, weights evidence tier). (Evidence: routes_health + tests)
+- [x] Deployment, backup (manifest-verified), restore, rollback, and monitoring scripts. (Evidence: scripts/*.sh + executable/artifact tests)
+- [x] Global per-IP rate limiting layered under the chat limiter and auth throttles (429 + Retry-After, health exempt). (Evidence: middleware + tests)
+- [x] Production readiness runbook with nine mandatory release gates and honest not-done section; production deployment remains blocked. (Evidence: docs/PRODUCTION_READINESS.md)
+- [x] Hosted CI failure resolved: python-multipart added to pins (multipart uploads); pypdf upgraded 6.6.0 -> 6.21.4 and python-multipart pinned 0.0.31 for pip-audit cleanliness. (Evidence: commit 7f89f96)
