@@ -140,6 +140,14 @@ class Settings(BaseSettings):
     # writes, token storage or private-repo access.
     github_integration_enabled: bool = Field(default=False)
 
+    # DIRECTIVE 007 Task 6: media (Studio/Voice/Vision) budgets. Providers
+    # are registered explicitly at runtime; these caps bound jobs and asset
+    # storage per tenant regardless of provider.
+    media_max_concurrent_jobs: int = Field(default=2, ge=1)
+    media_max_jobs_per_day: int = Field(default=20, ge=1)
+    media_max_asset_bytes: int = Field(default=50 * 1024 * 1024, ge=1024)
+    media_storage_root: str = Field(default="./data/media")
+
     # DIRECTIVE 004-B: production model promotion stays DISABLED until
     # genuine model weights have been independently evaluated against
     # verified held-out benchmarks. Fail-closed: even a fully passing,

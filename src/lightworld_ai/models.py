@@ -758,3 +758,62 @@ class ResearchReportModel(Base):
     sections: Mapped[list] = mapped_column(JSON, default=list)
     evidence_summary: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MediaJobModel(Base):
+    """DIRECTIVE 007 Task 6: media generation/analysis job tracking.
+
+    A job exists ONLY when a real provider accepted it - without a
+    configured provider every submit refuses honestly and NO job row is
+    created, so the platform can never look like it is generating media.
+    Cancellation, progress and provenance are first-class columns.
+    """
+
+    __tablename__ = "media_jobs"
+    __table_args__ = (Index("ix_media_jobs_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    capability: Mapped[str] = mapped_column(String(40))
+    # queued/running/succeeded/failed/cancelled
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    provider: Mapped[str] = mapped_column(String(64), default="")
+    error: Mapped[str] = mapped_column(String(512), default="")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class MediaAssetModel(Base):
+    """A produced media asset: tenant-isolated storage + full provenance."""
+
+    __tablename__ = "media_assets"
+    __table_args__ = (Index("ix_media_assets_tenant", "tenant_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("media_jobs.id", ondelete="SET NULL"), nullable=True
+    )
+    capability: Mapped[str] = mapped_column(String(40))
+    filename: Mapped[str] = mapped_column(String(255))
+    media_type: Mapped[str] = mapped_column(String(64))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
