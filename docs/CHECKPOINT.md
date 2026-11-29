@@ -592,3 +592,19 @@ decision; the evidence citation guard continues to govern evidence-grounded
 answers while tool answers use their own integrity contract. Routing API
 endpoints (/routing/analyze, /routing/calculate) authenticated. 57 new
 tests; 614 total local backend tests green; ruff + mypy clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 3 complete
+
+Advanced knowledge retrieval live: deterministic reranking fused into the
+hybrid retriever (phrase/term/numeric/proximity coverage + length
+normalization); freshness tiers with bounded decay; document-level
+provenance for every passage; cross-source numeric conflict detection (no
+verdict on who is right); claim-level citation validation (per-claim
+statuses with supporting chunk ids and markers); the full pipeline exposed
+at POST /knowledge/retrieve with claim validation at POST
+/knowledge/validate-claims. Approved-source acquisition workflow with
+fail-closed gates (approved source, retrieval permission, exact-host match,
+SSRF guard), audited proposals, and a REFUSING default fetcher - no
+unauthorized ingestion is possible and no external fetch capability is
+active. 36 new tests; 650 total local backend tests green; ruff + mypy
+clean.
