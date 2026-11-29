@@ -261,6 +261,31 @@ async def chat(
     retriever = HybridRetriever(embedder=request.app.state.embedding_provider)
     chunks, _candidate_count = await retriever.retrieve(session, body.message)
 
+    # DIRECTIVE 006 Task 5: language routing (request field overrides the
+    # stored preference). The plan carries the honest instruction - for a
+    # corpus-pending Ghanaian language the instruction explicitly refuses
+    # to pretend fluency - and the effective language is persisted on both
+    # messages for multilingual audit.
+    from lightworld_ai.languages.multilingual import resolve_language_plan
+    from lightworld_ai.models import UserLanguagePreferenceModel
+
+    requested_language = body.language
+    preference_fallback = "en"
+    if requested_language is None:
+        pref_row = (
+            await session.execute(
+                select(UserLanguagePreferenceModel).where(
+                    UserLanguagePreferenceModel.user_id == user.user_id
+                )
+            )
+        ).scalar_one_or_none()
+        if pref_row is not None:
+            requested_language = pref_row.primary_language
+            preference_fallback = pref_row.fallback_language
+    language_plan = resolve_language_plan(
+        requested_language,
+        fallback=preference_fallback,
+    )
     provider: ChatProvider = request.app.state.chat_provider
 
     user_message = MessageModel(
@@ -269,6 +294,7 @@ async def chat(
         tenant_id=user.tenant_id,
         role="user",
         content=body.message,
+        language=language_plan.effective,
     )
     session.add(user_message)
     # DIRECTIVE 005 Task 5: meter the accepted message (append-only usage
@@ -295,7 +321,13 @@ async def chat(
             done_event: DoneEvent | None = None
             buffered_citations: list[CitationEvent] = []
             async for event in provider_ref.generate(
-                question=body.message, context=chunks, history=history
+                # DIRECTIVE 006 Task 5: the language instruction rides with
+                # the question (never persisted as user content) so every
+                # provider honours the language plan without contract
+                # changes.
+                question=f"{language_plan.instruction}\n\n{body.message}",
+                context=chunks,
+                history=history,
             ):
                 if isinstance(event, DeltaEvent):
                     # DIRECTIVE 005 Task 2: output size limits are enforced
@@ -449,8 +481,26 @@ async def chat(
                     provider=done_event.provider,
                     grounded=final_grounded,
                     interrupted=False,
+                    language=language_plan.effective,
                 )
             )
+            if not language_plan.generation_supported:
+                # DIRECTIVE 006 Task 5: record honestly that the response is
+                # in a language whose generation is NOT verified - no
+                # accuracy or fluency claim is implied.
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-language-router",
+                        action="chat.unverified_language_response",
+                        detail={
+                            "session_id": session_id,
+                            "message_id": done_event.message_id,
+                            "language": language_plan.effective,
+                            "note": language_plan.honesty_note,
+                        },
+                    )
+                )
             if replaced:
                 stream_session.add(
                     AuditEventModel(

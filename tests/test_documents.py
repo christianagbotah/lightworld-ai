@@ -396,41 +396,84 @@ class TestMalwareScanning:
         assert "unreachable" in verdict.detail
 
     def test_clamav_scanner_via_fake_clamd(self) -> None:
-        """A minimal fake clamd: accepts INSTREAM frames and answers OK/FOUND."""
+        """A minimal fake clamd: accepts INSTREAM frames and answers OK/FOUND.
+
+        Deterministic construction: the scanner runs in a thread while the
+        MAIN test thread serves the protocol synchronously, so thread
+        scheduling on a loaded host can never starve the exchange.
+        """
         import socket
         import threading
 
         listener = socket.create_server(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         received: list[bytes] = []
+        verdicts = {"clean": b"OK\n", "infected": b"Win.Test.EICAR FOUND\n"}
 
-        def _serve() -> None:
+        scan_results: dict[str, object] = {}
+
+        def _run_scan(label: str, payload: bytes) -> None:
+            scanner = ClamAVScanner("127.0.0.1", port, timeout=30.0)
+            scan_results[label] = scanner.scan(payload)
+
+        def _serve_one(payload_expect_clean: bool) -> None:
             conn, _ = listener.accept()
             try:
-                assert conn.recv(16) == b"zINSTREAM\x00"
+                # The clamd greeting is 10 bytes: b"zINSTREAM\x00".
+                greeting = bytearray()
+                while len(greeting) < 10:
+                    piece = conn.recv(10 - len(greeting))
+                    if not piece:
+                        break
+                    greeting.extend(piece)
+                assert bytes(greeting) == b"zINSTREAM\x00", bytes(greeting)
                 buf = bytearray()
                 while True:
-                    header = conn.recv(4)
+                    header = bytearray()
+                    while len(header) < 4:
+                        piece = conn.recv(4 - len(header))
+                        if not piece:
+                            break
+                        header.extend(piece)
                     if len(header) < 4:
                         break
-                    (length,) = struct.unpack(">I", header)
+                    (length,) = struct.unpack(">I", bytes(header))
                     if length == 0:
                         break
-                    buf.extend(conn.recv(length))
+                    chunk = bytearray()
+                    while len(chunk) < length:
+                        piece = conn.recv(length - len(chunk))
+                        if not piece:
+                            break
+                        chunk.extend(piece)
+                    buf.extend(chunk)
                 received.append(bytes(buf))
-                verdict = b"OK\n" if b"EICAR" not in buf else b"Win.Test.EICAR FOUND\n"
-                conn.sendall(verdict)
+                conn.sendall(
+                    verdicts["clean"] if payload_expect_clean else verdicts["infected"]
+                )
             finally:
                 conn.close()
-                listener.close()
 
-        thread = threading.Thread(target=_serve, daemon=True)
-        thread.start()
-        scanner = ClamAVScanner("127.0.0.1", port, timeout=5.0)
-        clean = scanner.scan(b"totally fine bytes")
-        thread.join(timeout=5)
+        # Round 1: clean payload -> OK.
+        scan_thread = threading.Thread(
+            target=_run_scan, args=("clean", b"totally fine bytes")
+        )
+        scan_thread.start()
+        _serve_one(payload_expect_clean=True)
+        scan_thread.join(timeout=30)
+        clean = scan_results["clean"]
         assert clean.performed is True and clean.clean is True
-        assert received[0] == b"totally fine bytes"
+        assert received[-1] == b"totally fine bytes"
+
+        # Round 2: infected payload -> signature FOUND.
+        eicar = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE"
+        scan_thread2 = threading.Thread(target=_run_scan, args=("infected", eicar))
+        scan_thread2.start()
+        _serve_one(payload_expect_clean=False)
+        scan_thread2.join(timeout=30)
+        infected = scan_results["infected"]
+        assert infected.performed is True and infected.clean is False
+        assert infected.signatures and "EICAR" in infected.signatures[0]
 
 
 # ---------------------------------------------------------------------------

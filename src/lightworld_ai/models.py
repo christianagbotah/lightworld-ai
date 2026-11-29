@@ -87,6 +87,9 @@ class MessageModel(Base):
     # stream was cancelled (client disconnect / server shutdown) before the
     # final done event; such content is partial and never grounded.
     interrupted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # DIRECTIVE 006 Task 5: the effective language of this message (BCP-47
+    # style code from the language registry) for multilingual auditing.
+    language: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -509,6 +512,29 @@ class DocumentModel(Base):
     injection_findings: Mapped[list] = mapped_column(JSON, default=list)
     protected_text: Mapped[str] = mapped_column(Text, default="")
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserLanguagePreferenceModel(Base):
+    """DIRECTIVE 006 Task 5: per-user language preferences.
+
+    One row per user: the primary language for conversations plus a
+    fallback. Codes are validated against the language registry; preference
+    selection NEVER grants capabilities (a corpus-pending language stays
+    corpus-pending - see lightworld_ai.languages.registry).
+    """
+
+    __tablename__ = "user_language_preferences"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), primary_key=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"), index=True)
+    primary_language: Mapped[str] = mapped_column(String(16))
+    fallback_language: Mapped[str] = mapped_column(String(16), default="en")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

@@ -27,11 +27,12 @@ async def _parse_sse(stream: AsyncIterator[bytes]) -> list[tuple[str, dict]]:
     return frames
 
 
-async def _chat(client, headers: dict, session_id: str, message: str):
+async def _chat(client, headers: dict, session_id: str, message: str, **extra):
+    payload = {"session_id": session_id, "message": message, **extra}
     async with client.stream(
         "POST",
         "/api/v1/chat",
-        json={"session_id": session_id, "message": message},
+        json=payload,
         headers=headers,
     ) as response:
         assert response.status_code == 200

@@ -78,6 +78,11 @@ class SessionDetail(BaseModel):
 class ChatRequest(BaseModel):
     session_id: str
     message: str = Field(min_length=1, max_length=4000)
+    # DIRECTIVE 006 Task 5: optional language routing for this turn
+    # (validated against the language registry; falls back to the user's
+    # stored preference, then English). Unknown codes are recorded, never
+    # guessed.
+    language: str | None = Field(default=None, min_length=2, max_length=16)
 
 
 class PlatformAdminProvisionRequest(BaseModel):
