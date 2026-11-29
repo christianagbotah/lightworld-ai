@@ -1,7 +1,7 @@
 """Reject skipped or empty mandatory CI suites; input is local pytest output."""
 import sys
 from pathlib import Path
-from xml.etree import ElementTree  # noqa: S405 - generated local test report
+from xml.etree import ElementTree
 
 root = ElementTree.parse(Path(sys.argv[1])).getroot()  # noqa: S314
 cases = list(root.iter("testcase"))
@@ -12,6 +12,7 @@ bad = [
 ]
 if len(cases) < minimum or bad:
     raise SystemExit(
-        f"Required suite incomplete: {len(cases)} cases, {len(bad)} skipped/failed, minimum {minimum}"
+        f"Required suite incomplete: {len(cases)} cases, "
+        f"{len(bad)} skipped/failed, minimum {minimum}"
     )
 print(f"Verified {len(cases)} executed test cases, none skipped or failed.")

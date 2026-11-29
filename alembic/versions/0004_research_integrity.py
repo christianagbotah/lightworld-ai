@@ -39,14 +39,33 @@ def upgrade() -> None:
         sa.Column("artifact_sha256", sa.String(64), nullable=False, server_default=""),
     )
     op.add_column(
-        "eval_runs", sa.Column("benchmark_version", sa.String(64), nullable=False, server_default="")
+        "eval_runs",
+        sa.Column("benchmark_version", sa.String(64), nullable=False, server_default=""),
     )
-    op.add_column("eval_runs", sa.Column("model_id", sa.String(64), nullable=False, server_default=""))
-    op.add_column("eval_runs", sa.Column("model_version", sa.String(64), nullable=False, server_default=""))
-    op.add_column("eval_runs", sa.Column("model_artifact_sha256", sa.String(64), nullable=False, server_default=""))
-    op.add_column("eval_runs", sa.Column("dataset_id", sa.String(64), nullable=False, server_default=""))
-    op.add_column("eval_runs", sa.Column("dataset_version", sa.String(64), nullable=False, server_default=""))
-    op.add_column("eval_runs", sa.Column("dataset_sha256", sa.String(64), nullable=False, server_default=""))
+    op.add_column(
+        "eval_runs", sa.Column("model_id", sa.String(64), nullable=False, server_default="")
+    )
+    op.add_column(
+        "eval_runs",
+        sa.Column("model_version", sa.String(64), nullable=False, server_default=""),
+    )
+    op.add_column(
+        "eval_runs",
+        sa.Column(
+            "model_artifact_sha256", sa.String(64), nullable=False, server_default=""
+        ),
+    )
+    op.add_column(
+        "eval_runs", sa.Column("dataset_id", sa.String(64), nullable=False, server_default="")
+    )
+    op.add_column(
+        "eval_runs",
+        sa.Column("dataset_version", sa.String(64), nullable=False, server_default=""),
+    )
+    op.add_column(
+        "eval_runs",
+        sa.Column("dataset_sha256", sa.String(64), nullable=False, server_default=""),
+    )
     op.add_column("eval_runs", sa.Column("execution_config", sa.JSON(), nullable=True))
     op.add_column(
         "promotion_decisions",
