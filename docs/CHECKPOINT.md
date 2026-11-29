@@ -150,14 +150,29 @@ restriction):
 Honest limits: still no verified Ghanaian data ingested; every corpus
 artifact remains a labelled synthetic fixture; no model trained; no GPU or
 paid service touched; external inference disabled pending independent
-verification; push to GitHub requires credentials not present in this
-environment (see below).
+verification.
 
-Push status: `git push` to
-https://github.com/christianagbotah/lightworld-ai.git requires
-authentication credentials that are NOT present in this sandbox (anonymous
-`git ls-remote` is refused: "could not read Username for
-'https://github.com'"). Both corrected branches exist locally with full
-history; the complete work is preserved in a Git bundle (all branches) plus
-source archives under the download directory, and the branches are ready to
-push the moment credentials are provided.
+Push status (updated 2026-11-29): the owner provided a GitHub access token,
+so the sandbox is no longer credential-less. Executed and verified with
+`git ls-remote`:
+
+- `feat/p0-foundation-grounded-chat` pushed 06154a9 -> 88969f1
+  (fast-forward); PR #2 head is now the corrected tip.
+- `feat/p1-research-foundation` pushed 7df46ef -> 1cc6463 with
+  `--force-with-lease` (the reconciled rebase onto the corrected P0; the
+  pre-rebase tip 7df46ef was the expected remote state, so nothing
+  unexpected was overwritten).
+- PR #2 description replaced with the post-corrections evidence tables
+  plus a timeline comment: https://github.com/christianagbotah/lightworld-ai/pull/2#issuecomment-7249278860
+- Research PR #4 opened separately (stacked, targeting the corrected P0
+  branch): https://github.com/christianagbotah/lightworld-ai/pull/4
+
+Remote heads after push (verified via ls-remote): main b94cf3b,
+feat/p0-foundation-grounded-chat 88969f1,
+feat/p1-research-foundation 1cc6463, research/lumi-lab-v1 cdbe342.
+Branch protection, visibility and CI settings were not changed; no GitHub
+Actions minutes were purchased (the budget restriction stands).
+
+Standing owner instruction now in force: every completed increment is
+committed and pushed to GitHub immediately. The Git bundle and source
+archives under the download directory remain as redundancy.
