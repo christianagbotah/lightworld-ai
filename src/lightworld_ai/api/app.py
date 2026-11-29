@@ -16,6 +16,7 @@ from lightworld_ai.api import (
     routes_auth,
     routes_chat,
     routes_health,
+    routes_research,
     routes_sessions,
     routes_sources,
 )
@@ -106,5 +107,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_chat.router, prefix=API_PREFIX)
     app.include_router(routes_sources.router, prefix=API_PREFIX)
     app.include_router(routes_admin.router, prefix=API_PREFIX)
+    app.include_router(routes_research.router, prefix=API_PREFIX)
 
     return app

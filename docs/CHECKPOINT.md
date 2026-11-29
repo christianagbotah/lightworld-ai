@@ -44,3 +44,27 @@ Next: P1-002 dataset registry hardening (versioning/provenance/integrity),
 P1-004 hybrid retrieval upgrade path (real embeddings + pgvector), P1-005
 Ghana evaluation harness, model/experiment manifests and promotion gates,
 then approved-source ingestion after P1-001 verification.
+
+## 2026-11-29 (later) - P1 research foundation (stacked branch feat/p1-research-foundation)
+
+Implemented and verified on this stacked branch:
+
+1. P1-002 dataset registry: versioned, content-addressed manifests (per-item
+   sha256 + artifact hash), provenance metadata, integrity verification API;
+   fail-closed TRAINING permission through the canonical SourceApproval
+   (synthetic fixtures can never become training data).
+2. P1-005 evaluation harness `ghana-synthetic-v1`: 8 pinned cases measuring
+   grounded_accuracy / citation_accuracy / abstention_accuracy / determinism;
+   results persisted (eval_runs) with per-case detail.
+3. Model registry with weights-source provenance; refuses unevidenced
+   "lightworld-trained" claims (no model has been trained).
+4. Experiment manifests pinning dataset id+version, model, config and seed
+   (reproducibility contract; nothing is executed).
+5. Promotion gates: predefined thresholds, fail-closed evaluation, persisted
+   decisions with machine-readable reasons; promote-only-when-all-green.
+6. Migration 0002_research (reversible); admin research API endpoints.
+
+Evidence: 68 tests passing (13 new research tests), mypy clean (30 files),
+ruff clean, canonical unittest OK. Honest limits: benchmark measures
+pipeline behaviour on synthetic fixtures only; no verified Ghanaian data; no
+training performed; no GPU/paid services touched.

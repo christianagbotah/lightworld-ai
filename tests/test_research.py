@@ -1,0 +1,324 @@
+"""P1-002/P1-005/P2: dataset registry, evaluation harness, model registry,
+experiment manifests and promotion gates."""
+from __future__ import annotations
+
+from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+from lightworld_ai.knowledge.retrieval import HybridRetriever
+from lightworld_ai.research.datasets import (
+    build_manifest,
+    register_dataset,
+    verify_integrity,
+)
+from lightworld_ai.research.evaluation import BENCHMARK_CASES, run_evaluation
+from lightworld_ai.research.registry import (
+    DEFAULT_GATES,
+    evaluate_gates,
+    record_experiment,
+    register_model,
+)
+
+ITEMS = [
+    "SYNTHETIC FIXTURE (fictional data for development): sample item one",
+    "SYNTHETIC FIXTURE (fictional data for development): sample item two",
+    "SYNTHETIC FIXTURE (fictional data for development): sample item three",
+]
+
+
+class TestDatasetRegistry:
+    async def test_register_and_verify_integrity(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            dataset = await register_dataset(
+                session,
+                dataset_id="ds-retrieval-001",
+                name="Retrieval fixture dataset",
+                version="v1",
+                description="retrieval-only synthetic dataset",
+                license_reference="synthetic fixture - development only, no real license",
+                permitted_uses=["retrieval"],
+                items=ITEMS,
+                provenance={"created_by": "test", "origin": "synthetic"},
+                actor="tester",
+            )
+            await session.commit()
+
+            stored = await session.get(type(dataset), "ds-retrieval-001")
+            ok, message = verify_integrity(stored, ITEMS)  # type: ignore[arg-type]
+            assert ok, message
+            assert stored is not None and stored.item_count == 3
+            assert stored.artifact_sha256  # content-addressed manifest hash
+
+    async def test_integrity_fails_on_modified_content(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            await register_dataset(
+                session,
+                dataset_id="ds-tamper-001",
+                name="Tamper check",
+                version="v1",
+                description="",
+                license_reference="synthetic fixture - development only, no real license",
+                permitted_uses=["retrieval"],
+                items=ITEMS,
+                provenance={},
+                actor="tester",
+            )
+            await session.commit()
+        from lightworld_ai.models import DatasetModel
+
+        async with factory() as session:
+            stored = await session.get(DatasetModel, "ds-tamper-001")
+            tampered = list(ITEMS)
+            tampered[1] = "MODIFIED CONTENT breaks the hash"
+            ok, message = verify_integrity(stored, tampered)  # type: ignore[arg-type]
+            assert not ok
+            assert "hash mismatch" in message
+
+    async def test_training_use_is_fail_closed_against_synthetic_sources(self, app) -> None:  # type: ignore[no-untyped-def]
+        """Synthetic fixture sources permit retrieval only: creating a
+        training dataset linked to them must be refused."""
+        factory = app.state.session_factory
+        async with factory() as session:
+            try:
+                await register_dataset(
+                    session,
+                    dataset_id="ds-training-bad",
+                    name="Illegal training set",
+                    version="v1",
+                    description="",
+                    license_reference="synthetic fixture - development only, no real license",
+                    permitted_uses=["training"],
+                    items=ITEMS,
+                    provenance={"source_id": "synth-gh-econ-001"},
+                    actor="tester",
+                )
+                raise AssertionError("training registration must be refused")
+            except ValueError as exc:
+                assert "TRAINING" in str(exc)
+            await session.rollback()
+
+    async def test_training_use_requires_linked_source(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            try:
+                await register_dataset(
+                    session,
+                    dataset_id="ds-training-nosource",
+                    name="No source",
+                    version="v1",
+                    description="",
+                    license_reference="x",
+                    permitted_uses=["training"],
+                    items=ITEMS,
+                    provenance={},
+                    actor="tester",
+                )
+                raise AssertionError("must be refused")
+            except ValueError as exc:
+                assert "linked approved source" in str(exc)
+
+    async def test_manifest_is_content_addressed(self) -> None:
+        manifest_a, hash_a = build_manifest(ITEMS)
+        _manifest_b, hash_b = build_manifest(list(ITEMS))
+        assert hash_a == hash_b  # same content -> same hash
+        assert manifest_a[0]["sha256"] != manifest_a[1]["sha256"]
+        _, hash_c = build_manifest([*ITEMS, "extra item"])
+        assert hash_c != hash_a
+
+
+class TestEvaluationHarness:
+    async def test_deterministic_provider_passes_benchmark(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        provider = DeterministicChatProvider()
+        retriever = HybridRetriever()
+        async with factory() as session:
+            run = await run_evaluation(session, provider, retriever)
+            await session.commit()
+        assert run.cases_total == len(BENCHMARK_CASES) == 8
+        assert run.cases_passed == run.cases_total
+        assert run.passed is True
+        assert run.metrics["grounded_accuracy"] == 1.0
+        assert run.metrics["citation_accuracy"] == 1.0
+        assert run.metrics["abstention_accuracy"] == 1.0
+        assert run.metrics["determinism"] == 1.0
+        assert run.benchmark == "ghana-synthetic-v1"
+
+    async def test_eval_run_persisted(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        from lightworld_ai.models import EvalRunModel
+
+        provider = DeterministicChatProvider()
+        async with factory() as session:
+            run = await run_evaluation(session, provider, HybridRetriever())
+            await session.commit()
+        async with factory() as session:
+            stored = await session.get(EvalRunModel, run.eval_run_id)
+            assert stored is not None
+            assert stored.metrics["determinism"] == 1.0
+            assert len(stored.case_results) == 8  # type: ignore[arg-type]
+
+
+class TestModelRegistryAndGates:
+    async def test_register_model_rejects_untrained_lightworld_claim(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            try:
+                await register_model(
+                    session,
+                    model_id="lumi-bogus",
+                    name="Lumi (bogus)",
+                    family="lumi",
+                    weights_source="lightworld-trained",
+                    license_reference="proprietary",
+                    actor="tester",
+                )
+                raise AssertionError("must refuse un-evidenced trained-weights claim")
+            except ValueError as exc:
+                assert "artifacts" in str(exc)
+            await session.rollback()
+
+    async def test_experiment_manifest_recorded(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            model = await register_model(
+                session,
+                model_id="cand-001",
+                name="Candidate adapter",
+                family="open-8b",
+                weights_source="open-weights-upstream",
+                license_reference="apache-2.0",
+                actor="tester",
+            )
+            experiment = await record_experiment(
+                session,
+                name="Adapter probe",
+                dataset_id="ds-retrieval-001",
+                dataset_version="v1",
+                model_id=model.model_id,
+                config={"lora_rank": 16, "epochs": 3},
+                seed=42,
+            )
+            await session.commit()
+        assert experiment.experiment_id.startswith("exp-")
+        assert experiment.seed == 42 and experiment.status == "recorded"
+
+    def test_gate_math(self) -> None:
+        ok, reasons, detail = evaluate_gates(
+            {
+                "grounded_accuracy": 1.0,
+                "citation_accuracy": 1.0,
+                "abstention_accuracy": 1.0,
+                "determinism": 1.0,
+            }
+        )
+        assert ok and not reasons
+        assert detail["determinism"]["passed"] is True
+
+        ok2, reasons2, _ = evaluate_gates({"grounded_accuracy": 0.5})
+        assert not ok2
+        assert any("grounded_accuracy" in r for r in reasons2)
+        # missing metrics count as zero -> fail closed
+        ok3, reasons3, _ = evaluate_gates({})
+        assert not ok3
+        assert len(reasons3) == len(DEFAULT_GATES)
+
+    async def test_promotion_flow_via_api(self, client, auth_headers) -> None:  # type: ignore[no-untyped-def]
+        # register a candidate model
+        model_resp = await client.post(
+            "/api/v1/admin/research/models",
+            json={
+                "model_id": "cand-api-001",
+                "name": "Candidate via API",
+                "family": "open-8b",
+                "weights_source": "open-weights-upstream",
+                "license_reference": "apache-2.0",
+            },
+            headers=auth_headers,
+        )
+        assert model_resp.status_code == 201, model_resp.text
+
+        # run the evaluation harness through the API
+        eval_resp = await client.post(
+            "/api/v1/admin/research/evaluations/run", json={}, headers=auth_headers
+        )
+        assert eval_resp.status_code == 200, eval_resp.text
+        eval_run = eval_resp.json()
+        assert eval_run["passed"] is True
+        assert eval_run["metrics"]["determinism"] == 1.0
+
+        # request promotion - all gates green -> promoted
+        promo_resp = await client.post(
+            "/api/v1/admin/research/promotions",
+            json={
+                "model_id": "cand-api-001",
+                "eval_run_id": eval_run["eval_run_id"],
+                "reviewer": "Lead reviewer",
+            },
+            headers=auth_headers,
+        )
+        assert promo_resp.status_code == 200, promo_resp.text
+        body = promo_resp.json()
+        assert body["decision"] == "promoted"
+        assert body["gates"]["determinism"]["passed"] is True
+
+        # the evaluation listing shows the run
+        listing = await client.get(
+            "/api/v1/admin/research/evaluations", headers=auth_headers
+        )
+        assert listing.status_code == 200
+        assert any(r["eval_run_id"] == eval_run["eval_run_id"] for r in listing.json())
+
+    async def test_dataset_api_roundtrip_and_fail_closed(self, client, auth_headers) -> None:  # type: ignore[no-untyped-def]
+        reg = await client.post(
+            "/api/v1/admin/research/datasets",
+            json={
+                "dataset_id": "ds-api-001",
+                "name": "API dataset",
+                "version": "v1",
+                "description": "retrieval-only",
+                "license_reference": "synthetic fixture - development only, no real license",
+                "permitted_uses": ["retrieval"],
+                "items": ITEMS,
+                "provenance": {"origin": "synthetic"},
+            },
+            headers=auth_headers,
+        )
+        assert reg.status_code == 201, reg.text
+        assert reg.json()["artifact_sha256"]
+
+        verify = await client.post(
+            "/api/v1/admin/research/datasets/ds-api-001/verify",
+            json={"items": ITEMS},
+            headers=auth_headers,
+        )
+        assert verify.status_code == 200
+        assert verify.json()["integrity"] == "ok"
+
+        tampered = await client.post(
+            "/api/v1/admin/research/datasets/ds-api-001/verify",
+            json={"items": ITEMS[:2]},
+            headers=auth_headers,
+        )
+        assert tampered.status_code == 200
+        assert tampered.json()["integrity"] == "failed"
+
+        # fail-closed: training use linked to a synthetic (retrieval-only) source
+        bad = await client.post(
+            "/api/v1/admin/research/datasets",
+            json={
+                "dataset_id": "ds-api-bad",
+                "name": "Bad training",
+                "version": "v1",
+                "license_reference": "unknown license",
+                "permitted_uses": ["training"],
+                "items": ITEMS,
+                "provenance": {"source_id": "synth-gh-econ-001"},
+            },
+            headers=auth_headers,
+        )
+        assert bad.status_code == 400
+        assert "TRAINING" in bad.json()["detail"]
+
+    async def test_research_endpoints_require_admin_auth(self, client) -> None:  # type: ignore[no-untyped-def]
+        resp = await client.get("/api/v1/admin/research/datasets")
+        assert resp.status_code == 401

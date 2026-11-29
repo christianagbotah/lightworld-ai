@@ -117,3 +117,105 @@ class AuditEventModel(Base):
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DatasetModel(Base):
+    """P1-002: rights-cleared dataset registry with provenance and integrity.
+
+    A dataset is an immutable, versioned artifact manifest: each item carries
+    its own sha256 and the whole manifest carries an artifact hash. Training
+    use requires the linked source to permit TRAINING through the canonical
+    fail-closed contract.
+    """
+
+    __tablename__ = "datasets"
+
+    dataset_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(Text, default="")
+    license_reference: Mapped[str] = mapped_column(String(255))
+    permitted_uses: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="registered")
+    source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    content_manifest: Mapped[list] = mapped_column(JSON, default=list)
+    artifact_sha256: Mapped[str] = mapped_column(String(64))
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ModelRecordModel(Base):
+    """Model registry entry. Distinguishes provider models, upstream weights,
+    adapters and Lightworld-trained weights; never claims training without
+    artifacts."""
+
+    __tablename__ = "model_registry"
+
+    model_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    family: Mapped[str] = mapped_column(String(255))
+    weights_source: Mapped[str] = mapped_column(String(64))
+    base_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    license_reference: Mapped[str] = mapped_column(String(255))
+    parameters: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="registered")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ExperimentModel(Base):
+    """P2: reproducible experiment manifest pinning dataset version, model
+    candidate, configuration and seed. No training is executed here; the
+    manifest is the reproducibility contract for any future run."""
+
+    __tablename__ = "experiments"
+
+    experiment_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    dataset_id: Mapped[str] = mapped_column(String(64))
+    dataset_version: Mapped[str] = mapped_column(String(64))
+    model_id: Mapped[str] = mapped_column(String(64))
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    seed: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="recorded")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EvalRunModel(Base):
+    """P1-005: persisted evaluation runs of the Ghana evaluation harness."""
+
+    __tablename__ = "eval_runs"
+
+    eval_run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    experiment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    provider: Mapped[str] = mapped_column(String(64))
+    benchmark: Mapped[str] = mapped_column(String(128))
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    cases_total: Mapped[int] = mapped_column(Integer, default=0)
+    cases_passed: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    case_results: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PromotionDecisionModel(Base):
+    """Promotion gate decisions. Promotion only with all gates green."""
+
+    __tablename__ = "promotion_decisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    model_id: Mapped[str] = mapped_column(String(64))
+    eval_run_id: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))
+    gates: Mapped[dict] = mapped_column(JSON, default=dict)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    decided_by: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
