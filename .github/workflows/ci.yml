@@ -9,7 +9,10 @@ permissions:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    # Pinned to ubuntu-24.04: playwright 1.58 --with-deps cannot provision
+    # Chromium OS dependencies on ubuntu-26.04 images yet (verified CI
+    # failure: "Playwright does not support chromium on ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -69,7 +72,8 @@ jobs:
         run: pip install "pip-audit==2.10.1" && pip-audit --strict -r requirements.txt
 
   frontend:
-    runs-on: ubuntu-latest
+    # Pinned alongside the backend job for reproducible runs.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
