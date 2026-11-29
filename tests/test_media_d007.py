@@ -125,7 +125,6 @@ class TestRealOrchestration:
         """A TEST-ONLY stub proves jobs track, budget and store honestly."""
         headers = await register_and_login(client, "media-4@example.com")
         app.state.media_provider_registry.register("text-to-image", _StubProvider())
-        budgets = MediaBudgets()
 
         submit = await client.post(
             "/api/v1/media/jobs",
