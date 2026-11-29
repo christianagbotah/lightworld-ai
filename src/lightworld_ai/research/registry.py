@@ -337,6 +337,17 @@ async def request_promotion(
             f"evaluation run belongs to model '{run.model_id}', not '{model_id}'"
         )
         binding_valid = False
+    if (run.execution_config or {}).get("external_execution"):
+        # DIRECTIVE 004-F: externally executed research results (ingested
+        # from the independent research line) are evidence records only -
+        # they were not executed by a platform-attested runtime and can
+        # never promote any model until platform-bound re-evaluation.
+        reasons.append(
+            "externally executed research results cannot promote any model: "
+            "platform-bound re-evaluation through the runtime-attested "
+            "harness is required first"
+        )
+        binding_valid = False
     if run.model_artifact_sha256 != model.artifact_sha256:
         reasons.append(
             "evaluation run artifact hash does not match the model record "

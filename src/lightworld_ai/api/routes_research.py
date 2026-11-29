@@ -431,6 +431,53 @@ async def create_promotion(
 
 
 # ---------------------------------------------------------------------------
+# DIRECTIVE 004-F: research-collaboration contribution gate (PR #3 line).
+# ---------------------------------------------------------------------------
+
+
+class LumiLabIngestRequest(BaseModel):
+    """Ingest the verified Lumi Lab smoke-result artifact.
+
+    The artifact is verified against the preserved script hash chain inside
+    the ingest gate; tampered or foreign artifacts are refused. The result
+    is recorded in the CENTRAL registry only (no second authority) and can
+    never promote any model (external execution).
+    """
+
+    artifact: dict[str, object] = Field(min_length=1)
+
+
+@router.post("/contrib/lumi-lab-smoke", status_code=status.HTTP_201_CREATED)
+async def ingest_lumi_lab_smoke(
+    body: LumiLabIngestRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Ingest the independent research line's executed smoke result."""
+    from lightworld_ai.research.contrib import ingest_lumi_lab_result
+
+    try:
+        model, dataset, run = await ingest_lumi_lab_result(
+            session,
+            dict(body.artifact),
+            actor=admin.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return {
+        "model_id": model.model_id,
+        "model_artifact_sha256": model.artifact_sha256,
+        "dataset_id": dataset.dataset_id,
+        "eval_run_id": run.eval_run_id,
+        "benchmark": run.benchmark,
+        "passed": run.passed,
+        "external_execution": run.execution_config.get("external_execution"),
+        "metrics": run.metrics,
+    }
+
+
+# ---------------------------------------------------------------------------
 # P1-B: LumiBench-GH - Ghana-specific AI evaluation benchmark.
 # ---------------------------------------------------------------------------
 
