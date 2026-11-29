@@ -127,10 +127,10 @@ jobs:
           mkdir -p /tmp/rehearsal-backup
           docker exec "$PG_CONTAINER" pg_dump -U lightworld -d lightworld | gzip > /tmp/rehearsal-backup/db.sql.gz
           docker exec rehearsal-api tar -C /var/lib/lightworld -czf - documents | gzip > /tmp/rehearsal-backup/documents.tar.gz
+          # sha256sum -c compatible manifest (checksum lines only).
           {
-            echo "lightworld-rehearsal-backup"
-            echo "db.sql.gz $(sha256sum /tmp/rehearsal-backup/db.sql.gz | cut -d' ' -f1)"
-            echo "documents.tar.gz $(sha256sum /tmp/rehearsal-backup/documents.tar.gz | cut -d' ' -f1)"
+            echo "$(sha256sum /tmp/rehearsal-backup/db.sql.gz | cut -d' ' -f1)  db.sql.gz"
+            echo "$(sha256sum /tmp/rehearsal-backup/documents.tar.gz | cut -d' ' -f1)  documents.tar.gz"
           } > /tmp/rehearsal-backup/SHA256SUMS.txt
           (cd /tmp/rehearsal-backup && sha256sum -c SHA256SUMS.txt)
 
