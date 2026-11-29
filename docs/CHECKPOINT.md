@@ -422,3 +422,32 @@ is rehearsal only. Hubtel remains sandbox-labelled until the official
 integration contract is verified and credentials authorized. Lumi Chat is
 the only fully available workspace; Code/Vision/Studio/Voice/Agents are
 labelled unavailable, not simulated.
+
+## Hosted CI verification (final, DIRECTIVE 006)
+
+Run 46282409396 + 46282404171 on commit 0283a9b (feat/p2-commercial-release):
+
+- backend job: SUCCESS — 396 unit/API tests passed (SQLite), 10 real
+  PostgreSQL integration tests passed against the 0008_d006 migration,
+  8 genuine browser-to-FastAPI tests passed, with the strict gate
+  assertions ("Verified N executed test cases, none skipped or failed")
+  on both the PostgreSQL and browser suites. No skipped-step claims.
+- frontend job: SUCCESS (lint + build).
+- Release gates exercised: dependency install from pins, ruff over
+  src/tests/scripts/alembic, mypy, real-PostgreSQL migration+integration,
+  browser E2E, bun audit for the frontend.
+
+Failures resolved along the way (each pushed immediately):
+1. python-multipart missing from pins (multipart uploads) → pinned 0.0.31
+   (audit-clean) + pypdf 6.21.4 (CVE fixes); pip-audit fully clean.
+2. deploy/.env.staging.example swallowed by the .env.* ignore rule →
+   !.env.*.example exception; template now versioned.
+3. PyYAML test dependency absent in CI → compose file checked structurally.
+4. Missing 0008_d006 Alembic migration for the new schema (PostgreSQL CI
+   applies migrations; SQLite dev path did not need it) → migration added
+   and verified green on real PostgreSQL locally before push.
+5. Alembic lint (import order, line length) → fixed.
+
+HEAD at final docs commit: c310709 → d5c0bde → 98e92a0 → 0283a9b (+ docs
+follow-up). PR #6 description updated with the full task-by-task summary
+and the honest limits section.
