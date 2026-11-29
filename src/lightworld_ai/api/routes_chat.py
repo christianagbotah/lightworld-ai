@@ -66,6 +66,7 @@ from lightworld_ai.gateway.base import (
 )
 from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.models import AuditEventModel, MessageModel
+from lightworld_ai.routing.capabilities import Capability
 from lightworld_ai.text_contract import REPLACED_NOTICE, SYNTHETIC_CAUTION
 
 router = APIRouter(tags=["chat"])
@@ -288,6 +289,29 @@ async def chat(
     )
     provider: ChatProvider = request.app.state.chat_provider
 
+    # DIRECTIVE 008 Task 2: capability routing in front of the provider.
+    # The router classifies the message deterministically; pure
+    # arithmetic delegates to the verified dual-method calculation tool,
+    # and confidently-detected-but-unavailable capabilities (code
+    # generation, Ghanaian translation) answer with an honest refusal.
+    # Everything else stays on the grounded chat stack.
+    from lightworld_ai.routing.router import build_router
+
+    capability_router = getattr(request.app.state, "capability_router", None)
+    if capability_router is None:
+        capability_router = build_router(request.app.state)
+        request.app.state.capability_router = capability_router
+    routing_decision = capability_router.route(body.message)
+    tool_event_stream = None
+    if routing_decision.delegated_to_tool:
+        tool_event_stream = capability_router.calculation_stream(routing_decision)
+    elif (
+        not routing_decision.available
+        and routing_decision.capability is not Capability.GENERAL_CONVERSATION
+    ):
+        tool_event_stream = capability_router.refusal_stream(routing_decision)
+    routed_to_tool = tool_event_stream is not None
+
     user_message = MessageModel(
         id=str(uuid.uuid4()),
         session_id=chat_session.id,
@@ -318,17 +342,25 @@ async def chat(
         interrupted = False
         completed = False
         try:
+            # DIRECTIVE 008 Task 2: surface the routing decision as an
+            # early informational frame (capability, handler, tool).
+            yield _sse("route", routing_decision.to_dict())
             done_event: DoneEvent | None = None
             buffered_citations: list[CitationEvent] = []
-            async for event in provider_ref.generate(
-                # DIRECTIVE 006 Task 5: the language instruction rides with
-                # the question (never persisted as user content) so every
-                # provider honours the language plan without contract
-                # changes.
-                question=f"{language_plan.instruction}\n\n{body.message}",
-                context=chunks,
-                history=history,
-            ):
+            event_source = (
+                tool_event_stream
+                if tool_event_stream is not None
+                else provider_ref.generate(
+                    # DIRECTIVE 006 Task 5: the language instruction rides
+                    # with the question (never persisted as user content) so
+                    # every provider honours the language plan without
+                    # contract changes.
+                    question=f"{language_plan.instruction}\n\n{body.message}",
+                    context=chunks,
+                    history=history,
+                )
+            )
+            async for event in event_source:
                 if isinstance(event, DeltaEvent):
                     # DIRECTIVE 005 Task 2: output size limits are enforced
                     # DURING generation. The cap is checked BEFORE the delta
@@ -418,30 +450,54 @@ async def chat(
             # from verbatim evidence support and validates every citation
             # against the approved retrieved passages; the streamed deltas
             # must concatenate to exactly the terminal content.
-            report = enforce_citation_guard(
-                answer=done_event.content,
-                provider_reported_grounded=done_event.grounded,
-                citations=buffered_citations,
-                retrieved=chunks,
-                max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
-            )
             streamed_joined = "".join(streamed_text)
             content_consistent = streamed_joined == done_event.content
+            synthetic_involved = False
 
-            integrity_violations = list(report.violations)
-            if not content_consistent:
-                integrity_violations.append(
-                    "streamed deltas do not match the terminal answer content"
+            if routed_to_tool:
+                # DIRECTIVE 008 Task 2: tool/router-produced answers are
+                # platform-authored deterministic content verified by the
+                # tool itself (the calculator's dual-method agreement; the
+                # router's static refusal text). They carry NO citations
+                # and claim NO evidence grounding (grounded=False), so the
+                # evidence citation guard does not apply; their integrity
+                # contract is delta/terminal consistency + bounded output.
+                integrity_violations = (
+                    []
+                    if content_consistent
+                    else [
+                        "streamed deltas do not match the terminal answer content"
+                    ]
+                )
+                replaced = bool(integrity_violations)
+                if not replaced:
+                    final_content = done_event.content
+                    final_grounded = done_event.grounded
+                    final_citations: list[CitationEvent] = []
+            else:
+                report = enforce_citation_guard(
+                    answer=done_event.content,
+                    provider_reported_grounded=done_event.grounded,
+                    citations=buffered_citations,
+                    retrieved=chunks,
+                    max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
                 )
 
-            # A drafted answer is REJECTED (replaced with a safe abstention)
-            # when any integrity violation exists, or when the provider
-            # claims grounding that the evidence does not support. A clean
-            # provider abstention (no citations, no unsupported sentences, no
-            # violations) is preserved as an appropriate abstention response.
-            replaced = bool(integrity_violations) or (
-                done_event.grounded and not report.grounded
-            )
+                integrity_violations = list(report.violations)
+                if not content_consistent:
+                    integrity_violations.append(
+                        "streamed deltas do not match the terminal answer content"
+                    )
+
+                # A drafted answer is REJECTED (replaced with a safe
+                # abstention) when any integrity violation exists, or when
+                # the provider claims grounding that the evidence does not
+                # support. A clean provider abstention (no citations, no
+                # unsupported sentences, no violations) is preserved as an
+                # appropriate abstention response.
+                replaced = bool(integrity_violations) or (
+                    done_event.grounded and not report.grounded
+                )
 
             if replaced:
                 logger.warning(
@@ -450,18 +506,23 @@ async def chat(
                     request_id,
                     "; ".join(integrity_violations[:10]),
                 )
-                # Server-generated replacement: platform-authored notice, plus
-                # the mandatory synthetic caution when synthetic material was
-                # involved in the retrieval for this question.
-                synthetic_involved = report.synthetic_used or any(
-                    citation.synthetic for citation in buffered_citations
-                )
+                if not routed_to_tool:
+                    # Server-generated replacement: platform-authored notice,
+                    # plus the mandatory synthetic caution when synthetic
+                    # material was involved in the retrieval for this
+                    # question.
+                    synthetic_involved = (
+                        report.synthetic_used  # type: ignore[union-attr]
+                        or any(
+                            citation.synthetic for citation in buffered_citations
+                        )
+                    )
                 final_content = REPLACED_NOTICE
                 if synthetic_involved:
                     final_content = f"{REPLACED_NOTICE} {SYNTHETIC_CAUTION}"
                 final_grounded = False
-                final_citations: list[CitationEvent] = []
-            else:
+                final_citations = []
+            elif not routed_to_tool:
                 final_content = done_event.content
                 final_grounded = report.grounded
                 final_citations = list(report.citations)
@@ -578,7 +639,13 @@ async def chat(
                     partial="".join(streamed_text),
                     session_id=session_id,
                     tenant_id=tenant_id,
-                    provider_name=provider_ref.name,
+                    # DIRECTIVE 008: interrupted tool-routed streams carry the
+                    # tool's name, not the chat provider's.
+                    provider_name=(
+                        str(routing_decision.tool)
+                        if routed_to_tool and routing_decision.tool
+                        else provider_ref.name
+                    ),
                     request_id=request_id,
                     database_url=request.app.state.settings.database_url,
                 )

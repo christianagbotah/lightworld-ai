@@ -25,6 +25,7 @@ from lightworld_ai.api import (
     routes_media,
     routes_research,
     routes_research_flow,
+    routes_routing,
     routes_sessions,
     routes_sources,
     routes_workspaces,
@@ -187,5 +188,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_code.router, prefix=API_PREFIX)
     app.include_router(routes_media.router, prefix=API_PREFIX)
     app.include_router(routes_agents.router, prefix=API_PREFIX)
+    # DIRECTIVE 008 Task 2: capability routing in front of the chat stack.
+    app.include_router(routes_routing.router, prefix=API_PREFIX)
+    # The capability router is rebuilt lazily (build_router) so honesty
+    # flags (code-capable provider, translation provider) reflect the
+    # live application state.
+    app.state.capability_router = None
 
     return app

@@ -579,3 +579,16 @@ Security posture unchanged: no paid services, no GPU rentals, no weights
 committed, no fabricated results, no production deployment. Production
 promotion stays disabled. The deterministic artifact-hash engine is
 labelled non-neural everywhere it is reported.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 2 complete
+
+Lumi intelligence routing live: deterministic capability classification for
+the seven platform capabilities; pure-arithmetic messages route to the
+verified dual-method calculation tool (decimal + exact-rational agreement
+required before any result is reported); code-generation and Ghanaian
+translation answer with honest refusals (no code-capable model provider
+wired; no translation engine); the route SSE frame surfaces every routing
+decision; the evidence citation guard continues to govern evidence-grounded
+answers while tool answers use their own integrity contract. Routing API
+endpoints (/routing/analyze, /routing/calculate) authenticated. 57 new
+tests; 614 total local backend tests green; ruff + mypy clean.

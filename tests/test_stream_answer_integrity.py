@@ -549,11 +549,14 @@ class TestDisconnectAfterCommit:
         sent: list[dict] = []
         receive_calls = {"n": 0}
         body_sends = {"n": 0}
-        # The disconnect is delivered once the third body frame (the citation
-        # frame - the FIRST post-commit yield) has been sent: the assistant
-        # message is already committed at that point, so the disconnect may
-        # only skip the client's done frame; it must NOT create an extra
-        # interrupted marker message.
+        accumulated = bytearray()
+        # The disconnect is delivered once the CITATION frame - the FIRST
+        # post-commit yield - has been sent: the assistant message is already
+        # committed at that point, so the disconnect may only skip the
+        # client's done frame; it must NOT create an extra interrupted marker
+        # message. (The trigger is CONTENT-based because the DIRECTIVE 008
+        # capability router now streams an early `route` frame before the
+        # provider deltas; frame indices would be brittle.)
         enough_sent = asyncio.Event()
 
         async def receive() -> dict:
@@ -561,7 +564,7 @@ class TestDisconnectAfterCommit:
             if receive_calls["n"] == 1:
                 return received_body
             # The disconnect listener's second receive() call blocks until
-            # the third body frame (the first POST-COMMIT yield) has been
+            # the citation frame (the first POST-COMMIT yield) has been
             # sent, then reports the client gone.
             await enough_sent.wait()
             return {"type": "http.disconnect"}
@@ -570,7 +573,9 @@ class TestDisconnectAfterCommit:
             sent.append(message)
             if message["type"] == "http.response.body":
                 body_sends["n"] += 1
-                if body_sends["n"] >= 3:
+                if message.get("body"):
+                    accumulated.extend(message["body"])
+                if b"event: citation" in bytes(accumulated):
                     enough_sent.set()
 
         await app(scope, receive, send)  # type: ignore[operator, arg-type]
