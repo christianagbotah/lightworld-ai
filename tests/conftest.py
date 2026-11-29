@@ -6,8 +6,10 @@ an actual PostgreSQL server (pgserver locally, service container in CI).
 """
 from __future__ import annotations
 
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -27,12 +29,16 @@ def anyio_backend() -> str:
 
 @pytest.fixture
 def test_settings() -> Settings:
+    # Document blobs go to a throwaway directory so tests never pollute
+    # the repository working tree (DIRECTIVE 006 Task 2).
+    documents_dir = Path(tempfile.mkdtemp(prefix="lwa-docs-"))
     return Settings(
         environment="dev",
         database_url="sqlite+aiosqlite:///:memory:",
         jwt_secret="test-secret-0123456789abcdef-0123456789abcdef",
         jwt_ttl_minutes=30,
         chat_rate_limit_per_minute=100,
+        documents_storage_root=str(documents_dir),
     )
 
 

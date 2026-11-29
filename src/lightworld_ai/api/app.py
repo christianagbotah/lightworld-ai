@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +17,7 @@ from lightworld_ai.api import (
     routes_auth,
     routes_billing,
     routes_chat,
+    routes_documents,
     routes_health,
     routes_research,
     routes_sessions,
@@ -25,6 +27,7 @@ from lightworld_ai.api.deps import FailureThrottle, RateLimiter
 from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
+from lightworld_ai.documents.validation import build_scanner
 from lightworld_ai.gateway import build_chat_provider
 from lightworld_ai.gateway.registry import build_embedding_provider
 from lightworld_ai.mailer import build_mailer
@@ -86,6 +89,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Hubtel sandbox is an explicitly enabled opt-in with credentials).
     app.state.payment_provider = build_payment_provider(settings)
     app.state.retriever_seed_pending = False
+    # DIRECTIVE 006 Task 2: document intelligence (tenant-isolated uploads,
+    # size limits, type validation, malware-scanner interface - the honest
+    # "none" scanner by default, ClamAV INSTREAM as an operator opt-in).
+    app.state.malware_scanner = build_scanner(settings)
+    app.state.documents_storage_root = Path(settings.documents_storage_root)
 
     app.add_middleware(
         CORSMiddleware,
@@ -130,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_sessions.router, prefix=API_PREFIX)
     app.include_router(routes_chat.router, prefix=API_PREFIX)
     app.include_router(routes_sources.router, prefix=API_PREFIX)
+    app.include_router(routes_documents.router, prefix=API_PREFIX)
     app.include_router(routes_admin.router, prefix=API_PREFIX)
     app.include_router(routes_billing.router, prefix=API_PREFIX)
     app.include_router(routes_research.router, prefix=API_PREFIX)

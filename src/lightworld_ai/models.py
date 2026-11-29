@@ -471,6 +471,47 @@ class PaymentTransactionModel(Base):
     )
 
 
+class DocumentModel(Base):
+    """DIRECTIVE 006 Task 2: tenant-isolated document intelligence records.
+
+    Lifecycle: ``ready`` | ``quarantined`` | ``parse_failed``. A document is
+    quarantined (and NEVER parsed or served as text) when type validation or
+    the malware scan fails. Provenance (sha256, size, parser kind, scan
+    verdict, injection findings) is captured at ingest and immutable.
+
+    The blob itself lives OUTSIDE the database in the tenant-isolated,
+    content-addressed store (documents.storage); the row carries only the
+    digest + metadata, so deleting the row deletes the blob path deterministically.
+    """
+
+    __tablename__ = "documents"
+    __table_args__ = (Index("ix_documents_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    uploader_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    declared_extension: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(16))  # pdf/docx/xlsx/csv/text/image
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    # ready | quarantined | parse_failed
+    status: Mapped[str] = mapped_column(String(16), default="ready")
+    quarantine_reason: Mapped[str] = mapped_column(String(512), default="")
+    scan_performed: Mapped[bool] = mapped_column(Boolean, default=False)
+    scan_clean: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    scan_detail: Mapped[str] = mapped_column(String(512), default="")
+    parser_kind: Mapped[str] = mapped_column(String(64), default="")
+    parse_notes: Mapped[list] = mapped_column(JSON, default=list)
+    extracted_chars: Mapped[int] = mapped_column(Integer, default=0)
+    injection_findings: Mapped[list] = mapped_column(JSON, default=list)
+    protected_text: Mapped[str] = mapped_column(Text, default="")
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class UsageEventModel(Base):
     """DIRECTIVE 005 Task 5: usage metering events.
 
