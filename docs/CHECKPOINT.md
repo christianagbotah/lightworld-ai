@@ -540,3 +540,6 @@ Security posture unchanged: no tokens/credentials in history (rescan
 below), no paid services, GPU rentals, live payments, fabricated results
 or production deployments. Production promotion stays disabled. Lumi Lab
 research (PR #3) remains preserved on its own branch.
+
+### Independent research: LUMI-BASELINE-001
+Executed actual SmolLM2-135M-Instruct inference on free standard hosted CPU CI, run 46319036595, source 24805ae. Pinned public snapshot, publisher weight SHA-256 verified. 24 public synthetic development cases: 2/24 exact (8.33%), 0 missing; qualification rejected. Raw predictions, runtime environment, snapshot manifest and provenance stored in docs/research/evidence/LUMI-BASELINE-001. No weights retained, no training, no commercial data or deployment. This supersedes the earlier isolated-environment download blocker for this small baseline only. Actual Ghana-language evaluation and larger model comparison remain pending.
