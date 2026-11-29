@@ -43,9 +43,21 @@ jobs:
       - name: Static type check
         run: mypy
       - name: Unit and API tests (SQLite)
-        run: PYTHONPATH=src python -m pytest tests --ignore=tests/integration -v
+        run: PYTHONPATH=src python -m pytest tests --ignore=tests/integration --ignore=tests/browser -v
       - name: Real PostgreSQL integration tests (alembic migrations + API journey)
-        run: PYTHONPATH=src python -m pytest tests/integration -v
+        run: PYTHONPATH=src python -m pytest tests/integration -v --junitxml=/tmp/lumi-pg.xml
+      - name: Require executed PostgreSQL tests
+        run: python scripts/check_junit.py /tmp/lumi-pg.xml 9
+      - name: Install browser verification runtime
+        run: |
+          pip install "playwright==1.58.0"
+          python -m playwright install --with-deps chromium
+      - name: Browser-to-FastAPI E2E
+        run: PYTHONPATH=src python -m pytest tests/browser -v --junitxml=/tmp/lumi-browser.xml
+      - name: Require executed browser tests
+        run: python scripts/check_junit.py /tmp/lumi-browser.xml 3
+      - name: Independent research tests
+        run: python -m unittest discover -s research/lumi_lab/v1 -v
       - name: Dependency vulnerability audit
         run: pip install "pip-audit==2.10.1" && pip-audit --strict -r requirements.txt
 
