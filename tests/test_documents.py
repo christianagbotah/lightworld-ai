@@ -408,7 +408,7 @@ class TestMalwareScanning:
         listener = socket.create_server(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         received: list[bytes] = []
-        verdicts = {"clean": b"OK\n", "infected": b"Win.Test.EICAR FOUND\n"}
+        verdicts = {"clean": b"stream: OK\x00", "infected": b"Win.Test.EICAR FOUND\n"}
 
         scan_results: dict[str, object] = {}
 

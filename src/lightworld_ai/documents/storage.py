@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
+import tempfile
 from pathlib import Path
 
 MAX_DOCUMENT_BYTES_DEFAULT = 20 * 1024 * 1024  # 20 MiB
@@ -73,6 +73,9 @@ def resolve_tenant_path(root: Path, tenant_id: str, sha256_hex: str) -> Path:
     if len(digest) != 64 or not all(ch in "0123456789abcdef" for ch in digest):
         raise DocumentStorageError("invalid content digest")
     base = tenant_root(root, tenant_id).resolve()
+    expected_base = root.resolve() / "tenants" / _safe_segment(tenant_id)
+    if base != expected_base:
+        raise DocumentStorageError("tenant storage path contains an unexpected symlink")
     target = (base / digest[:2] / digest).resolve()
     if not str(target).startswith(str(base) + os.sep):
         raise DocumentStorageError("resolved path escaped the tenant directory")
@@ -95,9 +98,15 @@ def store_document(
         return digest
     target.parent.mkdir(parents=True, exist_ok=True)
     # Atomic-ish write via temp file in the same directory.
-    temp = target.with_suffix(".tmp")
-    temp.write_bytes(payload)
-    os.replace(temp, target)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
     return digest
 
 
@@ -120,8 +129,4 @@ def delete_document(*, root: Path, tenant_id: str, sha256_hex: str) -> bool:
     while parent != base and parent.exists() and not any(parent.iterdir()):
         parent.rmdir()
         parent = parent.parent
-    try:
-        shutil.rmtree(base)
-    except OSError:
-        pass
     return True

@@ -12,12 +12,14 @@ Tenant-scoped and authenticated multipart upload with:
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.api.deps import AuthContext, get_current_user, get_db
+from lightworld_ai.billing.service import lock_tenant
 from lightworld_ai.documents.service import (
     DocumentRejected,
     delete_document,
@@ -98,7 +100,7 @@ async def upload_document(
     )
     scanner = request.app.state.malware_scanner
 
-    payload = await file.read()
+    payload = await file.read(max_bytes + 1)
     # Refuse before reading further oversized bodies.
     if len(payload) > max_bytes:
         raise HTTPException(
@@ -117,6 +119,7 @@ async def upload_document(
             storage_root=storage_root,
             max_bytes=max_bytes,
             scanner=scanner,
+            allow_unscanned=settings.environment == "dev",
         )
     except DocumentRejected as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=exc.reason) from exc
@@ -224,7 +227,10 @@ async def document_blob(
     return Response(
         content=payload,
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="{row.filename}"'},
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(row.filename, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -236,6 +242,7 @@ async def delete_document_route(
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """Delete a document (record + tenant-isolated blob)."""
+    await lock_tenant(session, user.tenant_id)
     row = await tenant_document(session, user.tenant_id, document_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="document not found")

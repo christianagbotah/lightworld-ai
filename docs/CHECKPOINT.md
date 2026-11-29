@@ -451,3 +451,6 @@ Failures resolved along the way (each pushed immediately):
 HEAD at final docs commit: c310709 → d5c0bde → 98e92a0 → 0283a9b (+ docs
 follow-up). PR #6 description updated with the full task-by-task summary
 and the honest limits section.
+
+### Independent Directive 006 follow-up
+Hosted CI run 46282938556 on a5b8528 independently confirmed 396 unit/API, 10 PostgreSQL, 8 browser, and 29 research tests passing. PR #5 is merged into P1. Review found an unsafe recursive tenant-directory deletion, shared content-addressed blob deletion, ambiguous scanner verdict handling and unbounded route-level read. Corrected on review/d006-document-safety: scoped unlink, reference check under tenant lock after metadata commit, unique temporary blob writes, fail-closed non-development uploads, real clamd response framing, bounded read and safe attachment filenames. Storage smoke checks run in a disposable directory; new API regressions require hosted CI. Orphan cleanup after filesystem failure, compressed-file parsing resource isolation, verified inference artifacts, real payment settlement and Docker staging rehearsal remain gates. No deployment or paid service activation.

@@ -15,6 +15,7 @@ storage directory only.
 """
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -22,6 +23,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from lightworld_ai.billing.service import lock_tenant
 from lightworld_ai.documents import injection as injection_module
 from lightworld_ai.documents import parsers as parsers_module
 from lightworld_ai.documents import storage as storage_module
@@ -30,6 +32,9 @@ from lightworld_ai.documents.validation import (
     check_document_type,
 )
 from lightworld_ai.models import AuditEventModel, DocumentModel
+
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentRejected(Exception):
@@ -51,6 +56,7 @@ async def ingest_document(
     storage_root: Path,
     max_bytes: int,
     scanner: MalwareScanner,
+    allow_unscanned: bool = True,
 ) -> DocumentModel:
     """Run the full ingest pipeline for one upload.
 
@@ -106,8 +112,10 @@ async def ingest_document(
         )
         await session.flush()
         return document
-    if verdict.performed is False and verdict.clean is None and "unreachable" in verdict.detail:
-        # A configured-but-unreachable scanner quarantines (fail-closed).
+    if not (verdict.performed and verdict.clean is True) and (
+        scanner.name != "none" or not allow_unscanned
+    ):
+        # Any incomplete verdict from a configured scanner quarantines.
         document = DocumentModel(
             id=str(uuid4()),
             tenant_id=tenant_id,
@@ -118,7 +126,11 @@ async def ingest_document(
             size_bytes=len(payload),
             sha256=storage_module.content_sha256(payload),
             status="quarantined",
-            quarantine_reason="malware scanner configured but unreachable (fail-closed)",
+            quarantine_reason=(
+                "malware scanner unreachable (fail-closed)"
+                if "unreachable" in verdict.detail
+                else "malware scan did not return a clean verdict (fail-closed)"
+            ),
             scan_performed=False,
             scan_clean=None,
             scan_detail=verdict.detail[:512],
@@ -130,13 +142,14 @@ async def ingest_document(
                 tenant_id=tenant_id,
                 actor=uploader_email,
                 action="documents.quarantined",
-                detail={"document_id": document.id, "reason": "scanner-unreachable"},
+                detail={"document_id": document.id, "reason": "scan-not-clean"},
             )
         )
         await session.flush()
         return document
 
     # 4. tenant-isolated content-addressed storage
+    await lock_tenant(session, tenant_id)
     digest = storage_module.store_document(
         payload, root=storage_root, tenant_id=tenant_id, max_bytes=max_bytes
     )
@@ -251,13 +264,12 @@ async def delete_document(
     storage_root: Path,
     actor_email: str,
 ) -> None:
-    """Delete the record AND the tenant-isolated blob (atomic enough: the
-    blob is removed first; a failure rolls the record back via the caller)."""
-    storage_module.delete_document(
-        root=storage_root,
-        tenant_id=document.tenant_id,
-        sha256_hex=document.sha256,
-    )
+    """Commit metadata deletion before collecting an unreferenced blob.
+
+    A failed cleanup can leave an orphan, but cannot destroy a referenced
+    blob. The tenant lock serializes PostgreSQL uploads and collection.
+    """
+    tenant_id, digest = document.tenant_id, document.sha256
     await session.delete(document)
     session.add(
         AuditEventModel(
@@ -267,4 +279,20 @@ async def delete_document(
             detail={"document_id": document.id, "filename": document.filename},
         )
     )
-    await session.flush()
+    await session.commit()
+    await lock_tenant(session, tenant_id)
+    remaining = await session.execute(
+        select(DocumentModel.id).where(
+            DocumentModel.tenant_id == tenant_id,
+            DocumentModel.sha256 == digest,
+            DocumentModel.status != "quarantined",
+        ).limit(1)
+    )
+    if remaining.scalar_one_or_none() is None:
+        try:
+            storage_module.delete_document(
+                root=storage_root, tenant_id=tenant_id, sha256_hex=digest
+            )
+        except OSError:
+            logger.exception("document blob cleanup failed; orphan reconciliation required")
+    await session.commit()

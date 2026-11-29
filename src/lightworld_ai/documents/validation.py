@@ -188,7 +188,7 @@ class ClamAVScanner(MalwareScanner):
                     if not piece:
                         break
                     response.extend(piece)
-                    if b"\n" in response:
+                    if b"\n" in response or b"\x00" in response:
                         break
         except OSError as exc:
             # FAIL-CLOSED: an unreachable scanner never yields a clean bill.
@@ -206,7 +206,7 @@ class ClamAVScanner(MalwareScanner):
                 scanner=self.name,
                 detail="clamd returned no verdict; quarantining",
             )
-        if text == "OK":
+        if text in ("OK", "stream: OK"):
             return ScanVerdict(performed=True, clean=True, scanner=self.name)
         if "FOUND" in text:
             signature = text.split("FOUND", 1)[0].strip(" :") or "unknown-signature"
