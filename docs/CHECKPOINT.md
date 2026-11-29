@@ -249,3 +249,97 @@ an 18,125-parameter negative held-out experiment, not a capability claim);
 no GPU or paid service touched; external inference remains disabled;
 production promotion remains flag-disabled; no deployment. GitHub Actions
 not executed (budget); no CI minutes purchased.
+
+---
+
+## 2026-11-29 (DIRECTIVE 005) — CI live, application integrity, knowledge engine, local inference, commercial stack
+
+### Repository & CI (Task 1)
+
+- Repository is PUBLIC with GitHub Actions operational. ChatGPT's commits
+  preserved by fast-forward (no overwrite, no force): `8ac7f80` (P0 CI/async
+  dependency fixes) and `da1a001` (benchmark fingerprint binding) now in the
+  P1 branch history.
+- Every genuine CI failure resolved: 9 ruff errors in ChatGPT's new files
+  fixed (formatting-only; migration semantics unchanged), then the runner
+  image failure diagnosed from real logs ("Playwright does not support
+  chromium on ubuntu26.04-x64") and both jobs pinned to `ubuntu-24.04`.
+- **CI verified GREEN on d9a83fe and a8d9c9f** with the full gate chain:
+  ruff, mypy, 235+ SQLite tests, 9 real-PostgreSQL integration tests
+  (alembic 0001..0006 up/down), 8 browser tests (3 API-level +
+  **5 rendered Next.js UI**), Lumi Lab research tests, pip-audit strict,
+  frontend tsc/eslint/audit/build. No success claimed for skipped tests.
+
+### Application integrity (Task 2) — commit 604f97f
+
+- Output limits enforced DURING generation: the provider loop stops the
+  moment the next delta would cross the 6000-char cap; the draft is
+  withdrawn (`replaced` frame, code=output_limit_exceeded), audited
+  (`chat.output_limit_enforced`), never finalized, never persisted.
+- Provisional answers are VISIBLY unverified drafts in the UI; interrupted
+  partials render as unverified with citations suppressed.
+- Real product bug fixed: the workspace never made the lazily-created
+  session active, so the just-validated answer was wiped from the
+  transcript after the first message of a new conversation.
+- Session reload now restores provider/grounded metadata from the persisted
+  state; persisted interrupted markers render with the unverified treatment.
+- Genuine rendered Next.js E2E suite (5 tests) drives the production bundle
+  in real Chromium: registration, onboarding, login error + success,
+  streaming with the unverified badge, validated grounded answer, citations,
+  reload via sidebar, Stop-interruption leaving an explicitly unverified
+  partial.
+
+### Ghana knowledge engine (Task 3) — commit a8d9c9f
+
+- Candidate source registry documented (GSS, BoG, GRA, MoF, GHS, Parliament,
+  GES, NaCCA, MoFA, GPHA, GhanaNLP) with URLs verified against public web
+  results on 2026-11-29; nothing ingested or approved; exclusions explicit.
+- Ingestion pipeline live: parse (text/markdown/html), deterministic
+  chunking, duplicate detection (exact sha256 + 5-gram shingle Jaccard ≥
+  0.8), quarantine (never indexed), monotonic versioning, freshness
+  labels, immutable provenance events; admin-only API (POST /admin/ingest,
+  GET /admin/ingestion/events); migration 0006 reversible and green on real
+  PostgreSQL in CI.
+- Embedding provider abstraction wired through the app with the same
+  fail-closed gates as the chat provider (external embedding endpoints
+  require full config + independent verification).
+
+### Independent local inference (Task 4) — commit ad34d1c
+
+- `LocalOpenWeightGateway`: configurable local endpoint + full identity
+  tuple, LIVE served-model verification (GET /v1/models must report the
+  bound identity), SSE streaming that never self-declares grounding, and an
+  attestation that feeds the DIRECTIVE 004-A runtime-binding machinery.
+  Disabled by default: requires full configuration + the independent-
+  verification flag.
+- Execution interfaces: POST /admin/research/inference/verify (live check
+  + registry binding + audit) and POST /admin/research/training/execute
+  (fail-closed: REFUSED without a configured local training runtime, and
+  no training is claimed; submission recorded when configured). ChatGPT's
+  Lumi Lab tools untouched and still green in CI.
+
+### Commercial stack (Task 5) — commit e66093f
+
+- Profile management, enumeration-proof account recovery (one-shot expiring
+  hash-stored tokens), plan catalog + subscriptions (sandbox-labelled),
+  usage metering, plan quotas enforced BEFORE chat processing (HTTP 429
+  otherwise), admin aggregate metrics, payment provider abstraction with the
+  offline sandbox default and the genuine Hubtel SANDBOX interface behind
+  fail-closed gates (enable flag + credentials + HMAC webhooks).
+- Migration 0007_commerce (password_reset_tokens, subscriptions,
+  usage_events) reversible.
+
+### Honest limits (updated)
+
+No verified Ghanaian data ingested (candidate registry documented only);
+corpus remains labelled synthetic fixtures. No model trained: the training
+execution interface refuses without a configured runtime and no training
+claim is made; inference/Hubtel are offline-sandbox only. No paid service,
+no GPU, no production deployment. CI minutes are GitHub-hosted free tier.
+Document attachments/analysis deferred (next backlog item, not blocked).
+
+### Local verification snapshot (this session)
+
+ruff clean; mypy clean (60 files); 274 backend tests; 8 browser tests
+(3 API-level + 5 rendered-UI, all green locally); hosted CI green on
+d9a83fe/a8d9c9f with the full chain above.
