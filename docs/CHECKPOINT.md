@@ -5,3 +5,452 @@ Bootstrap: 2026-11-28. Project working title Lightworld AI; candidate model fami
 Implemented: repository foundation, architecture, prioritized backlog, implementation handoff and a fail-closed source permission contract. Evidence: dependency-free unit tests in tests/; CI workflow in .github/workflows/ci.yml.
 
 Next: P0 reproducible full-stack setup and P1/P3 synthetic grounded chat vertical slice; then approved-source ingestion and model benchmark. Z.ai has not been invoked from this environment.
+
+## 2026-11-29 - P0 foundation + grounded chat vertical slice (branch feat/p0-foundation-grounded-chat)
+
+Context: the previously reported "116 files / four commits" were **not
+present in any reachable environment** (GitHub holds only main; no local
+feature branch existed). The implementation was therefore rebuilt from the
+canonical main. What follows is the actual, verifiable state of this branch.
+
+Implemented and verified on this branch:
+
+1. Monorepo: FastAPI authoritative backend (ADR 0001), Next.js 15 frontend
+   in `frontend/` (pure API client), Alembic migrations, pinned deps.
+2. Auth (JWT/argon2id), tenant isolation, sessions CRUD, SSE streaming
+   grounded chat with persisted citations, admin source approval workflow
+   running through the canonical fail-closed `SourceApproval` contract,
+   audit trail, per-user chat rate limit (in-memory placeholder).
+3. Provider-independent gateway; deterministic offline provider default;
+   optional external provider opt-in only; zero vendor SDKs (ADR 0002).
+4. Hybrid retrieval (lexical + hashing-vector) over permission-checked
+   synthetic fixtures only; fixtures labelled per docs/SYNTHETIC_FIXTURES.md.
+5. Quality gates (executed, output captured):
+   - canonical unittest: 4 tests OK
+   - pytest: **55 passed** (incl. 4 real-PostgreSQL integration tests via
+     embedded PostgreSQL 16 / pgserver; CI uses a postgres service)
+   - ruff: clean; mypy: clean (25 files)
+   - frontend: `tsc --noEmit` clean, eslint clean
+   - `pip-audit -r requirements.txt`: **no known vulnerabilities**
+     (initial pins had 30 advisories in pyjwt/pydantic-settings/starlette;
+     pins upgraded to patched versions and re-verified)
+6. Threat model v1 and dependency/license audit recorded in docs/.
+
+Honest limits: no model trained; no verified Ghanaian data ingested (all
+corpus content is labelled synthetic fixtures); no deployment; external
+inference disabled; in-memory limiter is a P0 placeholder.
+
+Next: P1-002 dataset registry hardening (versioning/provenance/integrity),
+P1-004 hybrid retrieval upgrade path (real embeddings + pgvector), P1-005
+Ghana evaluation harness, model/experiment manifests and promotion gates,
+then approved-source ingestion after P1-001 verification.
+
+## 2026-11-29 (later) - P1 research foundation (stacked branch feat/p1-research-foundation)
+
+Implemented and verified on this stacked branch:
+
+1. P1-002 dataset registry: versioned, content-addressed manifests (per-item
+   sha256 + artifact hash), provenance metadata, integrity verification API;
+   fail-closed TRAINING permission through the canonical SourceApproval
+   (synthetic fixtures can never become training data).
+2. P1-005 evaluation harness `ghana-synthetic-v1`: 8 pinned cases measuring
+   grounded_accuracy / citation_accuracy / abstention_accuracy / determinism;
+   results persisted (eval_runs) with per-case detail.
+3. Model registry with weights-source provenance; refuses unevidenced
+   "lightworld-trained" claims (no model has been trained).
+4. Experiment manifests pinning dataset id+version, model, config and seed
+   (reproducibility contract; nothing is executed).
+5. Promotion gates: predefined thresholds, fail-closed evaluation, persisted
+   decisions with machine-readable reasons; promote-only-when-all-green.
+6. Migration 0002_research (reversible); admin research API endpoints.
+
+Evidence: 68 tests passing (13 new research tests), mypy clean (30 files),
+ruff clean, canonical unittest OK. Honest limits: benchmark measures
+pipeline behaviour on synthetic fixtures only; no verified Ghanaian data; no
+training performed; no GPU/paid services touched.
+
+## 2026-11-29 (DIRECTIVE 003) - review corrections, LumiBench-GH, training infrastructure
+
+ChatGPT's independent engineering review (PR #2) withheld merge approval
+pending P0-A/P0-B/P0-C corrections. All corrections were implemented on the
+P0 branch, the P1 branch was rebased onto the corrected P0, and the research
+foundation was extended with P1-A research integrity, P1-B LumiBench-GH and
+P1-C training infrastructure.
+
+P0-A (security corrections; commit "fix(security,chat): P0-A/P0-B/P0-C
+corrections from independent review"):
+- three-tier role hierarchy (member / tenant owner-admin / platform_admin),
+  strictly separated; public registration creates exactly one tenant owner
+  and can never grant platform administration (assert_assignable_role guard)
+- explicit platform-admin provisioning: audited endpoint requiring an
+  existing platform admin + scripts/provision_platform_admin.py out-of-band
+  bootstrap; roles are read from the database user row, never from JWT claims
+- global knowledge-source approval, research management and the global audit
+  trail are platform-admin only; tenant admins reach their OWN tenant
+  records only (/admin/tenant/users, /admin/tenant/audit)
+- reviewer identity always derived from the authenticated principal; the
+  reviewer field was removed from every request schema
+- 30+ negative security tests: multi-tenant isolation, forged-token role and
+  tenant escalation, provisioning abuse, body-identity injection attempts
+
+P0-B (streaming reliability): the assistant message is committed BEFORE the
+done event (persistence failure -> generic error event, no done, no row);
+GuardedStreamingResponse closes the SSE generator deterministically on
+client disconnect, records an interrupted marker message (interrupted=True,
+grounded=False) and a chat.interrupted audit event; no internal exception
+details reach clients; history now uses the LATEST 20 messages; regression
+tests cover persistence failure, provider contract violations, disconnect,
+parallel streams within/across tenants and the history window.
+
+P0-C (grounding/citation integrity): citation_guard.py computes the final
+grounded verdict from verbatim evidence support, never from context
+presence; citation identifiers are validated against approved retrieved
+passages (metadata + excerpt provenance); citation frames are buffered and
+only guard-validated citations are emitted; synthetic material carries the
+mandatory caution sentence for every provider; external inference is
+disabled until independently verified (external_inference_verified flag,
+fail-closed in config and provider registry); prompt-injection resistance
+tested (injected citations, instruction payloads, label stripping).
+
+P1-A (research integrity): evaluation runs bind to the exact model id +
+immutable artifact hash + version, dataset id/version/hash, benchmark
+version and execution config; cross-model promotion and stale-artifact
+promotion are refused; research-stage approval is separate from production
+promotion and synthetic-only evidence can NEVER qualify a model for
+production; both accepted and rejected decisions persist; model/dataset
+lifecycle auditing; experiments verify dataset existence, exact version and
+permitted usage.
+
+P1-B (LumiBench-GH): modular 19-domain Ghana benchmark with versioned,
+provenance-tracked, difficulty-graded items, an explicit review workflow
+(reviewer identity from the principal), deterministic scoring and per-domain
+metrics aggregated separately for synthetic vs verified items; verified
+item registration is honestly refused until a verified source exists; no
+authoritative answers fabricated and no Ghanaian expert validation claimed.
+
+P1-C (training infrastructure): reproducible training plans (LoRA/QLoRA
+configs, hyperparameters, tokenization, manifest hashes), formula-based GPU
+memory estimates (labelled as estimates), content-addressed checkpoint
+manifests with retention policy, honest model cards, quantization/inference
+export configs and a validation CLI. NOT ACTIVATED: no GPU touched, no
+training performed, no claims otherwise.
+
+Quality gates actually executed for this checkpoint (scripts/verify_all.sh,
+no GitHub Actions minutes used - CI remains blocked by the account budget
+restriction):
+- pytest (all suites): **173 passed** (169 unit/API/security/reliability/
+  research/lumibench/training tests + 4 real-PostgreSQL integration tests)
+- real-PostgreSQL integration incl. Alembic up/down reversibility over the
+  full 0001->0005 migration chain: PASS
+- frontend: tsc --noEmit clean, eslint clean, production build (next build)
+  SUCCEEDS (routes prerendered)
+- pip-audit --strict -r requirements.txt: no known vulnerabilities
+- ruff: clean; mypy: clean (50 source files)
+
+Honest limits: still no verified Ghanaian data ingested; every corpus
+artifact remains a labelled synthetic fixture; no model trained; no GPU or
+paid service touched; external inference disabled pending independent
+verification.
+
+Push status (updated 2026-11-29): the owner provided a GitHub access token,
+so the sandbox is no longer credential-less. Executed and verified with
+`git ls-remote`:
+
+- `feat/p0-foundation-grounded-chat` pushed 06154a9 -> 88969f1
+  (fast-forward); PR #2 head is now the corrected tip.
+- `feat/p1-research-foundation` pushed 7df46ef -> 1cc6463 with
+  `--force-with-lease` (the reconciled rebase onto the corrected P0; the
+  pre-rebase tip 7df46ef was the expected remote state, so nothing
+  unexpected was overwritten).
+- PR #2 description replaced with the post-corrections evidence tables
+  plus a timeline comment: https://github.com/christianagbotah/lightworld-ai/pull/2#issuecomment-7249278860
+- Research PR #4 opened separately (stacked, targeting the corrected P0
+  branch): https://github.com/christianagbotah/lightworld-ai/pull/4
+
+Remote heads after push (verified via ls-remote): main b94cf3b,
+feat/p0-foundation-grounded-chat 88969f1,
+feat/p1-research-foundation 1cc6463, research/lumi-lab-v1 cdbe342.
+Branch protection, visibility and CI settings were not changed; no GitHub
+Actions minutes were purchased (the budget restriction stands).
+
+Standing owner instruction now in force: every completed increment is
+committed and pushed to GitHub immediately. The Git bundle and source
+archives under the download directory remain as redundancy.
+
+## 2026-11-29 - DIRECTIVE 004 (independent-review corrections, second round)
+
+The reviewer verified the DIRECTIVE 003 corrections on GitHub and provided
+four new blocking findings (PR #2 comment at 88969f1, PR #4 comment at
+889ea84). All are implemented, tested and pushed.
+
+### Implemented and verified (both branches; ADR 0003)
+
+1. **Runtime-attested evaluation binding (004-A)**:
+   `ChatProvider.attestation()` -> `RuntimeAttestation` (identity,
+   implementation sha256, kind, version, tokenizer). Evaluation binds ONLY
+   to the attested identity: the model record must declare the same
+   `runtime_identity` and carry the same artifact hash, verified BEFORE any
+   benchmark case executes (`research/binding.py`, coded `BindingError`s:
+   unrelated weights, spoofed identity, retired model, non-live dataset,
+   malformed hash, mismatched experiment, scope mismatch). Benchmark content
+   hashes + scopes recorded on every run. A deterministic run can now
+   structurally never be attributed to unrelated registered weights.
+2. **Fail-closed streaming answer integrity (004-C)**: deltas are explicit
+   `provisional: true`; the guard validates the full terminal content
+   (evidence support, citations, bounded output) plus delta/terminal
+   consistency BEFORE finalization; rejected drafts are replaced with a
+   server-generated withheld-answer notice (+ synthetic caution), withdrawn
+   via the `replaced` frame, never persisted as factual, audited as
+   `chat.answer_replaced`; clean abstentions preserved; malicious-provider
+   end-to-end test green.
+3. **Disconnect-after-commit fix (004-D)**: completion flag set immediately
+   after the DB commit, before the first post-commit yield - no duplicate
+   interrupted marker; real-PostgreSQL cancellation/concurrency/persistence
+   regressions (5 new integration tests, raw-SQL assertions).
+4. **Production qualification (004-B)**: `production_promotion_enabled`
+   flag (default false, fail-closed); verified-only scope + verified
+   dataset + verified-subset typed metrics required; dataset
+   version/hash/status/rights re-checked at decision time; invalid attempts
+   never mutate a legitimate model's status; verified dataset eligibility
+   derived from approved non-synthetic sources; dataset versions
+   immutable; typed nested-metrics gate schema (no float(dict) casts).
+5. **Strict release verification (004-E)**: `VERIFY_STRICT=1` -
+   skipped mandatory gates are failures; genuine browser-to-FastAPI E2E
+   (real uvicorn subprocess + real Chromium, 3 tests); frontend
+   dependency audit added (found and fixed 2 HIGH PostCSS advisories via
+   `postcss@8.5.34` resolution).
+6. **Research consolidation (004-F)**: the independent research line
+   preserved verbatim (`research/lumi_lab/v1/`, its 29 tool tests still
+   pass); verified results ingest into the CENTRAL registry through a
+   hash-chain-verified contribution gate; the smoke result is recorded as
+   the NEGATIVE held-out result it is (0/20); externally executed runs can
+   never promote any model.
+
+### Branch state (pushed and verified with ls-remote)
+
+- `feat/p0-foundation-grounded-chat` 320a600 (P0 + chat-integrity fixes,
+  cherry-picked so PR #2 carries them): 103 backend tests green.
+- `feat/p1-research-foundation` d7546a4 (rebased onto 320a600; the
+  duplicated patch was dropped by the rebase): 208 backend tests, 9/9
+  real-PostgreSQL integration tests, 3/3 genuine browser E2E tests,
+  `VERIFY_STRICT=1 scripts/verify_all.sh` -> 11 gates PASS / 0 FAIL / 0
+  SKIP (backend-tests, postgres-integration, frontend-typecheck,
+  frontend-lint, frontend-build, backend-dependency-audit,
+  frontend-dependency-audit, security-regressions, browser-e2e, ruff,
+  mypy).
+- PR #2 (chat pipeline corrections) and PR #4 (research stack) updated;
+  PR #3 remains the untouched original independent research line.
+
+### Honest limits (unchanged)
+
+No verified Ghanaian data ingested; every corpus artifact remains a
+labelled synthetic fixture; no model trained (the ingested smoke result is
+an 18,125-parameter negative held-out experiment, not a capability claim);
+no GPU or paid service touched; external inference remains disabled;
+production promotion remains flag-disabled; no deployment. GitHub Actions
+not executed (budget); no CI minutes purchased.
+
+---
+
+## 2026-11-29 (DIRECTIVE 005) — CI live, application integrity, knowledge engine, local inference, commercial stack
+
+### Repository & CI (Task 1)
+
+- Repository is PUBLIC with GitHub Actions operational. ChatGPT's commits
+  preserved by fast-forward (no overwrite, no force): `8ac7f80` (P0 CI/async
+  dependency fixes) and `da1a001` (benchmark fingerprint binding) now in the
+  P1 branch history.
+- Every genuine CI failure resolved: 9 ruff errors in ChatGPT's new files
+  fixed (formatting-only; migration semantics unchanged), then the runner
+  image failure diagnosed from real logs ("Playwright does not support
+  chromium on ubuntu26.04-x64") and both jobs pinned to `ubuntu-24.04`.
+- **CI verified GREEN on d9a83fe and a8d9c9f** with the full gate chain:
+  ruff, mypy, 235+ SQLite tests, 9 real-PostgreSQL integration tests
+  (alembic 0001..0006 up/down), 8 browser tests (3 API-level +
+  **5 rendered Next.js UI**), Lumi Lab research tests, pip-audit strict,
+  frontend tsc/eslint/audit/build. No success claimed for skipped tests.
+
+### Application integrity (Task 2) — commit 604f97f
+
+- Output limits enforced DURING generation: the provider loop stops the
+  moment the next delta would cross the 6000-char cap; the draft is
+  withdrawn (`replaced` frame, code=output_limit_exceeded), audited
+  (`chat.output_limit_enforced`), never finalized, never persisted.
+- Provisional answers are VISIBLY unverified drafts in the UI; interrupted
+  partials render as unverified with citations suppressed.
+- Real product bug fixed: the workspace never made the lazily-created
+  session active, so the just-validated answer was wiped from the
+  transcript after the first message of a new conversation.
+- Session reload now restores provider/grounded metadata from the persisted
+  state; persisted interrupted markers render with the unverified treatment.
+- Genuine rendered Next.js E2E suite (5 tests) drives the production bundle
+  in real Chromium: registration, onboarding, login error + success,
+  streaming with the unverified badge, validated grounded answer, citations,
+  reload via sidebar, Stop-interruption leaving an explicitly unverified
+  partial.
+
+### Ghana knowledge engine (Task 3) — commit a8d9c9f
+
+- Candidate source registry documented (GSS, BoG, GRA, MoF, GHS, Parliament,
+  GES, NaCCA, MoFA, GPHA, GhanaNLP) with URLs verified against public web
+  results on 2026-11-29; nothing ingested or approved; exclusions explicit.
+- Ingestion pipeline live: parse (text/markdown/html), deterministic
+  chunking, duplicate detection (exact sha256 + 5-gram shingle Jaccard ≥
+  0.8), quarantine (never indexed), monotonic versioning, freshness
+  labels, immutable provenance events; admin-only API (POST /admin/ingest,
+  GET /admin/ingestion/events); migration 0006 reversible and green on real
+  PostgreSQL in CI.
+- Embedding provider abstraction wired through the app with the same
+  fail-closed gates as the chat provider (external embedding endpoints
+  require full config + independent verification).
+
+### Independent local inference (Task 4) — commit ad34d1c
+
+- `LocalOpenWeightGateway`: configurable local endpoint + full identity
+  tuple, LIVE served-model verification (GET /v1/models must report the
+  bound identity), SSE streaming that never self-declares grounding, and an
+  attestation that feeds the DIRECTIVE 004-A runtime-binding machinery.
+  Disabled by default: requires full configuration + the independent-
+  verification flag.
+- Execution interfaces: POST /admin/research/inference/verify (live check
+  + registry binding + audit) and POST /admin/research/training/execute
+  (fail-closed: REFUSED without a configured local training runtime, and
+  no training is claimed; submission recorded when configured). ChatGPT's
+  Lumi Lab tools untouched and still green in CI.
+
+### Commercial stack (Task 5) — commit e66093f
+
+- Profile management, enumeration-proof account recovery (one-shot expiring
+  hash-stored tokens), plan catalog + subscriptions (sandbox-labelled),
+  usage metering, plan quotas enforced BEFORE chat processing (HTTP 429
+  otherwise), admin aggregate metrics, payment provider abstraction with the
+  offline sandbox default and the genuine Hubtel SANDBOX interface behind
+  fail-closed gates (enable flag + credentials + HMAC webhooks).
+- Migration 0007_commerce (password_reset_tokens, subscriptions,
+  usage_events) reversible.
+
+### Honest limits (updated)
+
+No verified Ghanaian data ingested (candidate registry documented only);
+corpus remains labelled synthetic fixtures. No model trained: the training
+execution interface refuses without a configured runtime and no training
+claim is made; inference/Hubtel are offline-sandbox only. No paid service,
+no GPU, no production deployment. CI minutes are GitHub-hosted free tier.
+Document attachments/analysis deferred (next backlog item, not blocked).
+
+### Local verification snapshot (this session)
+
+ruff clean; mypy clean (60 files); 274 backend tests; 8 browser tests
+(3 API-level + 5 rendered-UI, all green locally); hosted CI green on
+d9a83fe/a8d9c9f with the full chain above.
+
+---
+
+# DIRECTIVE 006 checkpoint (2026-11-29, feat/p2-commercial-release, PR #6)
+
+## Session start state
+
+Directive 005 was independently reviewed: 274 backend tests, 9 PostgreSQL
+tests, 8 browser tests and 29 Lumi Lab tests green in hosted CI. ChatGPT
+opened PR #5 (review/d005-commercial-safety @ 83b6911, stacked on P1) with
+commercial release guardrails. Local sandbox had been reset between
+sessions - environment rebuilt from the canonical public repository.
+
+## Preservation and integration (verified before any new work)
+
+- `git fetch --prune` + `git ls-remote` verified all five branches; ChatGPT
+  commits 8ac7f80 (P0 head), da1a001 (P1 history) and 83b6911 (PR #5) all
+  present on the remote.
+- Hosted CI verified GREEN on PR #2 (8ac7f80), PR #4 (ae77637) and PR #5
+  (83b6911) BEFORE integration, per the directive's order.
+- PR #5 integrated into feat/p1-research-foundation by FAST-FORWARD only
+  (ae77637..83b6911) - no force-push, no commit rewritten; pushed.
+- Full-history credential scan clean (`git log --all -S` for token
+  prefixes; worktree grep clean) - public-repo hygiene maintained.
+
+## Implementation increments (each committed + pushed immediately)
+
+1. `fe2e3f3` Task 1 backend: settlement-gated payment lifecycle
+   (PaymentTransactionModel, pending->confirmed/failed/expired/cancelled/
+   refunded, tenant-scoped idempotency, reconciliation, HMAC webhook,
+   admin billing dashboards), credential-epoch session revocation, login/
+   recovery abuse throttles, fail-closed secure email delivery. 30 new
+   tests; existing billing tests updated to the settlement contract.
+2. `36d0754` Task 1 frontend: BillingPanel (cedi formatting, pending-
+   settlement actions, tenant ledger), AccountPanel (profile + security
+   with explicit session-revocation confirmation), AdminBillingPanel,
+   RecoveryDialog on login; Banner success/warning tones; card icon.
+3. `392565e` Task 2: documents package (tenant-isolated content-addressed
+   storage, extension+magic-byte validation, NoneScanner/ClamAV INSTREAM
+   interfaces with fail-closed quarantine, six-type parsing with honest
+   metadata-only images, prompt-injection detection+neutralization+
+   untrusted-content wrapper, deletion, provenance). 30 new tests.
+4. `65633e7` Task 3: workspace registry with computed honest availability
+   (8 Lumi workspaces; unimplemented = unavailable with reasons), frontend
+   WorkspacesPanel + DocumentsPanel.
+5. `67cd517` Task 4: two-tier verification contract (EvidenceTier;
+   served-name can never upgrade weights evidence), reproducible runtime
+   manifests, tokenizer identity live probe, server-auth enforcement probe,
+   validated training manifests (binding, permissions, resource caps,
+   explicit execution authorization) - promotion restrictions preserved.
+6. `c0a5b6f` Task 5: language registry (en + tw/ee/gaa/fat/dag corpus-
+   pending), preferences, multilingual chat routing with honest unverified-
+   language audit, anti-fabrication evaluation contract, honest speech
+   interfaces. Fixed flaky clamd fake-server protocol alignment.
+7. `2dce83e` Task 6: Docker packaging (non-root + healthchecks), staging
+   compose, deploy/.env.staging.example, extended /ready subsystem checks,
+   deploy/backup/restore/rollback/monitor scripts, global per-IP rate
+   limiter, docs/PRODUCTION_READINESS.md (nine mandatory release gates).
+8. `7f89f96` Hosted CI failure resolved: python-multipart was missing from
+   pins (multipart upload endpoints); pinned 0.0.31 (audit-clean) and
+   upgraded pypdf to 6.21.4 (CVE fixes); pip-audit fully clean.
+
+## Local verification snapshot (this session)
+
+ruff clean; mypy clean (77 source files); 361 backend tests green; frontend
+tsc/eslint/next build green. All eight increments pushed to
+feat/p2-commercial-release as made; PR #6 open against
+feat/p1-research-foundation.
+
+## Honest limits (unchanged and re-stated)
+
+No verified Ghanaian data ingested; retrieval corpus remains labelled
+synthetic fixtures. No model trained - training requires explicit operator
+authorization AND a configured runtime; none exists. No paid services, no
+GPU rentals, no live payments, no production deployment; the staging stack
+is rehearsal only. Hubtel remains sandbox-labelled until the official
+integration contract is verified and credentials authorized. Lumi Chat is
+the only fully available workspace; Code/Vision/Studio/Voice/Agents are
+labelled unavailable, not simulated.
+
+## Hosted CI verification (final, DIRECTIVE 006)
+
+Run 46282409396 + 46282404171 on commit 0283a9b (feat/p2-commercial-release):
+
+- backend job: SUCCESS — 396 unit/API tests passed (SQLite), 10 real
+  PostgreSQL integration tests passed against the 0008_d006 migration,
+  8 genuine browser-to-FastAPI tests passed, with the strict gate
+  assertions ("Verified N executed test cases, none skipped or failed")
+  on both the PostgreSQL and browser suites. No skipped-step claims.
+- frontend job: SUCCESS (lint + build).
+- Release gates exercised: dependency install from pins, ruff over
+  src/tests/scripts/alembic, mypy, real-PostgreSQL migration+integration,
+  browser E2E, bun audit for the frontend.
+
+Failures resolved along the way (each pushed immediately):
+1. python-multipart missing from pins (multipart uploads) → pinned 0.0.31
+   (audit-clean) + pypdf 6.21.4 (CVE fixes); pip-audit fully clean.
+2. deploy/.env.staging.example swallowed by the .env.* ignore rule →
+   !.env.*.example exception; template now versioned.
+3. PyYAML test dependency absent in CI → compose file checked structurally.
+4. Missing 0008_d006 Alembic migration for the new schema (PostgreSQL CI
+   applies migrations; SQLite dev path did not need it) → migration added
+   and verified green on real PostgreSQL locally before push.
+5. Alembic lint (import order, line length) → fixed.
+
+HEAD at final docs commit: c310709 → d5c0bde → 98e92a0 → 0283a9b (+ docs
+follow-up). PR #6 description updated with the full task-by-task summary
+and the honest limits section.
+
+### Independent Directive 006 follow-up
+Hosted CI run 46282938556 on a5b8528 independently confirmed 396 unit/API, 10 PostgreSQL, 8 browser, and 29 research tests passing. PR #5 is merged into P1. Review found an unsafe recursive tenant-directory deletion, shared content-addressed blob deletion, ambiguous scanner verdict handling and unbounded route-level read. Corrected on review/d006-document-safety: scoped unlink, reference check under tenant lock after metadata commit, unique temporary blob writes, fail-closed non-development uploads, real clamd response framing, bounded read and safe attachment filenames. Storage smoke checks run in a disposable directory; new API regressions require hosted CI. Orphan cleanup after filesystem failure, compressed-file parsing resource isolation, verified inference artifacts, real payment settlement and Docker staging rehearsal remain gates. No deployment or paid service activation.

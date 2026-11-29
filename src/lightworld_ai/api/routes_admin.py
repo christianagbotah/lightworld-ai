@@ -1,0 +1,490 @@
+"""Admin endpoints.
+
+Two strictly separated surfaces (P0-A corrections):
+
+  * GLOBAL (platform admin only): knowledge-source approval workflow and the
+    global audit trail. Tenant owners and ordinary users can never reach them.
+  * TENANT-SCOPED (tenant admin of that tenant only): the tenant's user
+    roster and the tenant's own audit records. Every query filters on the
+    authenticated principal's tenant_id; cross-tenant access is impossible.
+
+Reviewer identity is ALWAYS derived from the authenticated principal; request
+bodies can never supply it.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from lightworld_ai.api.deps import AuthContext, get_db, require_platform_admin, require_tenant_admin
+from lightworld_ai.api.schemas import (
+    IngestDocumentRequest,
+    IngestDocumentResponse,
+    IngestionEventPublic,
+    PlatformAdminProvisionRequest,
+    SourceDecisionRequest,
+    SourcePublic,
+    SourceRegisterRequest,
+    UserPublic,
+)
+from lightworld_ai.knowledge.ingestion import (
+    IngestionError,
+    freshness_label,
+    ingest_document,
+)
+from lightworld_ai.knowledge.registry import decide_source, register_source, seed_synthetic_fixtures
+from lightworld_ai.models import AuditEventModel, IngestionEventModel, SourceModel, UserModel
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+def _public(row: SourceModel) -> SourcePublic:
+    return SourcePublic(
+        source_id=row.source_id,
+        title=row.title,
+        publisher=row.publisher,
+        url=row.url,
+        license_reference=row.license_reference,
+        approved_uses=list(row.approved_uses or []),
+        synthetic=row.synthetic,
+        status=row.status,
+        reviewer=row.reviewer,
+        content_version=row.content_version,
+        refreshed_at=row.refreshed_at.isoformat() if row.refreshed_at else "",
+        freshness=freshness_label(row.refreshed_at),
+    )
+
+
+# ---------------------------------------------------------------------------
+# GLOBAL surface: platform administrators only.
+# ---------------------------------------------------------------------------
+
+
+@router.get("/sources", response_model=list[SourcePublic])
+async def admin_list_sources(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[SourcePublic]:
+    rows = (
+        await session.execute(select(SourceModel).order_by(SourceModel.source_id))
+    ).scalars()
+    return [_public(row) for row in rows]
+
+
+@router.post(
+    "/sources", response_model=SourcePublic, status_code=status.HTTP_201_CREATED
+)
+async def admin_register_source(
+    body: SourceRegisterRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> SourcePublic:
+    """P1-002: register a candidate source; approval is a separate decision."""
+    try:
+        model = await register_source(
+            session,
+            source_id=body.source_id,
+            title=body.title,
+            publisher=body.publisher,
+            url=body.url,
+            license_reference=body.license_reference,
+            proposed_uses=body.proposed_uses,
+            actor=admin.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _public(model)
+
+
+@router.post("/sources/{source_id}/decision", response_model=SourcePublic)
+async def admin_decide_source(
+    source_id: str,
+    body: SourceDecisionRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> SourcePublic:
+    """P1-002: approve/deny with the fail-closed permission contract applied.
+
+    The reviewer identity recorded on the decision is the AUTHENTICATED
+    principal (admin.email); the request body cannot supply or override it.
+    """
+    try:
+        model = await decide_source(
+            session,
+            source_id,
+            decision=body.decision,
+            reviewer=admin.email,
+            approved_uses=body.approved_uses,
+            actor=admin.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return _public(model)
+
+
+@router.post("/fixtures/seed", response_model=list[str])
+async def admin_seed_fixtures(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[str]:
+    """Seed the clearly-labelled synthetic fixtures (idempotent)."""
+    return await seed_synthetic_fixtures(session)
+
+
+@router.post("/ingest", response_model=IngestDocumentResponse)
+async def admin_ingest_document(
+    body: IngestDocumentRequest,
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> IngestDocumentResponse:
+    """DIRECTIVE 005 Task 3: ingest one document into an APPROVED source.
+
+    Platform-admin only; the operator identity recorded in the provenance
+    event is the authenticated principal, never the request body. Unparseable
+    or fully duplicated documents are QUARANTINED with reasons (never
+    indexed); accepted documents bump the source content version, replace
+    its chunks (deterministic chunking + embeddings from the provider-
+    independent embedder) and update freshness.
+    """
+    source = await session.get(SourceModel, body.source_id)
+    if source is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="source not found"
+        )
+    try:
+        outcome = await ingest_document(
+            session=session,
+            source=source,
+            kind=body.kind,  # type: ignore[arg-type]
+            raw=body.content,
+            embedder=request.app.state.embedding_provider,
+            operator=admin.email,
+        )
+    except IngestionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return IngestDocumentResponse(
+        source_id=outcome.source_id,
+        content_version=outcome.content_version,
+        content_sha256=outcome.content_sha256,
+        chunk_count=outcome.chunk_count,
+        exact_duplicates=outcome.exact_duplicates,
+        near_duplicates=outcome.near_duplicates,
+        quarantined=outcome.quarantined,
+        quarantine_reasons=outcome.quarantine_reasons,
+        skipped=outcome.skipped,
+        freshness=freshness_label(source.refreshed_at),
+    )
+
+
+@router.get("/ingestion/events", response_model=list[IngestionEventPublic])
+async def admin_ingestion_events(
+    source_id: str | None = None,
+    limit: int = 50,
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[IngestionEventPublic]:
+    """DIRECTIVE 005 Task 3: immutable ingestion provenance log."""
+    bounded = max(1, min(limit, 200))
+    stmt = select(IngestionEventModel).order_by(
+        IngestionEventModel.created_at.desc(), IngestionEventModel.id.desc()
+    )
+    if source_id is not None:
+        stmt = stmt.where(IngestionEventModel.source_id == source_id)
+    rows = (await session.execute(stmt.limit(bounded))).scalars()
+    return [
+        IngestionEventPublic(
+            event_id=row.id,
+            source_id=row.source_id,
+            content_version=row.content_version,
+            content_sha256=row.content_sha256,
+            parser_kind=row.parser_kind,
+            chunk_count=row.chunk_count,
+            duplicate_chunk_count=row.duplicate_chunk_count,
+            quarantined=row.quarantined,
+            quarantine_reasons=list(row.quarantine_reasons or []),
+            ingested_by=row.ingested_by,
+            created_at=row.created_at.isoformat(),
+        )
+        for row in rows
+    ]
+
+
+@router.get("/audit")
+async def admin_audit(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """Global audit trail: platform personnel only."""
+    rows = (
+        await session.execute(
+            select(AuditEventModel).order_by(AuditEventModel.id.desc()).limit(200)
+        )
+    ).scalars()
+    return [
+        {
+            "id": row.id,
+            "tenant_id": row.tenant_id,
+            "actor": row.actor,
+            "action": row.action,
+            "detail": row.detail,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# PLATFORM ADMIN PROVISIONING (explicit, audited; P0-A correction).
+# ---------------------------------------------------------------------------
+
+
+@router.post("/platform/provision", response_model=UserPublic)
+async def provision_platform_admin(
+    body: PlatformAdminProvisionRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> UserPublic:
+    """Grant or revoke platform-admin authority for a user.
+
+    This is the ONLY request path that can change platform_admin status, and
+    it requires an already-authenticated platform administrator. The very
+    first platform admin is bootstrapped out-of-band through
+    scripts/provision_platform_admin.py (direct database access by Lightworld
+    personnel). Every change is audit-logged with grantor and grantee.
+    """
+    result = await session.execute(select(UserModel).where(UserModel.email == body.email))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="unknown user for provisioning"
+        )
+    previous_role = user.role
+    action = "platform_admin.granted" if body.grant else "platform_admin.revoked"
+    user.role = "platform_admin" if body.grant else "member"
+    session.add(user)
+    session.add(
+        AuditEventModel(
+            tenant_id=user.tenant_id,
+            actor=admin.email,
+            action=action,
+            detail={
+                "target_user": user.email,
+                "target_user_id": user.id,
+                "previous_role": previous_role,
+                "new_role": user.role,
+                "granted_by": admin.email,
+            },
+        )
+    )
+    await session.flush()
+    return UserPublic(
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        email=user.email,
+        display_name=user.display_name,
+        role=user.role,
+    )
+
+
+# ---------------------------------------------------------------------------
+# TENANT-SCOPED surface: tenant administrators of that tenant only.
+# Every query is filtered on the principal's own tenant_id.
+# ---------------------------------------------------------------------------
+
+
+@router.get("/tenant/users", response_model=list[UserPublic])
+async def tenant_list_users(
+    admin: AuthContext = Depends(require_tenant_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[UserPublic]:
+    """List the users of the caller's OWN tenant (never other tenants)."""
+    rows = (
+        await session.execute(
+            select(UserModel)
+            .where(UserModel.tenant_id == admin.tenant_id)
+            .order_by(UserModel.created_at, UserModel.email)
+        )
+    ).scalars()
+    return [
+        UserPublic(
+            user_id=row.id,
+            tenant_id=row.tenant_id,
+            email=row.email,
+            display_name=row.display_name,
+            role=row.role,
+        )
+        for row in rows
+    ]
+
+
+@router.get("/tenant/audit")
+async def tenant_audit(
+    admin: AuthContext = Depends(require_tenant_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """Audit records for the caller's OWN tenant only."""
+    rows = (
+        await session.execute(
+            select(AuditEventModel)
+            .where(AuditEventModel.tenant_id == admin.tenant_id)
+            .order_by(AuditEventModel.id.desc())
+            .limit(200)
+        )
+    ).scalars()
+    return [
+        {
+            "id": row.id,
+            "tenant_id": row.tenant_id,
+            "actor": row.actor,
+            "action": row.action,
+            "detail": row.detail,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
+
+
+@router.get("/metrics")
+async def admin_metrics(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 5: administrative dashboard metrics.
+
+    Platform-admin only, aggregate counts computed from the live database:
+    tenants, users, sessions, messages, sources (by status), subscriptions
+    (by plan/status), ingestion events (accepted/quarantined) and usage
+    events (last 24h). No per-user or cross-tenant record details - only
+    global aggregates.
+    """
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func, select
+
+    from lightworld_ai.models import (
+        ChatSessionModel,
+        IngestionEventModel,
+        MessageModel,
+        SourceModel,
+        SubscriptionModel,
+        TenantModel,
+        UsageEventModel,
+    )
+
+    async def _count(stmt) -> int:  # type: ignore[no-untyped-def]
+        return int((await session.execute(stmt)).scalar_one())
+
+    users_total = await _count(select(func.count()).select_from(UserModel))
+    tenants_total = await _count(select(func.count()).select_from(TenantModel))
+    sessions_total = await _count(select(func.count()).select_from(ChatSessionModel))
+    messages_total = await _count(select(func.count()).select_from(MessageModel))
+
+    sources_by_status: dict[str, int] = dict(
+        (await session.execute(
+            select(SourceModel.status, func.count())
+            .group_by(SourceModel.status)
+        )).all()
+    )
+    subscriptions_by_plan: dict[str, int] = dict(
+        (await session.execute(
+            select(SubscriptionModel.plan, func.count())
+            .where(SubscriptionModel.status == "active")
+            .group_by(SubscriptionModel.plan)
+        )).all()
+    )
+    ingestion_accepted = await _count(
+        select(func.count()).select_from(IngestionEventModel).where(
+            IngestionEventModel.quarantined.is_(False)
+        )
+    )
+    ingestion_quarantined = await _count(
+        select(func.count()).select_from(IngestionEventModel).where(
+            IngestionEventModel.quarantined.is_(True)
+        )
+    )
+    since = datetime.now(UTC) - timedelta(hours=24)
+    usage_24h = await _count(
+        select(func.count()).select_from(UsageEventModel).where(
+            UsageEventModel.created_at >= since
+        )
+    )
+
+    return {
+        "users": users_total,
+        "tenants": tenants_total,
+        "sessions": sessions_total,
+        "messages": messages_total,
+        "sources_by_status": sources_by_status,
+        "active_subscriptions_by_plan": subscriptions_by_plan,
+        "ingestion_events": {
+            "accepted": ingestion_accepted,
+            "quarantined": ingestion_quarantined,
+        },
+        "usage_events_last_24h": usage_24h,
+    }
+
+
+@router.get("/billing/summary")
+async def admin_billing_summary(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 006 Task 1: administrative billing dashboard.
+
+    Platform-admin only, aggregate-only: payment transaction counts by
+    lifecycle status, settled and refunded GHS totals, and active
+    entitlements by plan. Sandbox-labelled amounts are always flagged as
+    simulated; production settlement stays disabled until the Hubtel
+    integration contract is verified and credentials are authorized.
+    """
+    from lightworld_ai.billing.service import billing_summary
+
+    return await billing_summary(session)
+
+
+@router.get("/billing/transactions")
+async def admin_billing_transactions(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """DIRECTIVE 006 Task 1: the global payment transaction ledger.
+
+    Platform-admin only. Exposes every transaction's lifecycle state and
+    status history so reconciliation can be inspected without database
+    access; amounts carry no customer-identifying data beyond tenant id.
+    """
+    from lightworld_ai.models import PaymentTransactionModel
+
+    rows = (
+        await session.execute(
+            select(PaymentTransactionModel)
+            .order_by(PaymentTransactionModel.created_at.desc())
+            .limit(500)
+        )
+    ).scalars()
+    ledger: list[dict[str, object]] = []
+    for row in rows:
+        ledger.append(
+            {
+                "transaction_id": row.id,
+                "tenant_id": row.tenant_id,
+                "reference": row.reference,
+                "plan_code": row.plan_code,
+                "provider": row.provider,
+                "amount_ghs": float(row.amount_ghs),
+                "currency": row.currency,
+                "status": row.status,
+                "settlement_verified": bool(row.settlement_verified),
+                "settlement_channel": row.settlement_channel or None,
+                "sandbox": row.provider in ("offline-sandbox", "hubtel-sandbox"),
+                "status_history": list(row.status_history or []),
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "settled_at": row.settled_at.isoformat() if row.settled_at else None,
+            }
+        )
+    return ledger

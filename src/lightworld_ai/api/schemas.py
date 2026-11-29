@@ -1,0 +1,181 @@
+"""API request/response schemas (Pydantic v2)."""
+from __future__ import annotations
+
+from pydantic import BaseModel, EmailStr, Field
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=128)
+    display_name: str = Field(min_length=1, max_length=255)
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    user_id: str
+    tenant_id: str
+    email: str
+    display_name: str
+    role: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"  # noqa: S105 - constant identifier, not a secret
+    expires_in: int
+    user: UserPublic
+
+
+class SessionCreate(BaseModel):
+    title: str | None = Field(default=None, max_length=255)
+
+
+class SessionSummary(BaseModel):
+    session_id: str
+    title: str
+    created_at: str
+    updated_at: str
+    message_count: int
+
+
+class CitationPublic(BaseModel):
+    index: int
+    source_id: str
+    title: str
+    publisher: str
+    url: str
+    license_reference: str
+    synthetic: bool
+    excerpt: str
+    score: float
+    content_version: str = ""
+    refreshed_at: str = ""
+
+
+class MessagePublic(BaseModel):
+    message_id: str
+    role: str
+    content: str
+    citations: list[CitationPublic] = Field(default_factory=list)
+    provider: str | None = None
+    grounded: bool | None = None
+    interrupted: bool = False
+    created_at: str
+
+
+class SessionDetail(BaseModel):
+    session_id: str
+    title: str
+    created_at: str
+    updated_at: str
+    messages: list[MessagePublic]
+
+
+class ChatRequest(BaseModel):
+    session_id: str
+    message: str = Field(min_length=1, max_length=4000)
+    # DIRECTIVE 006 Task 5: optional language routing for this turn
+    # (validated against the language registry; falls back to the user's
+    # stored preference, then English). Unknown codes are recorded, never
+    # guessed.
+    language: str | None = Field(default=None, min_length=2, max_length=16)
+
+
+class PlatformAdminProvisionRequest(BaseModel):
+    """Explicit platform-admin provisioning payload.
+
+    Only an authenticated platform administrator may use it; the target is
+    addressed by email. ``grant`` False revokes the role (target returns to
+    the ordinary ``member`` role).
+    """
+
+    email: EmailStr
+    grant: bool = True
+
+
+class SourcePublic(BaseModel):
+    source_id: str
+    title: str
+    publisher: str
+    url: str
+    license_reference: str
+    approved_uses: list[str]
+    synthetic: bool
+    status: str
+    reviewer: str
+    content_version: str
+    refreshed_at: str
+    freshness: str = "never refreshed"
+
+
+class SourceRegisterRequest(BaseModel):
+    source_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
+    title: str = Field(min_length=3, max_length=255)
+    publisher: str = Field(min_length=3, max_length=255)
+    url: str = Field(max_length=1024)
+    license_reference: str = Field(min_length=3, max_length=255)
+    proposed_uses: list[str] = Field(min_length=1)
+
+
+class IngestDocumentRequest(BaseModel):
+    """DIRECTIVE 005 Task 3: document ingestion payload.
+
+    ``operator`` is intentionally ABSENT: the ingesting operator is always
+    the authenticated platform-admin principal.
+    """
+
+    source_id: str = Field(min_length=3, max_length=64)
+    kind: str = Field(pattern=r"^(text|markdown|html)$")
+    content: str = Field(min_length=1, max_length=400_000)
+
+
+class IngestionEventPublic(BaseModel):
+    event_id: int
+    source_id: str
+    content_version: str
+    content_sha256: str
+    parser_kind: str
+    chunk_count: int
+    duplicate_chunk_count: int
+    quarantined: bool
+    quarantine_reasons: list[str]
+    ingested_by: str
+    created_at: str
+
+
+class IngestDocumentResponse(BaseModel):
+    source_id: str
+    content_version: str
+    content_sha256: str
+    chunk_count: int
+    exact_duplicates: int
+    near_duplicates: int
+    quarantined: bool
+    quarantine_reasons: list[str]
+    skipped: bool
+    freshness: str
+
+
+class SourceDecisionRequest(BaseModel):
+    """Approval decision payload.
+
+    ``reviewer`` is intentionally ABSENT: the reviewer identity recorded on
+    every decision is derived from the authenticated platform-admin
+    principal, never from the request body (P0-A correction).
+    """
+
+    decision: str = Field(pattern="^(approve|deny)$")
+    approved_uses: list[str] = Field(default_factory=list)
+
+
+class HealthResponse(BaseModel):
+    status: str
+
+
+class ReadinessResponse(BaseModel):
+    status: str
+    checks: dict[str, str]

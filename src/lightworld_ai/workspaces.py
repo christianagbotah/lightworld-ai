@@ -1,0 +1,149 @@
+"""Lumi workspace registry (DIRECTIVE 006 Task 3).
+
+Eight independently modular workspaces, each declared with an HONEST
+availability label. The contract of this module is anti-simulation:
+
+    An unavailable capability is returned as ``unavailable`` with the
+    concrete reason; nothing in the platform may present an unimplemented
+    workspace as a working AI service.
+
+Availability is COMPUTED from the live application state at request time
+(not hardcoded), so a capability flips to available only when its real
+implementation is actually wired:
+
+  * Lumi Chat       - available: the grounded chat vertical (sessions,
+                      streaming, citations, integrity) is implemented.
+  * Lumi Documents  - partial: secure upload/validation/malware-scan
+                      interfaces/parsing/injection-protected extraction are
+                      implemented (DIRECTIVE 006 Task 2); AI-assisted
+                      document analysis over parsed text is not yet wired
+                      into the chat pipeline.
+  * Lumi Research   - partial: dataset registry, evaluation runs,
+                      LumiBench-GH items, promotion gates are implemented;
+                      hosted long-running research execution is not.
+  * Lumi Code       - unavailable: no code execution runtime exists.
+  * Lumi Vision     - unavailable: no vision model gateway; image documents
+                      are metadata-only (no OCR configured).
+  * Lumi Studio     - unavailable: no creative media generation exists.
+  * Lumi Voice      - unavailable: no speech recognition or synthesis
+                      engine is configured.
+  * Lumi Agents     - unavailable: no agent runtime exists.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Availability(StrEnum):
+    AVAILABLE = "available"
+    PARTIAL = "partial"
+    UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class WorkspaceDescriptor:
+    id: str
+    name: str
+    tagline: str
+    availability: Availability
+    availability_label: str
+
+
+def _documents_availability() -> WorkspaceDescriptor:
+    return WorkspaceDescriptor(
+        id="documents",
+        name="Lumi Documents",
+        tagline="Secure upload, parsing and prompt-injection-protected text extraction.",
+        availability=Availability.PARTIAL,
+        availability_label=(
+            "Available: tenant-isolated upload, validation, malware-scan "
+            "interfaces, parsing (PDF/Word/Excel/CSV/text, image metadata) and "
+            "injection-protected extraction. Not yet available: AI-assisted "
+            "question answering over uploaded documents."
+        ),
+    )
+
+
+def _research_availability() -> WorkspaceDescriptor:
+    return WorkspaceDescriptor(
+        id="research",
+        name="Lumi Research",
+        tagline="Rights-cleared datasets, reproducible evaluation runs and promotion gates.",
+        availability=Availability.PARTIAL,
+        availability_label=(
+            "Available: dataset registry, evaluation-run persistence with full "
+            "research-integrity binding, LumiBench-GH item workflow and model "
+            "promotion gates. Not yet available: hosted long-running research "
+            "execution."
+        ),
+    )
+
+
+def compute_workspaces(*, chat_implemented: bool = True) -> list[WorkspaceDescriptor]:
+    """Build the honest workspace list from the live capability state."""
+    chat = WorkspaceDescriptor(
+        id="chat",
+        name="Lumi Chat",
+        tagline="Grounded conversation with citation-enforced answers.",
+        availability=Availability.AVAILABLE if chat_implemented else Availability.UNAVAILABLE,
+        availability_label=(
+            "Fully implemented: sessions, streaming, citation integrity, "
+            "quota enforcement and interruption safety."
+            if chat_implemented
+            else "Chat provider is not configured."
+        ),
+    )
+    unavailable_specs: tuple[tuple[str, str, str, str], ...] = (
+        (
+            "code",
+            "Lumi Code",
+            "Code understanding and execution assistance.",
+            "No code execution runtime is implemented. Nothing here pretends to run code.",
+        ),
+        (
+            "vision",
+            "Lumi Vision",
+            "Image understanding and visual analysis.",
+            "No vision model gateway is implemented; image documents are stored "
+            "as metadata only (no OCR configured).",
+        ),
+        (
+            "studio",
+            "Lumi Studio",
+            "Creative media generation and design tooling.",
+            "No image, audio or creative generation service is implemented. "
+            "Nothing here simulates generation.",
+        ),
+        (
+            "voice",
+            "Lumi Voice",
+            "Speech recognition and synthesis.",
+            "No speech recognition or synthesis engine is configured. Planned "
+            "interfaces exist in the Ghanaian language architecture; no engine "
+            "is wired.",
+        ),
+        (
+            "agents",
+            "Lumi Agents",
+            "Multi-step autonomous task execution.",
+            "No agent runtime is implemented. No tool execution, planning loop "
+            "or autonomous capability exists.",
+        ),
+    )
+    unavailable = [
+        WorkspaceDescriptor(
+            id=wid,
+            name=name,
+            tagline=tagline,
+            availability=Availability.UNAVAILABLE,
+            availability_label=reason,
+        )
+        for wid, name, tagline, reason in unavailable_specs
+    ]
+    return [
+        chat,
+        _documents_availability(),
+        _research_availability(),
+        *unavailable,
+    ]

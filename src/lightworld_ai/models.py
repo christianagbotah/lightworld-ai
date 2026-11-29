@@ -1,0 +1,556 @@
+"""SQLAlchemy ORM models. Tenant isolation: every user-scoped table carries tenant_id."""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class TenantModel(Base):
+    __tablename__ = "tenants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserModel(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(512))
+    display_name: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(32), default="member")
+    # DIRECTIVE 006 Task 1: credential-change tracking for SESSION
+    # REVOCATION. ``credentials_epoch`` increments on every password change
+    # (direct or through recovery); every access token embeds the epoch it
+    # was issued with and the auth dependency rejects any token carrying a
+    # stale epoch - deterministic revocation at any clock precision.
+    credentials_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    credentials_epoch: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatSessionModel(Base):
+    __tablename__ = "chat_sessions"
+    __table_args__ = (Index("ix_sessions_tenant_user", "tenant_id", "user_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(255), default="New conversation")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class MessageModel(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("chat_sessions.id"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), index=True)
+    role: Mapped[str] = mapped_column(String(16))  # "user" | "assistant"
+    content: Mapped[str] = mapped_column(Text)
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+    provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    grounded: Mapped[bool] = mapped_column(Boolean, default=False)
+    # P0-B: an assistant message is marked interrupted=True when its SSE
+    # stream was cancelled (client disconnect / server shutdown) before the
+    # final done event; such content is partial and never grounded.
+    interrupted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # DIRECTIVE 006 Task 5: the effective language of this message (BCP-47
+    # style code from the language registry) for multilingual auditing.
+    language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SourceModel(Base):
+    """Approved-source registry rows. The fail-closed permission contract from
+    lightworld_ai.source_policy is applied over these rows at retrieval time."""
+
+    __tablename__ = "sources"
+
+    source_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(255))
+    publisher: Mapped[str] = mapped_column(String(255))
+    url: Mapped[str] = mapped_column(String(1024))
+    license_reference: Mapped[str] = mapped_column(String(255))
+    approved_uses: Mapped[list] = mapped_column(JSON, default=list)
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending/approved/denied
+    reviewer: Mapped[str] = mapped_column(String(255), default="")
+    content_version: Mapped[str] = mapped_column(String(64), default="v1")
+    refreshed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # DIRECTIVE 005 Task 3: sha256 of the raw payload of the last ACCEPTED
+    # ingestion; identical re-submissions are detected against this value.
+    ingested_sha256: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class SourceChunkModel(Base):
+    __tablename__ = "source_chunks"
+    __table_args__ = (Index("ix_chunks_source", "source_id", "ordinal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(String(64), ForeignKey("sources.source_id"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuditEventModel(Base):
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor: Mapped[str] = mapped_column(String(255))
+    action: Mapped[str] = mapped_column(String(64))
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IngestionEventModel(Base):
+    """DIRECTIVE 005 Task 3: immutable ingestion provenance events.
+
+    One row per document ingestion attempt (accepted OR quarantined): raw
+    content sha256, parser kind, chunk and duplicate counts, quarantine
+    reasons, operator identity and timestamp. Rows are append-only from the
+    application's perspective (no update path exists)."""
+
+    __tablename__ = "ingestion_events"
+    __table_args__ = (Index("ix_ingestion_source", "source_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("sources.source_id")
+    )
+    content_version: Mapped[str] = mapped_column(String(64))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    parser_kind: Mapped[str] = mapped_column(String(16))
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    duplicate_chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    quarantined: Mapped[bool] = mapped_column(Boolean, default=False)
+    quarantine_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    ingested_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DatasetModel(Base):
+    """P1-002: rights-cleared dataset registry with provenance and integrity.
+
+    A dataset is an immutable, versioned artifact manifest: each item carries
+    its own sha256 and the whole manifest carries an artifact hash. Training
+    use requires the linked source to permit TRAINING through the canonical
+    fail-closed contract.
+
+    P1-A: ``synthetic`` distinguishes synthetic development datasets from
+    verified datasets. Synthetic-only results can never qualify a model for
+    production promotion (enforced in research.registry.request_promotion).
+    """
+
+    __tablename__ = "datasets"
+
+    dataset_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(Text, default="")
+    license_reference: Mapped[str] = mapped_column(String(255))
+    permitted_uses: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="registered")
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=True)
+    source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    content_manifest: Mapped[list] = mapped_column(JSON, default=list)
+    artifact_sha256: Mapped[str] = mapped_column(String(64))
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ModelRecordModel(Base):
+    """Model registry entry. Distinguishes provider models, upstream weights,
+    adapters and Lightworld-trained weights; never claims training without
+    artifacts.
+
+    P1-A: ``version`` and ``artifact_sha256`` are the immutable model
+    binding: evaluation runs record them so a result can never be reused for
+    a different model version or artifact.
+    """
+
+    __tablename__ = "model_registry"
+
+    model_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    family: Mapped[str] = mapped_column(String(255))
+    weights_source: Mapped[str] = mapped_column(String(64))
+    base_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    license_reference: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(64), default="v1")
+    artifact_sha256: Mapped[str] = mapped_column(String(64), default="")
+    parameters: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="registered")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ExperimentModel(Base):
+    """P2: reproducible experiment manifest pinning dataset version, model
+    candidate, configuration and seed. No training is executed here; the
+    manifest is the reproducibility contract for any future run."""
+
+    __tablename__ = "experiments"
+
+    experiment_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    dataset_id: Mapped[str] = mapped_column(String(64))
+    dataset_version: Mapped[str] = mapped_column(String(64))
+    model_id: Mapped[str] = mapped_column(String(64))
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    seed: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="recorded")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EvalRunModel(Base):
+    """P1-005: persisted evaluation runs with full research-integrity binding.
+
+    P1-A: every run is bound to the exact model identifier, its immutable
+    artifact hash and version, the dataset identifier, version and artifact
+    hash, the benchmark version and the execution configuration. A run can
+    therefore never be reused to promote a different model or a different
+    artifact than the one actually evaluated.
+    """
+
+    __tablename__ = "eval_runs"
+
+    eval_run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    experiment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    provider: Mapped[str] = mapped_column(String(64))
+    benchmark: Mapped[str] = mapped_column(String(128))
+    benchmark_version: Mapped[str] = mapped_column(String(64), default="")
+    model_id: Mapped[str] = mapped_column(String(64), default="")
+    model_version: Mapped[str] = mapped_column(String(64), default="")
+    model_artifact_sha256: Mapped[str] = mapped_column(String(64), default="")
+    dataset_id: Mapped[str] = mapped_column(String(64), default="")
+    dataset_version: Mapped[str] = mapped_column(String(64), default="")
+    dataset_sha256: Mapped[str] = mapped_column(String(64), default="")
+    execution_config: Mapped[dict] = mapped_column(JSON, default=dict)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    cases_total: Mapped[int] = mapped_column(Integer, default=0)
+    cases_passed: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    case_results: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PromotionDecisionModel(Base):
+    """Promotion gate decisions. Promotion only with all gates green.
+
+    P1-A: ``stage`` separates research-stage approval from production
+    promotion. Both accepted and rejected decisions are persisted with
+    machine-readable reasons; synthetic-only benchmark results can never
+    qualify a model for production deployment (fail-closed in
+    research.registry.request_promotion).
+    """
+
+    __tablename__ = "promotion_decisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    model_id: Mapped[str] = mapped_column(String(64))
+    eval_run_id: Mapped[str] = mapped_column(String(64))
+    stage: Mapped[str] = mapped_column(String(16), default="research")
+    decision: Mapped[str] = mapped_column(String(16))
+    gates: Mapped[dict] = mapped_column(JSON, default=dict)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    decided_by: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BenchmarkItemModel(Base):
+    """LumiBench-GH item registry (P1-B).
+
+    Items are versioned, provenance-tracked and reviewed through an explicit
+    workflow (draft -> reviewed -> active/retired). ``origin`` distinguishes
+    SYNTHETIC test items from VERIFIED benchmark questions: verified items
+    require a non-synthetic approved source to exist (registration fails
+    otherwise), so nothing in the registry can masquerade as expert-validated
+    Ghanaian content. Reviewer identity is recorded from the reviewing
+    platform administrator.
+    """
+
+    __tablename__ = "benchmark_items"
+
+    item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    domain: Mapped[str] = mapped_column(String(64), index=True)
+    difficulty: Mapped[int] = mapped_column(Integer, default=1)
+    question: Mapped[str] = mapped_column(Text)
+    expected: Mapped[dict] = mapped_column(JSON, default=dict)
+    origin: Mapped[str] = mapped_column(String(16), default="synthetic")
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    reviewer: Mapped[str] = mapped_column(String(255), default="")
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    version: Mapped[str] = mapped_column(String(16), default="1")
+    scoring: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class PasswordResetTokenModel(Base):
+    """DIRECTIVE 005 Task 5: account recovery tokens.
+
+    One-shot, hash-stored (never plaintext) tokens with expiry. The reset
+    link itself is delivered through the mailer abstraction (local
+    development mailer logs it; an SMTP mailer is a deployment concern).
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SubscriptionModel(Base):
+    """DIRECTIVE 005 Task 5: tenant subscription state.
+
+    One subscription row per tenant (the newest one for the requested plan
+    wins). ``plan`` is a catalog code (free/pro/business).
+
+    DIRECTIVE 006 Task 1: paid subscriptions are created in ``pending``
+    status and carry an ``entitlement_activated_at`` timestamp only after
+    INDEPENDENTLY VERIFIED payment settlement confirms the linked payment
+    transaction. Entitlement activation before verified settlement is
+    impossible by construction: the quota/plan lookup filters on
+    ``status == 'active'`` AND a non-null entitlement activation, so an
+    unconfirmed payment can never raise a tenant's quota.
+
+    Sandbox activations are always labelled: ``payment_provider`` records
+    the provider that produced the payment intent (offline-sandbox /
+    hubtel-sandbox) and the ledger records the checkout reference.
+    """
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (Index("ix_subscriptions_tenant", "tenant_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    plan: Mapped[str] = mapped_column(String(32))
+    # pending / active / cancelled (pending = awaiting verified settlement)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    payment_provider: Mapped[str] = mapped_column(String(32), default="")
+    checkout_reference: Mapped[str] = mapped_column(String(255), default="")
+    entitlement_activated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    current_period_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class PaymentTransactionModel(Base):
+    """DIRECTIVE 006 Task 1: payment transaction lifecycle ledger.
+
+    One row per payment intent, carrying the FULL lifecycle:
+
+        pending -> confirmed | failed | expired | cancelled
+        confirmed -> refunded
+
+    Illegal transitions are rejected in the billing service (fail-closed).
+    Columns of record:
+
+      * ``reference``        - provider checkout reference (unique).
+      * ``idempotency_key``  - caller-supplied key; replaying a subscribe
+        request with the same key returns the ORIGINAL transaction instead
+        of creating a duplicate charge (unique constraint enforced in SQL).
+      * ``settlement_verified`` - True only after settlement has been
+        confirmed through an independently verified channel (provider webhook
+        with a valid HMAC signature, or a sandbox-ledger confirmation call
+        that is only accepted outside production). Entitlement activation
+        is gated on this flag plus the status transition to ``confirmed``.
+      * ``status_history``   - append-only JSON trail of every transition
+        (from, to, actor, reason, timestamp) for reconciliation and audit.
+    """
+
+    __tablename__ = "payment_transactions"
+    __table_args__ = (
+        Index("ix_paytxn_tenant", "tenant_id", "status"),
+        Index("ix_paytxn_provider_ref", "provider", "reference"),
+        # Idempotency is TENANT-SCOPED: the same caller-supplied key replayed
+        # within one tenant maps to the original transaction, while distinct
+        # tenants may reuse a key independently (per-account idempotency).
+        Index(
+            "uq_paytxn_tenant_idempotency",
+            "tenant_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    subscription_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("subscriptions.id"), nullable=True
+    )
+    plan_code: Mapped[str] = mapped_column(String(32))
+    provider: Mapped[str] = mapped_column(String(32))
+    reference: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=True)
+    amount_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    # pending/confirmed/failed/expired/cancelled/refunded
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    settlement_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    settlement_channel: Mapped[str] = mapped_column(String(32), default="")
+    settlement_evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    status_history: Mapped[list] = mapped_column(JSON, default=list)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    settled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class DocumentModel(Base):
+    """DIRECTIVE 006 Task 2: tenant-isolated document intelligence records.
+
+    Lifecycle: ``ready`` | ``quarantined`` | ``parse_failed``. A document is
+    quarantined (and NEVER parsed or served as text) when type validation or
+    the malware scan fails. Provenance (sha256, size, parser kind, scan
+    verdict, injection findings) is captured at ingest and immutable.
+
+    The blob itself lives OUTSIDE the database in the tenant-isolated,
+    content-addressed store (documents.storage); the row carries only the
+    digest + metadata, so deleting the row deletes the blob path deterministically.
+    """
+
+    __tablename__ = "documents"
+    __table_args__ = (Index("ix_documents_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    uploader_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    declared_extension: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(16))  # pdf/docx/xlsx/csv/text/image
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    # ready | quarantined | parse_failed
+    status: Mapped[str] = mapped_column(String(16), default="ready")
+    quarantine_reason: Mapped[str] = mapped_column(String(512), default="")
+    scan_performed: Mapped[bool] = mapped_column(Boolean, default=False)
+    scan_clean: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    scan_detail: Mapped[str] = mapped_column(String(512), default="")
+    parser_kind: Mapped[str] = mapped_column(String(64), default="")
+    parse_notes: Mapped[list] = mapped_column(JSON, default=list)
+    extracted_chars: Mapped[int] = mapped_column(Integer, default=0)
+    injection_findings: Mapped[list] = mapped_column(JSON, default=list)
+    protected_text: Mapped[str] = mapped_column(Text, default="")
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserLanguagePreferenceModel(Base):
+    """DIRECTIVE 006 Task 5: per-user language preferences.
+
+    One row per user: the primary language for conversations plus a
+    fallback. Codes are validated against the language registry; preference
+    selection NEVER grants capabilities (a corpus-pending language stays
+    corpus-pending - see lightworld_ai.languages.registry).
+    """
+
+    __tablename__ = "user_language_preferences"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), primary_key=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"), index=True)
+    primary_language: Mapped[str] = mapped_column(String(16))
+    fallback_language: Mapped[str] = mapped_column(String(16), default="en")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UsageEventModel(Base):
+    """DIRECTIVE 005 Task 5: usage metering events.
+
+    Append-only metered usage (one row per metered action, e.g. a completed
+    chat message) consumed by quota enforcement and the admin dashboard.
+    """
+
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_tenant_kind_time", "tenant_id", "kind", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

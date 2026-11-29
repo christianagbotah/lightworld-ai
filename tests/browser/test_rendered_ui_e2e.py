@@ -1,0 +1,388 @@
+"""DIRECTIVE 005 Task 2: genuine RENDERED Next.js browser-to-backend E2E.
+
+Unlike tests/browser/test_browser_e2e.py (which drives the API through the
+browser's fetch), this suite drives the ACTUAL RENDERED Next.js production
+frontend:
+
+  1. a real uvicorn FastAPI backend is launched (paced streaming so
+     interruption is deterministic),
+  2. the real Next.js production bundle is built with
+     NEXT_PUBLIC_BACKEND_URL pointing at that backend and served with
+     `next start`,
+  3. a real Chromium (Playwright) exercises the RENDERED UI end to end:
+       - registration through the rendered form,
+       - the onboarding overlay,
+       - login through the rendered form (including wrong-password error
+         handling),
+       - a conversation through the composer with real SSE streaming,
+       - the provisional answer is VISIBLY identified as an unverified draft
+         while streaming and becomes "grounded in sources" only after the
+         validated done frame,
+       - citations render as cards,
+       - interrupting the stream (Stop) leaves an explicitly UNVERIFIED
+         partial answer that is never presented as validated,
+       - the conversation persists and reloads through the sidebar.
+
+Skipping: if Playwright, its Chromium build, bun or the Next.js production
+build are unavailable the suite is SKIPPED - scripts/verify_all.sh STRICT
+mode treats that skip as a release FAILURE (mandatory rendered-UI E2E).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from collections.abc import AsyncIterator
+
+import pytest
+
+pytestmark = pytest.mark.browser_e2e
+
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+_FRONTEND_DIR = os.path.join(_REPO_ROOT, "frontend")
+
+# Deterministic provider fixtures: this question is answered from the
+# labelled synthetic cocoa fixtures; this one matches nothing real.
+_GROUNDED_QUESTION = "cocoa throughput fixture"
+_ABSTAIN_QUESTION = "zzzqqq plugh nothing matches"
+
+# Pacing between streamed deltas. Slow enough that the interruption test
+# can observe the unverified-draft badge and press Stop deterministically
+# well before the stream completes (~3-5s per answer), fast enough that the
+# whole suite stays quick.
+_STREAM_PACE_MS = 100
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _binary(name: str) -> str:
+    resolved = shutil.which(name)
+    if resolved is None:
+        raise FileNotFoundError(f"required tool not found on PATH: {name}")
+    return resolved
+
+
+def _has_binary(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def _backend_ready(base: str, timeout: float = 30.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f"{base}/api/v1/health", timeout=2) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
+def _frontend_ready(base: str, timeout: float = 60.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(base, timeout=2) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+@pytest.fixture(scope="module")
+def rendered_stack() -> AsyncIterator[tuple[str, str]]:
+    """(frontend_url, backend_url) with real servers on the loopback socket."""
+    if not _has_binary("bun"):
+        pytest.skip("bun is not installed; rendered Next.js E2E cannot run")
+
+    backend_port = _free_port()
+    frontend_port = _free_port()
+    backend_url = f"http://127.0.0.1:{backend_port}"
+    frontend_url = f"http://127.0.0.1:{frontend_port}"
+
+    backend_env = {
+        **os.environ,
+        "E2E_PORT": str(backend_port),
+        "E2E_SLOW_STREAM_MS": str(_STREAM_PACE_MS),
+        "E2E_CORS_ORIGINS": frontend_url,
+    }
+    backend = subprocess.Popen(
+        [sys.executable, os.path.join(_REPO_ROOT, "scripts", "e2e_server.py")],
+        env=backend_env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    build_env = {
+        **os.environ,
+        "NEXT_PUBLIC_BACKEND_URL": backend_url,
+        "CI": "1",
+    }
+    build = subprocess.run(
+        [_binary("bun"), "run", "build"],
+        cwd=_FRONTEND_DIR,
+        env=build_env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if build.returncode != 0:
+        backend.send_signal(signal.SIGTERM)
+        backend.wait(timeout=10)
+        pytest.fail(f"Next.js production build failed:\n{build.stdout}\n{build.stderr}")
+
+    frontend = subprocess.Popen(
+        [_binary("bunx"), "next", "start", "-p", str(frontend_port)],
+        cwd=_FRONTEND_DIR,
+        env=build_env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    try:
+        if not _backend_ready(backend_url):
+            raise RuntimeError("E2E backend did not become healthy in 30s")
+        if not _frontend_ready(frontend_url):
+            raise RuntimeError("rendered Next.js server did not become healthy in 60s")
+        yield frontend_url, backend_url
+    finally:
+        for proc in (frontend, backend):
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+class TestRenderedNextjsUi:
+    async def _new_page(self, frontend_url: str):  # type: ignore[no-untyped-def]
+        from playwright.async_api import async_playwright
+
+        launcher = await async_playwright().start()
+        browser = await launcher.chromium.launch()
+        context = await browser.new_context()
+        page = await context.new_page()
+        await page.goto(frontend_url)
+        return launcher, browser, context, page
+
+    @staticmethod
+    def _email(prefix: str) -> str:
+        return f"ui-e2e-{prefix}-{int(time.time() * 1000) % 1000000}@example.com"
+
+    async def test_register_rendered_form_lands_in_workspace(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await self._new_page(frontend_url)
+        try:
+            await page.goto(f"{frontend_url}/register")
+            await page.fill("#register-name", "Rendered UI E2E")
+            await page.fill("#register-email", self._email("register"))
+            await page.fill("#register-password", "correct-horse-battery-staple")
+            await page.click("button[type=submit]")
+
+            # Onboarding overlay is part of the real first-run journey.
+            await page.wait_for_selector("text=Akwaaba", timeout=15000)
+            await page.click("text=Start chatting")
+
+            # The rendered workspace is up: the composer is usable.
+            await page.wait_for_selector("#composer-input", timeout=15000)
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_login_error_then_success_rendered(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, backend_url = rendered_stack
+        email = self._email("login")
+        password = "correct-horse-battery-staple"
+        launcher, browser, context, page = await self._new_page(frontend_url)
+        try:
+            # Create the account through the backend API (registration itself
+            # is covered by the rendered registration test).
+            payload = json.dumps(
+                {
+                    "email": email,
+                    "password": password,
+                    "display_name": "Rendered Login",
+                }
+            ).encode()
+            req = urllib.request.Request(
+                f"{backend_url}/api/v1/auth/register",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                assert resp.status in (200, 201)
+
+            # Wrong password: rendered error handling in the login form.
+            await page.goto(f"{frontend_url}/login")
+            await page.fill("#login-email", email)
+            await page.fill("#login-password", "wrong-password")
+            await page.click("button[type=submit]")
+            await page.wait_for_selector("text=Incorrect email or password.", timeout=15000)
+
+            # Correct login lands in the workspace.
+            await page.fill("#login-password", password)
+            await page.click("button[type=submit]")
+            await page.wait_for_selector("#composer-input", timeout=15000)
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_streaming_conversation_shows_unverified_draft_then_validated(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await self._new_page(frontend_url)
+        try:
+            # Register through the rendered form.
+            email = self._email("stream")
+            await page.goto(f"{frontend_url}/register")
+            await page.fill("#register-name", "Rendered Stream")
+            await page.fill("#register-email", email)
+            await page.fill("#register-password", "correct-horse-battery-staple")
+            await page.click("button[type=submit]")
+            await page.wait_for_selector("text=Akwaaba", timeout=15000)
+            await page.click("text=Start chatting")
+
+            # Send a grounded question through the rendered composer.
+            await page.wait_for_selector("#composer-input", timeout=15000)
+            await page.fill("#composer-input", _GROUNDED_QUESTION)
+            await page.press("#composer-input", "Enter")
+
+            # DIRECTIVE 005 Task 2: while streaming, the provisional answer is
+            # VISIBLY identified as an unverified draft.
+            await page.wait_for_selector(
+                '[data-testid="unverified-draft-badge"]', timeout=15000
+            )
+
+            # After the validated done frame the answer becomes grounded and
+            # the unverified badge disappears (streaming bubble unmounts).
+            await page.wait_for_selector("text=grounded in sources", timeout=30000)
+            await page.wait_for_selector(
+                '[data-testid="unverified-draft-badge"]',
+                state="detached",
+                timeout=15000,
+            )
+
+            # Citations render as interactive chips/cards (the only UI
+            # elements that present citations) and are labelled synthetic.
+            await page.wait_for_selector(
+                'button[aria-label^="Open citation"]', timeout=15000
+            )
+            await page.wait_for_selector("text=Synthetic fixture", timeout=15000)
+
+            # Reload: the conversation persists and re-renders through the
+            # sidebar (the workspace starts on a fresh view by design).
+            await page.reload()
+            await page.wait_for_selector("#composer-input", timeout=15000)
+            await page.click('nav[aria-label="Conversation history"] button >> nth=0')
+            await page.wait_for_selector("text=grounded in sources", timeout=15000)
+            await page.wait_for_selector("text=Synthetic fixture", timeout=15000)
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_abstention_is_rendered_not_grounded(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await self._new_page(frontend_url)
+        try:
+            email = self._email("abstain")
+            await page.goto(f"{frontend_url}/register")
+            await page.fill("#register-name", "Rendered Abstain")
+            await page.fill("#register-email", email)
+            await page.fill("#register-password", "correct-horse-battery-staple")
+            await page.click("button[type=submit]")
+            await page.wait_for_selector("text=Akwaaba", timeout=15000)
+            await page.click("text=Start chatting")
+
+            await page.wait_for_selector("#composer-input", timeout=15000)
+            await page.fill("#composer-input", _ABSTAIN_QUESTION)
+            await page.press("#composer-input", "Enter")
+
+            # The abstention is rendered as NOT grounded, with no citations.
+            await page.wait_for_selector("text=not grounded", timeout=30000)
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_interrupted_response_renders_unverified_partial(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await self._new_page(frontend_url)
+        try:
+            email = self._email("interrupt")
+            await page.goto(f"{frontend_url}/register")
+            await page.fill("#register-name", "Rendered Interrupt")
+            await page.fill("#register-email", email)
+            await page.fill("#register-password", "correct-horse-battery-staple")
+            await page.click("button[type=submit]")
+            await page.wait_for_selector("text=Akwaaba", timeout=15000)
+            await page.click("text=Start chatting")
+
+            await page.wait_for_selector("#composer-input", timeout=15000)
+            await page.fill("#composer-input", _GROUNDED_QUESTION)
+            await page.press("#composer-input", "Enter")
+
+            # Wait until the provisional draft is visibly on screen WITH
+            # streamed text (the deterministic provider always opens with
+            # "Based on approved sources:"), then press Stop while the paced
+            # stream is still mid-flight.
+            await page.wait_for_selector(
+                '[data-testid="unverified-draft-badge"]', timeout=15000
+            )
+            await page.wait_for_selector("text=Based on approved sources", timeout=15000)
+            await page.click('button:has-text("Stop")')
+
+            # DIRECTIVE 005 Task 2: the interrupted partial is explicitly
+            # rendered as an UNVERIFIED answer - never as a validated one.
+            await page.wait_for_selector(
+                '[data-testid="unverified-partial-badge"]', timeout=15000
+            )
+            badge = await page.text_content('[data-testid="unverified-partial-badge"]')
+            assert badge is not None and "Unverified" in badge
+            # The partial answer is not presented as grounded.
+            partial = page.locator(
+                'article[aria-label="Assistant message"]',
+            ).filter(has=page.locator('[data-testid="unverified-partial-badge"]'))
+            await partial.first.wait_for(state="visible", timeout=15000)
+            grounded_in_partial = await partial.first.locator(
+                "text=grounded in sources"
+            ).count()
+            assert grounded_in_partial == 0, (
+                "interrupted partial must never be presented as grounded"
+            )
+            # Unvalidated streamed citations must not render as validated
+            # source controls on the interrupted partial (citation chips and
+            # cards are the only citation UI elements).
+            citations_in_partial = await partial.first.locator(
+                'button[aria-label^="Open citation"]'
+            ).count()
+            assert citations_in_partial == 0, (
+                "interrupted partial must not present citation cards"
+            )
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()

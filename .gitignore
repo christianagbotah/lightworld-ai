@@ -1,14 +1,33 @@
+# Canonical repository ignores
 .env
 .env.*
+!.env.*.example
 !.env.example
-.venv/
+*.db
+*.sqlite3
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
 node_modules/
 .next/
-artifacts/
-datasets/
-checkpoints/
-*.safetensors
-*.gguf
+out/
+coverage/
+.coverage
+htmlcov/
+*.log
+.DS_Store
+# Embedded test PostgreSQL data (never commit databases)
+/tmp_pgdata/
+pgdata/
+
+# DIRECTIVE 006 Task 6: staging secrets and backups never enter git
+deploy/.env.staging
+deploy/backups/
+data/

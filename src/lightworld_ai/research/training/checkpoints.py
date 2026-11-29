@@ -1,0 +1,81 @@
+"""Checkpoint management: manifests, hashes and retention policy (P1-C).
+
+Checkpoint artifacts are content-addressed: every checkpoint manifest carries
+the sha256 of its artifact, and verification recomputes it. The retention
+policy (keep best + rolling last-N) is pure logic - no filesystem or object
+store is touched here.
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class CheckpointManifest:
+    step: int
+    metrics: dict[str, float]
+    artifact_sha256: str
+    created_at: str
+    notes: str = ""
+
+    def __post_init__(self) -> None:
+        if self.step < 0:
+            raise ValueError(f"step must be >= 0: {self.step}")
+        if len(self.artifact_sha256) != 64:
+            raise ValueError("artifact_sha256 must be a 64-char sha256 hex digest")
+
+
+def checkpoint_sha256(artifact_bytes: bytes) -> str:
+    """Deterministic content hash of a checkpoint artifact."""
+    return hashlib.sha256(artifact_bytes).hexdigest()
+
+
+def verify_checkpoint(manifest: CheckpointManifest, artifact_bytes: bytes) -> bool:
+    """Recompute the artifact hash and compare with the manifest."""
+    return checkpoint_sha256(artifact_bytes) == manifest.artifact_sha256
+
+
+@dataclass(frozen=True)
+class CheckpointPolicy:
+    """Retention policy: keep the best metric checkpoints plus the last N."""
+
+    keep_last: int = 2
+    keep_best: int = 1
+    best_metric: str = "eval/loss"
+    best_direction: str = "min"  # "min" | "max"
+
+    def __post_init__(self) -> None:
+        if self.keep_last < 0 or self.keep_best < 0:
+            raise ValueError("keep_last/keep_best must be >= 0")
+        if self.best_direction not in {"min", "max"}:
+            raise ValueError(f"unknown direction: {self.best_direction}")
+
+    def select(
+        self, checkpoints: list[CheckpointManifest]
+    ) -> list[CheckpointManifest]:
+        """Apply the retention policy deterministically.
+
+        Keeps the last ``keep_last`` by step order plus the ``keep_best``
+        checkpoints by the configured metric; returns them sorted by step.
+        """
+        if not checkpoints:
+            return []
+        ordered = sorted(checkpoints, key=lambda c: c.step)
+        keep: set[int] = set()
+        if self.keep_last > 0:
+            for manifest in ordered[-self.keep_last :]:
+                keep.add(manifest.step)
+        if self.keep_best:
+            with_metric = [c for c in checkpoints if self.best_metric in c.metrics]
+            if with_metric:
+                reverse = self.best_direction == "max"
+                ranked = sorted(
+                    with_metric,
+                    key=lambda c: c.metrics[self.best_metric],
+                    reverse=reverse,
+                )
+                for manifest in ranked[: self.keep_best]:
+                    keep.add(manifest.step)
+        selected = [c for c in ordered if c.step in keep]
+        return sorted(selected, key=lambda c: c.step)

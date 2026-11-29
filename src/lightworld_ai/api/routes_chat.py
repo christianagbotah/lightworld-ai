@@ -1,0 +1,594 @@
+"""Grounded streaming chat (SSE) over the provider-independent gateway.
+
+Guarantees enforced on this route (P0-B/P0-C + DIRECTIVE 004-C/004-D):
+
+  * authentication and tenant ownership of the session;
+  * per-user rate limit (P0 in-memory placeholder for the quota service);
+  * retrieval only through permission-checked approved sources;
+  * conversation history is the LATEST messages (newest 20, not the oldest),
+    passed to the provider in chronological order;
+  * STREAMING ANSWER INTEGRITY: delta frames are explicitly PROVISIONAL
+    ("provisional": true). The drafted answer is validated by the citation
+    guard BEFORE it is finalized: concatenated streamed deltas must match the
+    terminal content, every sentence must be supported by approved passages,
+    citations must validate, output must be bounded. A REJECTED drafted answer
+    is never persisted or confirmed as factual: the server replaces it with a
+    safe abstention notice (plus a server-generated synthetic caution when
+    synthetic material was involved), emits a "replaced" event so clients
+    withdraw the provisional text, and the done event carries ONLY the
+    validated final content. Citation identifiers, streamed final content
+    and persisted content are therefore always consistent;
+  * persistence BEFORE the done event: the assistant message is committed
+    successfully BEFORE any post-commit SSE yield. The completion flag is
+    set IMMEDIATELY after the successful commit, before the first
+    post-commit yield, so a client disconnect after the DB commit can never
+    produce a duplicate interrupted marker message. If persistence fails the
+    client receives a generic error event and NO done event;
+  * rollback, cancellation and interrupted-stream handling: a mid-stream
+    client disconnect rolls the stream session back, records an interrupted
+    assistant marker message (partial provisional content, interrupted=True,
+    grounded=False) and an audit event instead of leaking partial state. The
+    marker persistence is best-effort (logged if the DB is unreachable); it
+    is scheduled synchronously on the running loop through a dedicated
+    short-lived engine because a re-delivered cancellation can otherwise
+    wedge the request-scoped pool connections;
+  * no internal exception details ever reach the client: failures are logged
+    server-side with the request id and surfaced as a generic error event;
+  * deterministic provider by default - no external calls.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import uuid
+from collections.abc import AsyncIterator
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from lightworld_ai.api.deps import (
+    AuthContext,
+    enforce_chat_rate_limit,
+    get_db,
+)
+from lightworld_ai.api.routes_sessions import _get_owned_session
+from lightworld_ai.api.schemas import ChatRequest
+from lightworld_ai.billing.service import enforce_chat_quota, meter
+from lightworld_ai.citation_guard import enforce as enforce_citation_guard
+from lightworld_ai.gateway.base import (
+    ChatProvider,
+    CitationEvent,
+    DeltaEvent,
+    DoneEvent,
+)
+from lightworld_ai.knowledge.retrieval import HybridRetriever
+from lightworld_ai.models import AuditEventModel, MessageModel
+from lightworld_ai.text_contract import REPLACED_NOTICE, SYNTHETIC_CAUTION
+
+router = APIRouter(tags=["chat"])
+
+logger = logging.getLogger("lightworld_ai.chat")
+
+HISTORY_WINDOW = 20
+
+# DIRECTIVE 005 Task 2: bounded output is enforced DURING GENERATION, not
+# merely after it. The cap matches the citation guard's default
+# max_answer_chars so the during-generation gate and the post-generation
+# integrity gate agree on one bound. Aligned with citation_guard.enforce()
+# defaults.
+MAX_STREAMED_ANSWER_CHARS = 6000
+
+# Strong references for fire-and-forget interrupted-stream marker tasks so
+# they are never garbage-collected mid-flight.
+_BACKGROUND_MARKER_TASKS: set[asyncio.Task[None]] = set()
+
+_ERROR_EVENT_DETAIL = (
+    "The chat service could not complete this request. No internal details "
+    "are exposed; the failure has been logged for the operating team."
+)
+
+
+def _schedule_interrupted_marker(
+    *,
+    partial: str,
+    session_id: str,
+    tenant_id: str,
+    provider_name: str,
+    request_id: str,
+    database_url: str,
+) -> None:
+    """P0-B: schedule the interrupted-stream marker persistence synchronously.
+
+    Called from the generator's finally block after a client disconnect. The
+    task is created on the running loop WITHOUT any await, so a re-delivered
+    cancellation cannot prevent record-keeping. A dedicated short-lived
+    engine is used because the request pool may hold connections wedged by
+    the cancellation tearing the stream down.
+    """
+
+    async def _persist() -> None:
+        from lightworld_ai.db import create_engine_from_url, create_session_factory
+
+        marker_engine = create_engine_from_url(database_url)
+        marker_factory = create_session_factory(marker_engine)
+        marker_session: AsyncSession = marker_factory()
+        try:
+            marker_session.add(
+                MessageModel(
+                    id=str(uuid.uuid4()),
+                    session_id=session_id,
+                    tenant_id=tenant_id,
+                    role="assistant",
+                    content=partial,
+                    citations=[],
+                    provider=provider_name,
+                    grounded=False,
+                    interrupted=True,
+                )
+            )
+            marker_session.add(
+                AuditEventModel(
+                    tenant_id=tenant_id,
+                    actor="chat-stream",
+                    action="chat.interrupted",
+                    detail={
+                        "session_id": session_id,
+                        "request_id": request_id,
+                        "partial_characters": len(partial),
+                    },
+                )
+            )
+            await marker_session.commit()
+        except Exception:  # pragma: no cover - best-effort marker
+            logger.exception("failed to persist interrupted-stream marker")
+        finally:
+            try:
+                await marker_session.close()
+            except Exception:  # pragma: no cover - cleanup only
+                logger.debug("marker session close failed")
+            await marker_engine.dispose()
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:  # pragma: no cover - loop already closed
+        logger.error("no running loop; cannot schedule interrupted marker")
+        return
+    # A module-level registry keeps strong references to fire-and-forget
+    # marker tasks so they are never garbage-collected mid-flight.
+    task = loop.create_task(_persist())
+    _BACKGROUND_MARKER_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_MARKER_TASKS.discard)
+
+
+def _sse(event: str, payload: dict[str, object]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+class GuardedStreamingResponse(StreamingResponse):
+    """P0-B: a StreamingResponse that closes its SSE generator deterministically.
+
+    On a client disconnect the ASGI/Starlette layer cancels (or abandons)
+    the body iterator: without this guard the generator would only be cleaned
+    up at garbage-collection time, far too late for interrupted-stream
+    bookkeeping. This subclass closes the generator the moment the streaming
+    loop is cancelled or the transport fails, which throws GeneratorExit into
+    the suspended generator and runs its except/finally path immediately:
+    the interrupted marker and audit event are recorded, and no done event
+    can ever be emitted for an interrupted stream.
+    """
+
+    async def stream_response(self, send) -> None:  # type: ignore[no-untyped-def]
+        try:
+            await super().stream_response(send)
+        except (
+            asyncio.CancelledError,
+            GeneratorExit,
+        ):
+            await self._close_body()
+            raise
+        except OSError:
+            # Starlette converts OSError into ClientDisconnect; close the
+            # generator first so interruption bookkeeping still runs.
+            await self._close_body()
+            raise
+
+    async def _close_body(self) -> None:
+        body = self.body_iterator
+        close = getattr(body, "aclose", None)
+        if close is None:
+            return
+        try:
+            await asyncio.shield(close())
+        except (asyncio.CancelledError, GeneratorExit, Exception):
+            # The shielded aclose completes in the background; the marker
+            # task is scheduled synchronously inside the generator's finally.
+            logger.debug("stream body close ran under cancellation")
+
+
+def _citation_payload(citation: CitationEvent) -> dict[str, object]:
+    return {
+        "index": citation.index,
+        "source_id": citation.source_id,
+        "title": citation.title,
+        "publisher": citation.publisher,
+        "url": citation.url,
+        "license_reference": citation.license_reference,
+        "synthetic": citation.synthetic,
+        "excerpt": citation.excerpt,
+        "score": citation.score,
+        "content_version": citation.content_version,
+        "refreshed_at": citation.refreshed_at,
+    }
+
+
+@router.post("/chat")
+async def chat(
+    body: ChatRequest,
+    request: Request,
+    user: AuthContext = Depends(enforce_chat_rate_limit),
+    session: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    chat_session = await _get_owned_session(body.session_id, user, session)
+
+    # DIRECTIVE 005 Task 5: quota enforcement BEFORE the message is metered
+    # or processed - a quota breach never consumes or streams a message.
+    try:
+        await enforce_chat_quota(
+            session, user.tenant_id,
+            sandbox_allowed=request.app.state.settings.environment != "production",
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+
+    # P0-B correction: retrieve the LATEST conversation messages (newest
+    # window), then return them to chronological order for the provider.
+    history_stmt = (
+        select(MessageModel.role, MessageModel.content)
+        .where(MessageModel.session_id == chat_session.id)
+        .order_by(MessageModel.created_at.desc(), MessageModel.id.desc())
+        .limit(HISTORY_WINDOW)
+    )
+    history = [
+        (str(role), str(content))
+        for role, content in reversed((await session.execute(history_stmt)).all())
+    ]
+
+    retriever = HybridRetriever(embedder=request.app.state.embedding_provider)
+    chunks, _candidate_count = await retriever.retrieve(session, body.message)
+
+    # DIRECTIVE 006 Task 5: language routing (request field overrides the
+    # stored preference). The plan carries the honest instruction - for a
+    # corpus-pending Ghanaian language the instruction explicitly refuses
+    # to pretend fluency - and the effective language is persisted on both
+    # messages for multilingual audit.
+    from lightworld_ai.languages.multilingual import resolve_language_plan
+    from lightworld_ai.models import UserLanguagePreferenceModel
+
+    requested_language = body.language
+    preference_fallback = "en"
+    if requested_language is None:
+        pref_row = (
+            await session.execute(
+                select(UserLanguagePreferenceModel).where(
+                    UserLanguagePreferenceModel.user_id == user.user_id
+                )
+            )
+        ).scalar_one_or_none()
+        if pref_row is not None:
+            requested_language = pref_row.primary_language
+            preference_fallback = pref_row.fallback_language
+    language_plan = resolve_language_plan(
+        requested_language,
+        fallback=preference_fallback,
+    )
+    provider: ChatProvider = request.app.state.chat_provider
+
+    user_message = MessageModel(
+        id=str(uuid.uuid4()),
+        session_id=chat_session.id,
+        tenant_id=user.tenant_id,
+        role="user",
+        content=body.message,
+        language=language_plan.effective,
+    )
+    session.add(user_message)
+    # DIRECTIVE 005 Task 5: meter the accepted message (append-only usage
+    # event) in the same transaction as the user turn.
+    await meter(session, tenant_id=user.tenant_id, user_id=user.user_id)
+    await session.commit()
+
+    session_id = chat_session.id
+    tenant_id = user.tenant_id
+    provider_ref = provider
+
+    async def event_stream() -> AsyncIterator[str]:
+        # A dedicated session keeps streaming writes safe after the response
+        # has started; the request-scoped session above committed its work.
+        factory = request.app.state.session_factory
+        stream_session: AsyncSession = factory()
+        request_id = getattr(request.state, "request_id", "")
+        streamed_text: list[str] = []
+        streamed_chars = 0
+        output_overflow = False
+        interrupted = False
+        completed = False
+        try:
+            done_event: DoneEvent | None = None
+            buffered_citations: list[CitationEvent] = []
+            async for event in provider_ref.generate(
+                # DIRECTIVE 006 Task 5: the language instruction rides with
+                # the question (never persisted as user content) so every
+                # provider honours the language plan without contract
+                # changes.
+                question=f"{language_plan.instruction}\n\n{body.message}",
+                context=chunks,
+                history=history,
+            ):
+                if isinstance(event, DeltaEvent):
+                    # DIRECTIVE 005 Task 2: output size limits are enforced
+                    # DURING generation. The cap is checked BEFORE the delta
+                    # is appended or yielded: no byte beyond the bound is ever
+                    # streamed to the client, and the provider loop is stopped
+                    # immediately instead of buffering an oversized answer.
+                    if streamed_chars + len(event.content) > MAX_STREAMED_ANSWER_CHARS:
+                        output_overflow = True
+                        break
+                    streamed_text.append(event.content)
+                    streamed_chars += len(event.content)
+                    # DIRECTIVE 004-C: delta frames are explicitly
+                    # PROVISIONAL. Unvalidated content is never presented as
+                    # verified information; it is confirmed only by the done
+                    # event after the integrity gate passes, and withdrawn by
+                    # the "replaced" event when the gate rejects.
+                    yield _sse("delta", {"content": event.content, "provisional": True})
+                elif isinstance(event, CitationEvent):
+                    # P0-C: citation frames are buffered, never streamed raw.
+                    # Only guard-validated citations are emitted (immediately
+                    # before the done event); fabricated citations never
+                    # reach the client.
+                    buffered_citations.append(event)
+                elif isinstance(event, DoneEvent):
+                    done_event = event
+
+            if output_overflow:
+                # DIRECTIVE 005 Task 2: an answer that would exceed the
+                # bounded-output limit is stopped mid-generation. The unsafe
+                # partial draft is WITHDRAWN ("replaced" frame clears the
+                # provisional text on the client), never persisted as an
+                # assistant message, never confirmed, and the failure is
+                # surfaced as a bounded generic error. The enforcement is
+                # recorded in the audit trail with the request id.
+                logger.warning(
+                    "answer exceeded the bounded-output limit mid-generation "
+                    "(request %s): %d characters streamed, cap %d",
+                    request_id,
+                    streamed_chars,
+                    MAX_STREAMED_ANSWER_CHARS,
+                )
+                yield _sse(
+                    "replaced",
+                    {
+                        "code": "output_limit_exceeded",
+                        "provisional_characters": streamed_chars,
+                        "violations": 1,
+                    },
+                )
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-output-limiter",
+                        action="chat.output_limit_enforced",
+                        detail={
+                            "session_id": session_id,
+                            "request_id": request_id,
+                            "provisional_characters": streamed_chars,
+                            "cap": MAX_STREAMED_ANSWER_CHARS,
+                        },
+                    )
+                )
+                await stream_session.commit()
+                yield _sse(
+                    "error",
+                    {
+                        "detail": (
+                            "The drafted answer exceeded the output limit and "
+                            "was stopped before completion. Nothing was saved."
+                        )
+                    },
+                )
+                return
+
+            if done_event is None:
+                # Provider contract violation: no terminal event.
+                logger.error(
+                    "chat provider %s ended without a done event (request %s)",
+                    provider_ref.name,
+                    request_id,
+                )
+                yield _sse("error", {"detail": _ERROR_EVENT_DETAIL})
+                return
+
+            # DIRECTIVE 004-C: integrity gate BEFORE anything is finalized,
+            # persisted or confirmed. The guard computes the grounded verdict
+            # from verbatim evidence support and validates every citation
+            # against the approved retrieved passages; the streamed deltas
+            # must concatenate to exactly the terminal content.
+            report = enforce_citation_guard(
+                answer=done_event.content,
+                provider_reported_grounded=done_event.grounded,
+                citations=buffered_citations,
+                retrieved=chunks,
+                max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
+            )
+            streamed_joined = "".join(streamed_text)
+            content_consistent = streamed_joined == done_event.content
+
+            integrity_violations = list(report.violations)
+            if not content_consistent:
+                integrity_violations.append(
+                    "streamed deltas do not match the terminal answer content"
+                )
+
+            # A drafted answer is REJECTED (replaced with a safe abstention)
+            # when any integrity violation exists, or when the provider
+            # claims grounding that the evidence does not support. A clean
+            # provider abstention (no citations, no unsupported sentences, no
+            # violations) is preserved as an appropriate abstention response.
+            replaced = bool(integrity_violations) or (
+                done_event.grounded and not report.grounded
+            )
+
+            if replaced:
+                logger.warning(
+                    "answer integrity gate rejected the drafted answer "
+                    "(request %s): %s",
+                    request_id,
+                    "; ".join(integrity_violations[:10]),
+                )
+                # Server-generated replacement: platform-authored notice, plus
+                # the mandatory synthetic caution when synthetic material was
+                # involved in the retrieval for this question.
+                synthetic_involved = report.synthetic_used or any(
+                    citation.synthetic for citation in buffered_citations
+                )
+                final_content = REPLACED_NOTICE
+                if synthetic_involved:
+                    final_content = f"{REPLACED_NOTICE} {SYNTHETIC_CAUTION}"
+                final_grounded = False
+                final_citations: list[CitationEvent] = []
+            else:
+                final_content = done_event.content
+                final_grounded = report.grounded
+                final_citations = list(report.citations)
+
+            # P0-B correction: PERSIST FIRST, then confirm. Only after a
+            # successful commit is the completion flag set - IMMEDIATELY,
+            # before the first post-commit yield - so a disconnect after the
+            # DB commit cannot create a duplicate interrupted message.
+            stream_session.add(
+                MessageModel(
+                    id=done_event.message_id,
+                    session_id=session_id,
+                    tenant_id=tenant_id,
+                    role="assistant",
+                    content=final_content,
+                    citations=[_citation_payload(c) for c in final_citations],
+                    provider=done_event.provider,
+                    grounded=final_grounded,
+                    interrupted=False,
+                    language=language_plan.effective,
+                )
+            )
+            if not language_plan.generation_supported:
+                # DIRECTIVE 006 Task 5: record honestly that the response is
+                # in a language whose generation is NOT verified - no
+                # accuracy or fluency claim is implied.
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-language-router",
+                        action="chat.unverified_language_response",
+                        detail={
+                            "session_id": session_id,
+                            "message_id": done_event.message_id,
+                            "language": language_plan.effective,
+                            "note": language_plan.honesty_note,
+                        },
+                    )
+                )
+            if replaced:
+                stream_session.add(
+                    AuditEventModel(
+                        tenant_id=tenant_id,
+                        actor="chat-integrity-gate",
+                        action="chat.answer_replaced",
+                        detail={
+                            "session_id": session_id,
+                            "request_id": request_id,
+                            "message_id": done_event.message_id,
+                            "provisional_characters": len(streamed_joined),
+                            "violations": integrity_violations[:10],
+                            "synthetic_involved": synthetic_involved,
+                        },
+                    )
+                )
+            await stream_session.commit()
+            completed = True
+
+            # DIRECTIVE 004-C: only guard-validated citations are emitted to
+            # the client, after persistence, right before the done event.
+            for citation in final_citations:
+                yield _sse("citation", _citation_payload(citation))
+            if replaced:
+                # Withdraw the provisional content: the done event's content
+                # supersedes everything streamed so far.
+                yield _sse(
+                    "replaced",
+                    {
+                        "code": "unverified_answer_withheld",
+                        "provisional_characters": len(streamed_joined),
+                        "violations": len(integrity_violations),
+                    },
+                )
+            yield _sse(
+                "done",
+                {
+                    "message_id": done_event.message_id,
+                    "content": final_content,
+                    "grounded": final_grounded,
+                    "provider": done_event.provider,
+                    "replaced": replaced,
+                    "citations": [_citation_payload(c) for c in final_citations],
+                },
+            )
+        except (GeneratorExit, asyncio.CancelledError):
+            # P0-B: the client disconnected mid-stream. If the assistant
+            # message was already committed, completed is True and NO extra
+            # interrupted marker is created (disconnect-after-commit can no
+            # longer duplicate the message). Otherwise the interrupted
+            # assistant marker (interrupted=True, grounded=False) plus an
+            # audit event are scheduled SYNCHRONOUSLY in the finally block
+            # below - a re-delivered cancellation can never prevent the
+            # record-keeping task from being scheduled, and no done event is
+            # ever emitted for an interrupted stream.
+            interrupted = True
+            raise
+        except Exception as exc:
+            # P0-B: no internal exception details reach the client.
+            await stream_session.rollback()
+            logger.exception(
+                "chat pipeline error (request %s, tenant %s): %s",
+                request_id,
+                tenant_id,
+                exc,
+            )
+            yield _sse("error", {"detail": _ERROR_EVENT_DETAIL})
+        finally:
+            if interrupted and not completed:
+                # Best-effort marker (documented limitation): the partial
+                # provisional content is recorded with interrupted=True. If
+                # the database is unreachable the marker is logged and lost;
+                # a subsequent request reconciles from the persisted history.
+                _schedule_interrupted_marker(
+                    partial="".join(streamed_text),
+                    session_id=session_id,
+                    tenant_id=tenant_id,
+                    provider_name=provider_ref.name,
+                    request_id=request_id,
+                    database_url=request.app.state.settings.database_url,
+                )
+            try:
+                await stream_session.close()
+            except (asyncio.CancelledError, GeneratorExit, Exception):
+                logger.debug("stream session close interrupted by cancellation")
+
+    return GuardedStreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
