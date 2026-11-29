@@ -15,3 +15,11 @@
 - [x] Preliminary license screen of three specific Ghanaian language datasets (two commercial-use denials; one pending rights/quality review).
 - [ ] Run genuine upstream weights: isolated execution environment has no Hugging Face DNS access, Transformers or cached weights; do not run model workloads on shared production VPS.
 - [ ] Add separate multimodal Qwen3.5 adapter and environment lock after compatible runtime verification.
+
+## Data and training-plan increment
+- [x] Synthetic-only data manifest validation, rights metadata checks, deterministic hashes and split leakage checks.
+- [x] Tokenizer audit runner with per-language metrics and fake-tokenizer regression tests.
+- [x] LoRA/QLoRA experiment planner linking model snapshot, dataset and baseline benchmark, enforcing bounded settings and no spending authority.
+- [x] 29 offline unit tests pass.
+- [ ] Real tokenizer/PEFT execution: isolated runtime checked, torch and safetensors present; transformers, peft, datasets, HF cache absent; Hugging Face and PyPI DNS unavailable. No production VPS model workload.
+- [ ] Independently approve factual sources, native-speaker samples, authentic baseline evidence and isolated training environment.
