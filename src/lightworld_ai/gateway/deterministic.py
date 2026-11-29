@@ -25,11 +25,29 @@ from lightworld_ai.text_contract import ABSTENTION_TEMPLATE, SYNTHETIC_CAUTION
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _TOKEN = re.compile(r"[\w']+", re.UNICODE)
 
+# Content-term overlap only: pure function-word overlap ("the", "is", ...) is
+# NOT evidence. Sentences that overlap the query on stopwords alone are
+# treated as non-matching, which keeps grounding honest and forces
+# abstention when no approved passage discusses the question's content.
+_STOPWORDS = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
+        "has", "he", "in", "is", "it", "its", "of", "on", "or", "that",
+        "the", "to", "was", "were", "will", "with", "what", "which", "who",
+        "whom", "when", "where", "why", "how", "this", "these", "those",
+        "does", "did", "do", "about", "say", "says", "said",
+    }
+)
+
 _ABSTAIN_TEMPLATE = ABSTENTION_TEMPLATE
 
 
 def _tokens(text: str) -> list[str]:
     return [t.lower() for t in _TOKEN.findall(text)]
+
+
+def _content_tokens(text: str) -> list[str]:
+    return [t for t in _tokens(text) if t not in _STOPWORDS]
 
 
 def _sentences(text: str) -> list[str]:
@@ -38,8 +56,9 @@ def _sentences(text: str) -> list[str]:
 
 
 def _sentence_score(sentence: str, query_terms: set[str]) -> tuple[float, int]:
-    terms = _tokens(sentence)
-    if not terms:
+    """Overlap of the sentence's CONTENT terms with the query's content terms."""
+    terms = _content_tokens(sentence)
+    if not terms or not query_terms:
         return (0.0, 0)
     overlap = sum(1 for t in terms if t in query_terms)
     return (overlap / len(terms), len(terms))
@@ -53,7 +72,7 @@ def _select_passages(
     Ties break by earlier sentence index, then by chunk score, then by
     chunk_id - fully reproducible.
     """
-    query_terms = set(_tokens(question))
+    query_terms = set(_content_tokens(question))
     selected: list[tuple[RetrievedChunk, list[str]]] = []
     for chunk in chunks:
         scored = [

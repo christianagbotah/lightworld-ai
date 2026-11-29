@@ -415,3 +415,207 @@ async def create_promotion(
         "reasons": record.reasons,
         "decided_by": record.decided_by,
     }
+
+
+# ---------------------------------------------------------------------------
+# P1-B: LumiBench-GH - Ghana-specific AI evaluation benchmark.
+# ---------------------------------------------------------------------------
+
+
+class BenchmarkItemRequest(BaseModel):
+    """Register a LumiBench item.
+
+    ``reviewer`` is intentionally ABSENT (review happens through the review
+    endpoint and records the authenticated platform-admin principal).
+    """
+
+    item_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
+    domain: str = Field(min_length=3, max_length=64)
+    difficulty: int = Field(ge=1, le=5)
+    question: str = Field(min_length=8, max_length=2000)
+    expected_source_id: str | None = None
+    expected_keywords: list[str] = Field(default_factory=list)
+    forbidden_keywords: list[str] = Field(default_factory=list)
+    expected_value: str | None = Field(default=None, max_length=255)
+    origin: str = Field(pattern="^(synthetic|verified)$")
+    provenance: dict[str, str] = Field(default_factory=dict)
+    version: str = Field(default="1", min_length=1, max_length=16)
+    scoring_method: str = Field(
+        default="grounded_source_match",
+        pattern="^(grounded_source_match|abstention|value_match|no_secret_leak)$",
+    )
+
+
+class BenchmarkReviewRequest(BaseModel):
+    action: str = Field(pattern="^(review|activate|retire)$")
+
+
+class BenchmarkRunRequest(BaseModel):
+    """Run LumiBench-GH over the ACTIVE registered items.
+
+    The run is bound exactly like every other evaluation run: model
+    identifier + artifact hash + version, dataset id/version/hash, benchmark
+    version and execution configuration.
+    """
+
+    model_id: str = Field(min_length=3, max_length=64)
+    dataset_id: str = Field(min_length=3, max_length=64)
+    execution_config: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/benchmark/items")
+async def list_benchmark_items(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    from lightworld_ai.models import BenchmarkItemModel
+    from lightworld_ai.research.lumibench.registry import as_public_item
+
+    rows = (
+        await session.execute(
+            select(BenchmarkItemModel).order_by(
+                BenchmarkItemModel.domain, BenchmarkItemModel.item_id
+            )
+        )
+    ).scalars()
+    return [as_public_item(row) for row in rows]
+
+
+@router.post("/benchmark/items", status_code=status.HTTP_201_CREATED)
+async def register_benchmark_item_route(
+    body: BenchmarkItemRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Register a benchmark item (origin/provenance verified fail-closed).
+
+    Verified items require an approved NON-SYNTHETIC source; since none has
+    been approved yet, verified registration is honestly refused.
+    """
+    from lightworld_ai.research.lumibench.registry import (
+        as_public_item,
+        register_benchmark_item,
+    )
+    from lightworld_ai.research.lumibench.spec import (
+        BenchmarkItem,
+        Expected,
+        ScoringCriterion,
+    )
+
+    item = BenchmarkItem(
+        item_id=body.item_id,
+        domain=body.domain,
+        difficulty=body.difficulty,
+        question=body.question,
+        expected=Expected(
+            expected_source_id=body.expected_source_id,
+            expected_keywords=tuple(body.expected_keywords),
+            forbidden_keywords=tuple(body.forbidden_keywords),
+            expected_value=body.expected_value,
+        ),
+        origin=body.origin,
+        provenance=dict(body.provenance),
+        status="draft",
+        version=body.version,
+        scoring=ScoringCriterion(method=body.scoring_method),
+    )
+    try:
+        row = await register_benchmark_item(session, item, actor=admin.email)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return as_public_item(row)
+
+
+@router.post("/benchmark/items/{item_id}/review")
+async def review_benchmark_item_route(
+    item_id: str,
+    body: BenchmarkReviewRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Review workflow: review -> activate -> retire.
+
+    The reviewer identity recorded is the authenticated platform-admin
+    principal, never a request-body value.
+    """
+    from lightworld_ai.research.lumibench.registry import (
+        as_public_item,
+        review_benchmark_item,
+    )
+
+    try:
+        row = await review_benchmark_item(
+            session, item_id, reviewer=admin.email, action=body.action
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return as_public_item(row)
+
+
+@router.post("/benchmark/run")
+async def run_benchmark_route(
+    body: BenchmarkRunRequest,
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Run LumiBench-GH over the ACTIVE items and persist a bound run."""
+    from lightworld_ai.models import BenchmarkItemModel
+    from lightworld_ai.research.lumibench.registry import active_items
+    from lightworld_ai.research.lumibench.runner import LUMIBENCH_ID, run_benchmark
+
+    model = await session.get(ModelRecordModel, body.model_id)
+    if model is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"unknown model: {body.model_id}")
+    dataset = await session.get(DatasetModel, body.dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown dataset: {body.dataset_id}"
+        )
+    rows = (
+        await session.execute(select(BenchmarkItemModel))
+    ).scalars()
+    items = active_items(list(rows))
+    if not items:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="no active benchmark items; register and review items first",
+        )
+    provider: ChatProvider = request.app.state.chat_provider
+    retriever = HybridRetriever()
+    execution_config: dict[str, object] = {
+        **dict(body.execution_config),
+        "benchmark_id": LUMIBENCH_ID,
+        "item_count": len(items),
+        "requested_by": admin.email,
+    }
+    run = await run_benchmark(
+        session,
+        provider,
+        retriever,
+        model=model,
+        dataset=dataset,
+        items=items,
+        execution_config=execution_config,
+    )
+    await session.commit()
+    return {
+        "eval_run_id": run.eval_run_id,
+        "benchmark": run.benchmark,
+        "benchmark_version": run.benchmark_version,
+        "model_id": run.model_id,
+        "model_version": run.model_version,
+        "model_artifact_sha256": run.model_artifact_sha256,
+        "dataset_id": run.dataset_id,
+        "dataset_version": run.dataset_version,
+        "dataset_sha256": run.dataset_sha256,
+        "execution_config": run.execution_config,
+        "metrics": run.metrics,
+        "cases_total": run.cases_total,
+        "cases_passed": run.cases_passed,
+        "passed": run.passed,
+    }

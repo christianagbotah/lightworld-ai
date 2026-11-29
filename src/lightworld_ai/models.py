@@ -254,3 +254,34 @@ class PromotionDecisionModel(Base):
     reasons: Mapped[list] = mapped_column(JSON, default=list)
     decided_by: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BenchmarkItemModel(Base):
+    """LumiBench-GH item registry (P1-B).
+
+    Items are versioned, provenance-tracked and reviewed through an explicit
+    workflow (draft -> reviewed -> active/retired). ``origin`` distinguishes
+    SYNTHETIC test items from VERIFIED benchmark questions: verified items
+    require a non-synthetic approved source to exist (registration fails
+    otherwise), so nothing in the registry can masquerade as expert-validated
+    Ghanaian content. Reviewer identity is recorded from the reviewing
+    platform administrator.
+    """
+
+    __tablename__ = "benchmark_items"
+
+    item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    domain: Mapped[str] = mapped_column(String(64), index=True)
+    difficulty: Mapped[int] = mapped_column(Integer, default=1)
+    question: Mapped[str] = mapped_column(Text)
+    expected: Mapped[dict] = mapped_column(JSON, default=dict)
+    origin: Mapped[str] = mapped_column(String(16), default="synthetic")
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    reviewer: Mapped[str] = mapped_column(String(255), default="")
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    version: Mapped[str] = mapped_column(String(16), default="1")
+    scoring: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
