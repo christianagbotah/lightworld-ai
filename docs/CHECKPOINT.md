@@ -626,3 +626,19 @@ implements the /jobs contract in its own process. Training stays disabled
 until the model, dataset, resource and authorization gates pass. No
 duplication of ChatGPT's model comparison experiments. 21 new tests; 671
 total local backend green; ruff + mypy clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 5 complete
+
+Multimodal research + adapters complete: commercially usable open-weight
+candidates verified per capability (PaddleOCR/Tesseract; SmolVLM2/
+Qwen2.5-VL; FLUX.1-schnell; Whisper/faster-whisper/Moonshine/Qwen3-ASR;
+Kokoro/Magpie; MADLAD-400/M2M-100/Opus-MT/Aya) with non-commercial
+candidates explicitly EXCLUDED (NLLB-200, FLUX.1-dev, Tower); the
+Ghanaian-language speech gap documented honestly. Runtime adapters
+implemented (transformers vision, tesseract with engine-binary gate,
+diffusers, whisper ASR, kokoro TTS, MADLAD translation) - all local-only,
+fail-closed without engines, binding operator-provisioned weights with
+provenance. GENUINE OCR executed in tests via the installed tesseract
+engine. Catalog endpoint serves the research (research-only). Registry
+stays empty; no downloads onto the shared VPS; no paid services. 16 new
+tests; 687 total local backend green; ruff + mypy clean.

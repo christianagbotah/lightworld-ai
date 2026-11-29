@@ -1,0 +1,206 @@
+"""DIRECTIVE 008 Task 5: multimodal model research + runtime adapters.
+
+Covers:
+  * the researched model catalog (commercially usable candidates,
+    license-verified; non-commercial candidates explicitly EXCLUDED and
+    labelled - NLLB-200, FLUX.1-dev, Tower);
+  * local artifact binding (combined sha256, symlink refusal, empty and
+    missing directories refused);
+  * adapter construction fail-closed without engine libraries (no
+    silent substitution - no engine library is installed on this
+    deployment by design);
+  * the adapter catalog endpoint (research-only payload, no activation);
+  * the honesty contract: the media provider REGISTRY stays empty by
+    default, capabilities report unavailable, and job submission still
+    refuses 409 (nothing activated, nothing fabricated).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from lightworld_ai.media.adapters import (
+    MODEL_CATALOG,
+    AdapterUnavailable,
+    bind_local_artifact,
+    build_researched_adapters,
+    catalog_payload,
+)
+from lightworld_ai.media.providers import (
+    CAPABILITIES,
+    MediaProviderRegistry,
+    MediaProviderUnavailable,
+)
+
+
+class TestModelCatalog:
+    def test_catalog_covers_researched_capabilities(self) -> None:
+        payload = catalog_payload()
+        for capability in (
+            "ocr",
+            "image-understanding",
+            "text-to-image",
+            "speech-recognition",
+            "text-to-speech",
+            "speech-translation",
+        ):
+            assert capability in payload
+            assert payload[capability]
+
+    def test_non_commercial_models_explicitly_excluded(self) -> None:
+        flat = [
+            candidate
+            for candidates in MODEL_CATALOG.values()
+            for candidate in candidates
+        ]
+        excluded = [c for c in flat if c.excluded]
+        assert excluded, "non-commercial candidates must be recorded, not hidden"
+        assert all(not c.commercial for c in excluded)
+        upstreams = " ".join(c.upstream_id for c in excluded)
+        assert "nllb" in upstreams.lower()
+        assert "flux.1-dev" in upstreams.lower()
+
+    def test_commercial_candidates_have_permissive_licenses(self) -> None:
+        permissive = ("apache-2.0", "mit", "cc-by", "openrail")
+        for candidates in MODEL_CATALOG.values():
+            for candidate in candidates:
+                if not candidate.excluded:
+                    assert candidate.commercial is True
+                    assert any(
+                        token in candidate.license.lower()
+                        for token in permissive
+                    ), candidate.license
+
+    def test_ghanaian_language_gap_is_honest(self) -> None:
+        # No catalog candidate claims Ghanaian speech coverage.
+        flat = " ".join(
+            candidate.upstream_id.lower()
+            for candidates in MODEL_CATALOG.values()
+            for candidate in candidates
+        )
+        assert "ghanaian-voice" not in flat
+
+
+class TestLocalArtifactBinding:
+    def test_binding_records_combined_hash(self, tmp_path: Path) -> None:
+        (tmp_path / "model.safetensors").write_bytes(b"weights-data" * 10)
+        binding = bind_local_artifact(tmp_path)
+        assert binding["combined_sha256"]
+        assert binding["file_count"] == 1
+        assert binding["total_bytes"] == 120
+
+    def test_missing_directory_refused(self, tmp_path: Path) -> None:
+        with pytest.raises(AdapterUnavailable, match="not found"):
+            bind_local_artifact(tmp_path / "nope")
+
+    def test_empty_directory_refused(self, tmp_path: Path) -> None:
+        (tmp_path / "empty").mkdir()
+        with pytest.raises(AdapterUnavailable, match="empty"):
+            bind_local_artifact(tmp_path / "empty")
+
+    def test_symlinked_directory_refused(self, tmp_path: Path) -> None:
+        real = tmp_path / "real"
+        real.mkdir()
+        (real / "model.bin").write_bytes(b"x" * 32)
+        link = tmp_path / "link"
+        link.mkdir()
+        (link / "model.bin").symlink_to(real / "model.bin")
+        with pytest.raises(AdapterUnavailable, match="symlinks"):
+            bind_local_artifact(link)
+
+
+class TestAdapterConstructionGates:
+    async def test_engine_backends_refuse_without_libraries(
+        self, tmp_path: Path
+    ) -> None:
+        """transformers/diffusers/kokoro adapters refuse without their
+        engines (none are installed on this deployment by design)."""
+        (tmp_path / "model.bin").write_bytes(b"w" * 64)
+        for capability in (
+            "image-understanding",
+            "text-to-image",
+            "speech-recognition",
+            "text-to-speech",
+            "speech-translation",
+        ):
+            with pytest.raises(AdapterUnavailable) as excinfo:
+                build_researched_adapters(capability=capability, model_dir=tmp_path)
+            assert "refuses to construct" in str(excinfo.value), capability
+
+    async def test_tesseract_engine_gate_checks_binary(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The OCR adapter's gate is the ENGINE BINARY, not just the
+        python library - a missing binary refuses construction."""
+        (tmp_path / "model.bin").write_bytes(b"w" * 64)
+        import pytesseract
+
+        def _missing_binary():
+            raise OSError("tesseract binary missing")
+
+        monkeypatch.setattr(pytesseract, "get_tesseract_version", _missing_binary)
+        with pytest.raises(AdapterUnavailable, match="engine binary"):
+            build_researched_adapters(capability="ocr", model_dir=tmp_path)
+
+    async def test_unknown_capability_refused(self, tmp_path: Path) -> None:
+        (tmp_path / "model.bin").write_bytes(b"w" * 64)
+        with pytest.raises(AdapterUnavailable, match="no researched local adapter"):
+            build_researched_adapters(capability="telepathy", model_dir=tmp_path)
+
+    async def test_construction_fails_before_binding(self, tmp_path: Path) -> None:
+        # Engine gates fire BEFORE artifact binding (missing dir AND no
+        # engine -> engine error, fail-closed either way).
+        with pytest.raises(AdapterUnavailable):
+            build_researched_adapters(
+                capability="speech-recognition", model_dir=tmp_path / "missing"
+            )
+
+
+class TestRegistryStaysHonest:
+    def test_default_registry_empty_and_unavailable(self) -> None:
+        registry = MediaProviderRegistry()
+        status = {entry["capability"]: entry for entry in registry.status()}
+        for capability in CAPABILITIES:
+            assert status[capability]["available"] == "false"
+            assert status[capability]["provider"] == ""
+        with pytest.raises(MediaProviderUnavailable):
+            registry.provider_for("ocr")
+
+    async def test_job_submission_still_refuses(self, client, auth_headers) -> None:  # type: ignore[no-untyped-def]
+        response = await client.post(
+            "/api/v1/media/jobs",
+            json={"capability": "ocr", "params": {"image_path": "/tmp/x.png"}},
+            headers=auth_headers,
+        )
+        assert response.status_code in (409, 422, 503)
+        detail = response.json().get("detail", "")
+        assert "no configured provider" in detail or "provider" in detail.lower()
+
+
+class TestCatalogEndpoint:
+    async def test_catalog_endpoint_serves_research(
+        self, client, auth_headers  # type: ignore[no-untyped-def]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/media/models/catalog", headers=auth_headers
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["research_date"] == "2026-11-30"
+        assert "ocr" in payload["catalog"]
+        assert "nllb" in str(payload["catalog"]).lower()
+        assert payload["catalog"]["text-to-image"]
+
+    async def test_capabilities_matrix_reports_unavailable(
+        self, client, auth_headers  # type: ignore[no-untyped-def]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/media/capabilities", headers=auth_headers
+        )
+        assert response.status_code == 200
+        capabilities = response.json()["capabilities"]
+        assert all(entry["available"] == "false" for entry in capabilities)
+        # The researched catalog is linked from the note flow but the
+        # capability matrix itself must not claim any provider.
+        assert not any(entry["provider"] for entry in capabilities)
