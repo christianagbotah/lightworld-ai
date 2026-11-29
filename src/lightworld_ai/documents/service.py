@@ -33,7 +33,6 @@ from lightworld_ai.documents.validation import (
 )
 from lightworld_ai.models import AuditEventModel, DocumentModel
 
-
 logger = logging.getLogger(__name__)
 
 
