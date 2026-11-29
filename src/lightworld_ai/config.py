@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     # verified. A verified SERVED MODEL NAME can never set it.
     weights_independently_verified: bool = Field(default=False)
     local_tokenizer_sha256: str | None = None
+    # DIRECTIVE 007 Task 5: runtime verification BEYOND flags. The operator
+    # configures where the weights/tokenizer actually live so the runtime
+    # can INDEPENDENTLY hash them; ``require_independent_weight_verification``
+    # makes the gateway REFUSE traffic unless on-disk verification is
+    # recorded, matching and fresh (stale == refused). Flags alone can
+    # never upgrade evidence.
+    local_model_weights_dir: str | None = None
+    local_tokenizer_dir: str | None = None
+    runtime_verification_max_age_seconds: int = Field(default=3600, ge=60)
+    require_independent_weight_verification: bool = Field(default=False)
     # DIRECTIVE 005 Task 4: adapter-training execution runtime. ABSENT by
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.

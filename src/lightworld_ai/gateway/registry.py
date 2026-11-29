@@ -79,6 +79,13 @@ def build_chat_provider(settings: Settings) -> ChatProvider:
                 settings.weights_independently_verified
             ),
             server_authentication_required=bool(settings.local_inference_key),
+            # DIRECTIVE 007 Task 5: enforcement beyond flags.
+            require_independent_verification=bool(
+                settings.require_independent_weight_verification
+            ),
+            verification_max_age_seconds=int(
+                settings.runtime_verification_max_age_seconds
+            ),
         )
     raise ValueError(f"unknown chat provider: {settings.chat_provider}")
 

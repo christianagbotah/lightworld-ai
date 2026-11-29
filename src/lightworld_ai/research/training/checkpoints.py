@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,49 @@ class CheckpointManifest:
 def checkpoint_sha256(artifact_bytes: bytes) -> str:
     """Deterministic content hash of a checkpoint artifact."""
     return hashlib.sha256(artifact_bytes).hexdigest()
+
+
+def checkpoint_sha256_file(
+    path: Path | str, chunk_size: int = 1024 * 1024
+) -> tuple[str, int]:
+    """Stream-hash a checkpoint FILE (DIRECTIVE 007 Task 5).
+
+    Returns (sha256, size). Checkpoints can be large; the hash is computed
+    in bounded chunks, never by loading the artifact into memory.
+    """
+    artifact_path = Path(path)
+    digest = hashlib.sha256()
+    size = 0
+    with artifact_path.open("rb") as handle:
+        while True:
+            chunk = handle.read(chunk_size)
+            if not chunk:
+                break
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def verify_checkpoint_path(
+    manifest: CheckpointManifest, path: Path | str
+) -> tuple[bool, str]:
+    """Verify a checkpoint artifact FILE against its manifest (DIRECTIVE 007
+    Task 5). A missing or mutated artifact refuses with a concrete reason;
+    verification is never inferred from the file name or size alone."""
+    artifact_path = Path(path)
+    if not artifact_path.is_file():
+        return False, f"checkpoint artifact missing: {artifact_path}"
+    try:
+        digest, size = checkpoint_sha256_file(artifact_path)
+    except OSError as exc:
+        return False, f"checkpoint artifact unreadable: {exc}"
+    if digest != manifest.artifact_sha256:
+        return False, (
+            "checkpoint artifact hash mismatch: "
+            f"expected {manifest.artifact_sha256[:12]}..., "
+            f"computed {digest[:12]}... ({size} bytes)"
+        )
+    return True, f"verified ({size} bytes)"
 
 
 def verify_checkpoint(manifest: CheckpointManifest, artifact_bytes: bytes) -> bool:
