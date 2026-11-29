@@ -38,6 +38,21 @@ class Settings(BaseSettings):
     external_chat_url: str | None = None
     external_chat_key: str | None = None
     external_chat_model: str | None = None
+    # DIRECTIVE 005 Task 4: local open-weight inference gateway. Opt-in
+    # exactly like the external provider: full identity tuple plus the
+    # independent-verification flag. Never the default.
+    local_inference_url: str | None = None
+    local_model_identity: str | None = None
+    local_model_version: str | None = None
+    local_model_artifact_sha256: str | None = None
+    local_tokenizer_revision: str | None = None
+    local_runtime_config_sha256: str | None = None
+    local_inference_key: str = Field(default="")
+    local_served_model_alias: str | None = None
+    # DIRECTIVE 005 Task 4: adapter-training execution runtime. ABSENT by
+    # default - the training execution interface refuses (and audits) every
+    # request until an operator configures a real local training runtime.
+    local_training_url: str | None = None
     # DIRECTIVE 005 Task 3 (embedding provider abstraction): external
     # embedding endpoints are opt-in with the SAME fail-closed gates as the
     # chat provider - full endpoint/key/model configuration plus the
@@ -120,6 +135,29 @@ class Settings(BaseSettings):
             if not self.external_inference_verified:
                 raise ValueError(
                     "embedding_provider=openai-compatible is disabled until "
+                    "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
+                    "operator after independent verification (see "
+                    "docs/THREAT_MODEL.md)"
+                )
+        if self.chat_provider == "local-open-weight":
+            required = (
+                self.local_inference_url,
+                self.local_model_identity,
+                self.local_model_version,
+                self.local_model_artifact_sha256,
+                self.local_tokenizer_revision,
+                self.local_runtime_config_sha256,
+            )
+            if not all(required):
+                raise ValueError(
+                    "chat_provider=local-open-weight requires local_inference_url, "
+                    "local_model_identity, local_model_version, "
+                    "local_model_artifact_sha256, local_tokenizer_revision and "
+                    "local_runtime_config_sha256"
+                )
+            if not self.external_inference_verified:
+                raise ValueError(
+                    "chat_provider=local-open-weight is disabled until "
                     "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
                     "operator after independent verification (see "
                     "docs/THREAT_MODEL.md)"

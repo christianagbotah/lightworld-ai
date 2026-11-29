@@ -17,6 +17,7 @@ from lightworld_ai.gateway.deterministic import DeterministicChatProvider
 
 _DETERMINISTIC = "deterministic-v1"
 _OPENAI_COMPAT = "openai-compatible"
+_LOCAL_OPEN_WEIGHT = "local-open-weight"
 _HASHING = "hashing-128-v1"
 
 _providers: dict[str, ChatProvider] = {}
@@ -55,6 +56,22 @@ def build_chat_provider(settings: Settings) -> ChatProvider:
             base_url=settings.external_chat_url or "",
             api_key=settings.external_chat_key or "",
             model=settings.external_chat_model or "",
+        )
+    if settings.chat_provider == _LOCAL_OPEN_WEIGHT:
+        # DIRECTIVE 005 Task 4: local open-weight inference gateway. The
+        # configuration is already fully validated by Settings.validate_runtime
+        # (full identity tuple + independent-verification flag).
+        from lightworld_ai.gateway.local import LocalOpenWeightGateway
+
+        return LocalOpenWeightGateway(
+            endpoint=settings.local_inference_url or "",
+            model_identity=settings.local_model_identity or "",
+            model_version=settings.local_model_version or "",
+            artifact_sha256=settings.local_model_artifact_sha256 or "",
+            tokenizer_revision=settings.local_tokenizer_revision or "",
+            runtime_config_sha256=settings.local_runtime_config_sha256 or "",
+            api_key=settings.local_inference_key,
+            served_model_alias=settings.local_served_model_alias,
         )
     raise ValueError(f"unknown chat provider: {settings.chat_provider}")
 

@@ -108,6 +108,36 @@ class PromotionRequest(BaseModel):
     stage: str = Field(default="research", pattern="^(research|production)$")
 
 
+class LocalInferenceVerifyRequest(BaseModel):
+    """DIRECTIVE 005 Task 4: local inference endpoint verification.
+
+    The gateway binding tuple comes from the MODEL REGISTRY record (never
+    from the request body); only the endpoint (and optional served-model
+    alias / key for the server) is supplied here. The operator identity is
+    the authenticated platform-admin principal.
+    """
+
+    model_id: str = Field(min_length=3, max_length=64)
+    endpoint: str = Field(min_length=8, max_length=1024)
+    served_model_alias: str | None = Field(default=None, max_length=255)
+    api_key: str = Field(default="", max_length=512)
+
+
+class TrainingExecuteRequest(BaseModel):
+    """DIRECTIVE 005 Task 4: adapter-training execution interface.
+
+    Requests adapter training of a REGISTERED, artifact-hashed model on a
+    REGISTERED dataset with TRAINING rights, pinned by a reproducible plan
+    manifest. Execution is fail-closed: without a configured+verified local
+    training runtime the request is REFUSED and audited - no training is
+    ever claimed without an executed, evidenced job.
+    """
+
+    model_id: str = Field(min_length=3, max_length=64)
+    dataset_id: str = Field(min_length=3, max_length=64)
+    plan: dict[str, str] = Field(default_factory=dict)
+
+
 @router.get("/datasets")
 async def list_datasets(
     _admin: AuthContext = Depends(require_platform_admin),
@@ -684,4 +714,290 @@ async def run_benchmark_route(
         "cases_total": run.cases_total,
         "cases_passed": run.cases_passed,
         "passed": run.passed,
+    }
+
+
+@router.post("/inference/verify")
+async def verify_local_inference(
+    body: LocalInferenceVerifyRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 4: verify a local inference endpoint's served model.
+
+    Builds the local open-weight gateway bound to the MODEL REGISTRY record's
+    identity tuple (runtime identity, version, artifact sha256, tokenizer
+    revision, runtime-config sha256 - all read from the record, never from
+    the request body) and runs the LIVE served-model check against the
+    endpoint (GET /v1/models). The result states exactly what was verified:
+
+      * ``served_model`` - the identity the endpoint reports as loaded
+        (live-verified over HTTP), which must match the bound record;
+      * ``binding`` - the DIRECTIVE 004-A runtime binding verdict between
+        the record and the gateway attestation;
+      * ``verified`` - overall verdict (endpoint reachable + serving the
+        bound identity + binding intact).
+
+    The attempt is audited with the operator identity. No evaluation or
+    production traffic follows from this call alone.
+    """
+    from lightworld_ai.gateway.local import LocalGatewayError, LocalOpenWeightGateway
+    from lightworld_ai.models import AuditEventModel
+    from lightworld_ai.research.binding import verify_runtime_binding
+
+    model = await session.get(ModelRecordModel, body.model_id)
+    if model is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown model: {body.model_id}"
+        )
+    parameters = model.parameters or {}
+    runtime_identity = parameters.get("runtime_identity", "")
+    tokenizer_revision = parameters.get("tokenizer_revision", "")
+    runtime_config_sha256 = parameters.get("runtime_config_sha256", "")
+    missing = [
+        name
+        for name, value in (
+            ("runtime_identity", runtime_identity),
+            ("artifact_sha256", model.artifact_sha256),
+            ("tokenizer_revision", tokenizer_revision),
+            ("runtime_config_sha256", runtime_config_sha256),
+        )
+        if not value
+    ]
+    if missing:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"model {model.model_id} lacks the binding fields required for "
+                f"local inference verification: {', '.join(missing)}"
+            ),
+        )
+
+    gateway = LocalOpenWeightGateway(
+        endpoint=body.endpoint,
+        model_identity=runtime_identity,
+        model_version=model.version,
+        artifact_sha256=model.artifact_sha256,
+        tokenizer_revision=tokenizer_revision,
+        runtime_config_sha256=runtime_config_sha256,
+        api_key=body.api_key,
+        served_model_alias=body.served_model_alias,
+    )
+    outcome: dict[str, object]
+    try:
+        served = await gateway.verify_served_model()
+    except LocalGatewayError as exc:
+        session.add(
+            AuditEventModel(
+                tenant_id=None,
+                actor="inference-verify",
+                action="inference.verify.failed",
+                detail={
+                    "model_id": model.model_id,
+                    "endpoint": body.endpoint,
+                    "operator": admin.email,
+                    "reason": str(exc)[:300],
+                },
+            )
+        )
+        await session.commit()
+        return {
+            "verified": False,
+            "model_id": model.model_id,
+            "endpoint": body.endpoint,
+            "reason": str(exc),
+        }
+    try:
+        verify_runtime_binding(model, gateway.attestation())
+        binding_ok = True
+        binding_reason = ""
+    except BindingError as exc:
+        binding_ok = False
+        binding_reason = str(exc)
+    outcome = {
+        "verified": binding_ok,
+        "model_id": model.model_id,
+        "endpoint": body.endpoint,
+        "served_model": served,
+        "binding_tuple": gateway.binding_tuple(),
+        "attestation": {
+            "identity": gateway.attestation().identity,
+            "implementation_sha256": gateway.attestation().implementation_sha256,
+            "kind": gateway.attestation().kind,
+            "version": gateway.attestation().version,
+            "tokenizer": gateway.attestation().tokenizer,
+        },
+        "binding_ok": binding_ok,
+        "binding_reason": binding_reason,
+    }
+    session.add(
+        AuditEventModel(
+            tenant_id=None,
+            actor="inference-verify",
+            action="inference.verify.checked",
+            detail={
+                "model_id": model.model_id,
+                "endpoint": body.endpoint,
+                "served_model": served,
+                "verified": binding_ok,
+                "operator": admin.email,
+            },
+        )
+    )
+    await session.commit()
+    return outcome
+
+
+@router.post("/training/execute")
+async def execute_training(
+    body: TrainingExecuteRequest,
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 4: adapter-training execution interface (fail-closed).
+
+    Validates the full binding chain (model record with valid artifact hash,
+    dataset record with TRAINING rights, reproducible plan manifest) and then:
+
+      * with NO verified local training runtime configured (the default and
+        current state) the request is REFUSED with a code, the refusal is
+        audited, and no training is claimed - no GPU is activated, no job
+        is started;
+      * with a configured local training runtime the plan manifest is
+        SUBMITTED to it and the submission is recorded; only an actual
+        completed, evidenced job (checkpoint artifacts + metrics) recorded
+        by the training runtime would ever constitute evidence of training.
+
+    ChatGPT's Lumi Lab offline research tools remain untouched and continue
+    to run in CI (research/lumi_lab/v1).
+    """
+    import httpx
+
+    from lightworld_ai.models import AuditEventModel
+
+    model = await session.get(ModelRecordModel, body.model_id)
+    if model is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown model: {body.model_id}"
+        )
+    dataset = await session.get(DatasetModel, body.dataset_id)
+    if dataset is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown dataset: {body.dataset_id}"
+        )
+    if "training" not in (dataset.permitted_uses or []):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"dataset {dataset.dataset_id} does not permit training use; "
+                "adapter training is refused"
+            ),
+        )
+    if not body.plan:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="a reproducible training plan manifest is required",
+        )
+    # The model must carry a well-formed artifact hash (training binds to it).
+    from lightworld_ai.research.binding import _HEX64
+
+    if not _HEX64.match(model.artifact_sha256 or ""):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"model {model.model_id} has no valid artifact hash; adapter "
+                "training is refused"
+            ),
+        )
+
+    training_url = request.app.state.settings.local_training_url
+    if not training_url:
+        session.add(
+            AuditEventModel(
+                tenant_id=None,
+                actor="training-execute",
+                action="training.execute.refused",
+                detail={
+                    "model_id": model.model_id,
+                    "dataset_id": dataset.dataset_id,
+                    "operator": admin.email,
+                    "reason": "no verified local training runtime configured",
+                },
+            )
+        )
+        await session.commit()
+        return {
+            "status": "refused",
+            "code": "no_local_training_runtime",
+            "model_id": model.model_id,
+            "dataset_id": dataset.dataset_id,
+            "detail": (
+                "No verified local training runtime is configured "
+                "(LIGHTWORLD_LOCAL_TRAINING_URL); adapter training is refused "
+                "and none has been performed. No training claim is made."
+            ),
+        }
+
+    # A training runtime is configured: submit the plan manifest.
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                f"{training_url.rstrip('/')}/jobs",
+                json={
+                    "model_id": model.model_id,
+                    "model_artifact_sha256": model.artifact_sha256,
+                    "dataset_id": dataset.dataset_id,
+                    "dataset_version": dataset.version,
+                    "plan": body.plan,
+                    "requested_by": admin.email,
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        session.add(
+            AuditEventModel(
+                tenant_id=None,
+                actor="training-execute",
+                action="training.execute.submit_failed",
+                detail={
+                    "model_id": model.model_id,
+                    "dataset_id": dataset.dataset_id,
+                    "operator": admin.email,
+                    "reason": str(exc)[:300],
+                },
+            )
+        )
+        await session.commit()
+        return {
+            "status": "submit_failed",
+            "model_id": model.model_id,
+            "dataset_id": dataset.dataset_id,
+            "detail": f"the training runtime could not be reached: {exc}",
+        }
+    session.add(
+        AuditEventModel(
+            tenant_id=None,
+            actor="training-execute",
+            action="training.execute.submitted",
+            detail={
+                "model_id": model.model_id,
+                "dataset_id": dataset.dataset_id,
+                "operator": admin.email,
+                "job": payload.get("job_id", ""),
+            },
+        )
+    )
+    await session.commit()
+    return {
+        "status": "submitted",
+        "model_id": model.model_id,
+        "dataset_id": dataset.dataset_id,
+        "job": payload,
+        "detail": (
+            "The plan manifest was submitted to the local training runtime. "
+            "Training is only evidenced by a completed job with recorded "
+            "checkpoint artifacts and metrics; no training claim is made here."
+        ),
     }
