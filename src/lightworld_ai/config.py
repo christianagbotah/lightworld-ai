@@ -121,6 +121,12 @@ class Settings(BaseSettings):
     # completing the verification checklist in docs/THREAT_MODEL.md.
     external_inference_verified: bool = Field(default=False)
 
+    # DIRECTIVE 007 Task 4: external research web discovery. The
+    # approved-registry adapter is always real; an external search provider
+    # requires the URL AND operator verification (fail-closed), otherwise
+    # the interface refuses honestly and fabricates nothing.
+    research_web_search_url: str | None = None
+    research_web_search_verified: bool = Field(default=False)
     # DIRECTIVE 007 Task 3: Lumi Code sandboxed execution. The platform
     # NEVER runs tenant code in its own process. Execution forwards to an
     # EXTERNAL operator-operated sandbox only when the URL is configured

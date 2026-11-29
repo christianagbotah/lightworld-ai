@@ -95,13 +95,17 @@ def _research_availability() -> WorkspaceDescriptor:
     return WorkspaceDescriptor(
         id="research",
         name="Lumi Research",
-        tagline="Rights-cleared datasets, reproducible evaluation runs and promotion gates.",
+        tagline="Research sessions, evidence workflow and deterministic reports.",
         availability=Availability.PARTIAL,
         availability_label=(
-            "Available: dataset registry, evaluation-run persistence with full "
-            "research-integrity binding, LumiBench-GH item workflow and model "
-            "promotion gates. Not yet available: hosted long-running research "
-            "execution."
+            "Available: research sessions and collections, approved-registry "
+            "source discovery (deterministic), source credibility metadata, "
+            "citation formatting, evidence comparison with conflict "
+            "detection, report assembly and markdown export. External web "
+            "discovery is an interface that refuses honestly until a "
+            "verified search provider is configured - references are never "
+            "fabricated. Not yet available: hosted long-running research "
+            "execution and model-written report prose."
         ),
     )
 

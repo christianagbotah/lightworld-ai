@@ -627,3 +627,134 @@ class CodeFileRevisionModel(Base):
     revision: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchSessionModel(Base):
+    """DIRECTIVE 007 Task 4: tenant research workflow sessions.
+
+    A session organizes discovery, credibility assessment, citations,
+    evidence comparison and report export. Reports are assembled
+    DETERMINISTICALLY from the session's evidence inventory plus
+    operator-supplied section text - no model prose is ever fabricated.
+    """
+
+    __tablename__ = "research_sessions"
+    __table_args__ = (Index("ix_rsessions_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(255))
+    topic: Mapped[str] = mapped_column(String(512), default="")
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active/archived
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ResearchCollectionModel(Base):
+    """A named collection of session sources (e.g. one evidence set)."""
+
+    __tablename__ = "research_collections"
+    __table_args__ = (Index("ix_rcollections_tenant", "tenant_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(String(512), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchSourceModel(Base):
+    """One discovered/recorded source with credibility and freshness metadata.
+
+    Credibility is structured (tier + verification + notes), never a model
+    opinion. Freshness is computed from ``retrieved_at`` at read time.
+    """
+
+    __tablename__ = "research_sources"
+    __table_args__ = (
+        Index("ix_rsources_tenant", "tenant_id"),
+        Index("ix_rsources_session", "session_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    collection_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("research_collections.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    url: Mapped[str] = mapped_column(String(1024), default="")
+    title: Mapped[str] = mapped_column(String(255))
+    publisher: Mapped[str] = mapped_column(String(255), default="")
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    source_type: Mapped[str] = mapped_column(String(24), default="web")
+    # primary | secondary | unverified
+    credibility_tier: Mapped[str] = mapped_column(String(16), default="unverified")
+    credibility_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    credibility_notes: Mapped[str] = mapped_column(String(512), default="")
+    license_reference: Mapped[str] = mapped_column(String(255), default="")
+    discovery_adapter: Mapped[str] = mapped_column(String(64), default="manual")
+    # NB: attribute avoids the reserved `metadata` Declarative name; the DB
+    # column is still "metadata" (see 0010_research_workflow.py).
+    source_metadata: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
+
+
+class ResearchCitationModel(Base):
+    """A formatted citation bound to a session source (deterministic style)."""
+
+    __tablename__ = "research_citations"
+    __table_args__ = (Index("ix_rcitations_session", "session_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    source_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sources.id", ondelete="CASCADE")
+    )
+    citation_key: Mapped[str] = mapped_column(String(32))
+    style: Mapped[str] = mapped_column(String(24), default="apa-like-v1")
+    formatted: Mapped[str] = mapped_column(String(1024))
+    excerpt: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResearchReportModel(Base):
+    """An assembled research report (deterministic inventory + operator text)."""
+
+    __tablename__ = "research_reports"
+    __table_args__ = (Index("ix_rreports_session", "session_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    sections: Mapped[list] = mapped_column(JSON, default=list)
+    evidence_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
