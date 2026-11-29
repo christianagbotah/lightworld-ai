@@ -9,3 +9,9 @@
 - [ ] Train Lightworld adapter only after permission-reviewed dataset and verified baseline.
 - [ ] Integrate research assets with app P1 after security review; no changes to Z.ai branches.
 - [ ] CI independent verification remains pending (GitHub budget); no production release.
+
+## Baseline preparation follow-up
+- [x] Offline local snapshot verification and text baseline runner, strict exact-match evaluation and run identity metadata.
+- [x] Preliminary license screen of three specific Ghanaian language datasets (two commercial-use denials; one pending rights/quality review).
+- [ ] Run genuine upstream weights: isolated execution environment has no Hugging Face DNS access, Transformers or cached weights; do not run model workloads on shared production VPS.
+- [ ] Add separate multimodal Qwen3.5 adapter and environment lock after compatible runtime verification.
