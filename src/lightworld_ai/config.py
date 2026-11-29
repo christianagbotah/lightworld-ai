@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     # completing the verification checklist in docs/THREAT_MODEL.md.
     external_inference_verified: bool = Field(default=False)
 
+    # DIRECTIVE 004-B: production model promotion stays DISABLED until
+    # genuine model weights have been independently evaluated against
+    # verified held-out benchmarks. Fail-closed: even a fully passing,
+    # verified-scope evaluation cannot promote to production while this is
+    # false. Enabling it requires the independent verification evidence
+    # described in docs/THREAT_MODEL.md and docs/EXECUTION_BACKLOG.md.
+    production_promotion_enabled: bool = Field(default=False)
+
     chat_rate_limit_per_minute: int = Field(default=20, ge=1)
 
     cors_origins: str = Field(default=",".join(DEFAULT_CORS_ORIGINS))

@@ -2,9 +2,10 @@
 
 P1-A research integrity invariants (fail-closed):
 
-  * Evaluation results are bound to the exact model identifier, immutable
-    model artifact hash, model version, dataset id/version/hash, benchmark
-    version and execution configuration (see research.evaluation).
+  * Evaluation results are bound to the RUNTIME-ATTESTED identity of what
+    actually executed, the exact model identifier, immutable artifact hash,
+    model version, dataset id/version/hash, benchmark version AND benchmark
+    content hash (see research.binding / research.evaluation).
   * A model can NEVER use another model's evaluation results for promotion:
     the eval run's model binding must match the model being promoted, and the
     artifact hash must match the registry record at promotion time.
@@ -12,8 +13,15 @@ P1-A research integrity invariants (fail-closed):
     the intended use.
   * Research-stage approval and production promotion are separate decisions.
   * Synthetic benchmark results alone can NEVER qualify a model for
-    production deployment: production promotion requires evidence from a
-    non-synthetic (verified) dataset.
+    production deployment: production requires a verified (non-synthetic)
+    dataset AND a verified-only benchmark scope.
+  * DIRECTIVE 004-B: production promotion is DISABLED (settings flag,
+    default false) until genuine model weights have been independently
+    evaluated against verified held-out benchmarks. Every dataset's
+    version/hash/status/rights are RE-CHECKED at decision time.
+  * An INVALID promotion attempt (run bound to another model, stale or
+    missing artifact hash, unknown dataset) is recorded as rejected but NEVER
+    mutates the legitimate model's status.
   * Both accepted and rejected promotion decisions are persisted.
   * Model and dataset lifecycle transitions are audited.
 """
@@ -44,6 +52,26 @@ PRODUCTION_GATES: dict[str, float] = {
     "citation_accuracy": 0.90,
     "abstention_accuracy": 0.95,
     "determinism": 1.00,
+}
+
+# DIRECTIVE 004-B: explicit typed metrics schema per benchmark. LumiBench
+# stores NESTED metrics (overall / synthetic / verified / per_domain); the
+# gate evaluator consumes a typed flat numeric view and never casts nested
+# dicts to float. Missing keys count as 0.0 (fail-closed), non-numeric
+# entries are reported as violations, and no exception can escape the gate.
+BENCHMARK_METRIC_KEYS: dict[str, set[str]] = {
+    "ghana-synthetic-v1": {
+        "grounded_accuracy",
+        "citation_accuracy",
+        "abstention_accuracy",
+        "determinism",
+    },
+    "lumibench-gh": {"accuracy"},
+}
+
+LUMIBENCH_METRICS_THRESHOLDS: dict[str, dict[str, float]] = {
+    "research": {"accuracy": 0.90},
+    "production": {"accuracy": 0.95},
 }
 
 _VALID_WEIGHTS_SOURCES = {
@@ -155,6 +183,13 @@ async def record_experiment(
     dataset = await session.get(DatasetModel, dataset_id)
     if dataset is None:
         raise LookupError(f"unknown dataset: {dataset_id}")
+    # DIRECTIVE 004-B: lifecycle permission check - a deprecated dataset can
+    # no longer back new experiment manifests.
+    if dataset.status != "registered":
+        raise ValueError(
+            f"dataset {dataset_id} is not live (status: {dataset.status}); "
+            "experiments are refused on non-live datasets"
+        )
     if dataset.version != dataset_version:
         raise ValueError(
             f"dataset version mismatch: {dataset_id} is at {dataset.version}, "
@@ -181,19 +216,68 @@ async def record_experiment(
     return experiment
 
 
+def gate_metrics_for_run(run: EvalRunModel, *, subset: str | None = None) -> dict[str, float]:
+    """Typed flat numeric metric view for a run (DIRECTIVE 004-B).
+
+    ghana-synthetic-v1 metrics are flat; LumiBench metrics are nested, so
+    the view projects ``overall`` (research) or ``verified`` (production -
+    a synthetic-only subset can never qualify production). Only real numbers
+    pass through; nothing is ever cast from a non-numeric value.
+    """
+    raw = run.metrics or {}
+    if run.benchmark == "lumibench-gh":
+        if subset == "verified":
+            base = raw.get("verified") or {}
+        else:
+            base = raw.get("overall") or {}
+        # Typed schema: only the declared gate metric keys pass through;
+        # bookkeeping counters (cases/passed) are never gate metrics.
+        allowed = BENCHMARK_METRIC_KEYS.get("lumibench-gh", set())
+    else:
+        base = raw
+        allowed = None
+    view: dict[str, float] = {}
+    if not isinstance(base, dict):
+        return view
+    for key, value in base.items():
+        if allowed is not None and key not in allowed:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        view[str(key)] = float(value)
+    return view
+
+
+def gate_thresholds_for_run(run: EvalRunModel, stage: str) -> dict[str, float]:
+    """Thresholds appropriate to the run's benchmark (typed schema)."""
+    if run.benchmark == "lumibench-gh":
+        return dict(LUMIBENCH_METRICS_THRESHOLDS[stage])  # type: ignore[typeddict-item]
+    return dict(DEFAULT_GATES if stage == "research" else PRODUCTION_GATES)
+
+
 def evaluate_gates(
     metrics: dict[str, float], gates: dict[str, float] | None = None
 ) -> tuple[bool, list[str], dict[str, object]]:
-    """Evaluate promotion gates against recorded metrics. Fail-closed."""
+    """Evaluate promotion gates against recorded metrics. Fail-closed.
+
+    DIRECTIVE 004-B: typed metrics only. Missing metric keys count as 0.0
+    with an explicit reason; keys not in the gate schema are reported so
+    no unrecognized metric can ever silently pass.
+    """
     thresholds = gates or DEFAULT_GATES
     reasons: list[str] = []
     gate_detail: dict[str, object] = {}
     for key, threshold in thresholds.items():
-        value = float(metrics.get(key, 0.0))
-        passed = value >= threshold
-        gate_detail[key] = {"value": value, "threshold": threshold, "passed": passed}
+        value = metrics.get(key, 0.0)
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            reasons.append(f"gate {key}: non-numeric or missing metric value")
+            gate_detail[key] = {"value": None, "threshold": threshold, "passed": False}
+            continue
+        numeric = float(value)
+        passed = numeric >= threshold
+        gate_detail[key] = {"value": numeric, "threshold": threshold, "passed": passed}
         if not passed:
-            reasons.append(f"gate {key}: {value:.4f} < {threshold:.4f}")
+            reasons.append(f"gate {key}: {numeric:.4f} < {threshold:.4f}")
     for key in metrics:
         if key not in thresholds:
             reasons.append(f"unrecognized metric in run: {key}")
@@ -209,6 +293,7 @@ async def request_promotion(
     actor: str,
     stage: str = "research",
     gates: dict[str, float] | None = None,
+    production_promotion_enabled: bool = False,
 ) -> PromotionDecisionModel:
     """Apply promotion gates to a persisted, bound evaluation run.
 
@@ -218,12 +303,20 @@ async def request_promotion(
       * the run's model artifact hash must match the current registry record
         (a stale or mismatched artifact cannot be promoted);
       * the run must have passed all benchmark cases;
-      * production promotion additionally requires the run to be bound to a
-        NON-SYNTHETIC dataset: synthetic benchmark results alone can never
-        qualify a model for commercial deployment.
+      * the run's benchmark scope and dataset are RE-CHECKED at decision
+        time: synthetic-only or mixed benchmark scopes, synthetic datasets,
+        non-live datasets and changed dataset hashes all fail closed;
+      * production promotion requires the platform flag
+        ``production_promotion_enabled`` (DIRECTIVE 004-B, default false:
+        genuine weights must be independently evaluated against verified
+        held-out benchmarks first), a verified (non-synthetic) dataset AND a
+        verified-only benchmark scope - synthetic evidence alone can never
+        qualify a model for production.
 
     Both accepted and rejected decisions are persisted with reasons; every
-    decision is audit-logged.
+    decision is audit-logged. An INVALID attempt (run bound to another model,
+    stale/missing artifact hash, unknown dataset) is recorded as rejected but
+    NEVER mutates the legitimate model's status.
     """
     if stage not in {"research", "production"}:
         raise ValueError(f"unknown stage: {stage}")
@@ -235,40 +328,73 @@ async def request_promotion(
         raise LookupError(f"unknown evaluation run: {eval_run_id}")
 
     reasons: list[str] = []
+    binding_valid = True
+    if model.status == "retired":
+        reasons.append(f"model {model_id} is retired; promotion is refused")
+        binding_valid = False
     if run.model_id != model_id:
         reasons.append(
             f"evaluation run belongs to model '{run.model_id}', not '{model_id}'"
         )
+        binding_valid = False
     if run.model_artifact_sha256 != model.artifact_sha256:
         reasons.append(
             "evaluation run artifact hash does not match the model record "
             f"(run: {run.model_artifact_sha256 or '<none>'}, "
             f"record: {model.artifact_sha256 or '<none>'})"
         )
+        binding_valid = False
     if not run.passed:
         reasons.append("evaluation run did not pass all benchmark cases")
 
-    thresholds = gates or (PRODUCTION_GATES if stage == "production" else DEFAULT_GATES)
-    _gate_ok, gate_reasons, gate_detail = evaluate_gates(dict(run.metrics or {}), thresholds)
+    thresholds = gates or gate_thresholds_for_run(run, stage)
+    metrics_view = gate_metrics_for_run(run, subset="verified" if stage == "production" else None)
+    _gate_ok, gate_reasons, gate_detail = evaluate_gates(metrics_view, thresholds)
     reasons.extend(gate_reasons)
 
+    # DIRECTIVE 004-B production qualification, re-checked at decision time.
+    production_platform_refused = False
     if stage == "production":
+        if not production_promotion_enabled:
+            production_platform_refused = True
+            reasons.insert(
+                0,
+                "production promotion is disabled: genuine model weights must be "
+                "independently evaluated against verified held-out benchmarks "
+                "before any production promotion (settings flag, fail-closed)",
+            )
+        scope = str((run.execution_config or {}).get("benchmark_scope", "") or "")
+        if scope != "verified-only":
+            reasons.append(
+                f"benchmark scope is '{scope or '<unrecorded>'}': only a "
+                "verified-only benchmark can support production promotion"
+            )
         if not run.dataset_id:
             reasons.append("production promotion requires a dataset-bound evaluation run")
         else:
             dataset = await session.get(DatasetModel, run.dataset_id)
             if dataset is None:
                 reasons.append(f"bound dataset not found: {run.dataset_id}")
-            elif dataset.synthetic:
-                reasons.append(
-                    "synthetic benchmark results alone can never qualify a model "
-                    "for production deployment (fail-closed)"
-                )
+                binding_valid = False
+            else:
+                if dataset.status != "registered":
+                    reasons.append(
+                        f"bound dataset {dataset.dataset_id} is not live "
+                        f"(status: {dataset.status})"
+                    )
+                if dataset.synthetic:
+                    reasons.append(
+                        "synthetic benchmark results alone can never qualify a "
+                        "model for production deployment (fail-closed)"
+                    )
+                if run.dataset_sha256 and dataset.artifact_sha256 != run.dataset_sha256:
+                    reasons.append(
+                        "bound dataset hash changed since the evaluation run "
+                        "(re-check at decision time failed)"
+                    )
+                    binding_valid = False
 
     decision = "promoted" if not reasons else "rejected"
-    status_map = {"research": ("research-approved", "research-rejected"),
-                  "production": ("promoted", "rejected")}
-    new_status = status_map[stage][0 if decision == "promoted" else 1]
 
     record = PromotionDecisionModel(
         model_id=model_id,
@@ -280,7 +406,21 @@ async def request_promotion(
         decided_by=reviewer,
     )
     session.add(record)
-    model.status = new_status
+
+    # Status mutation ONLY for binding-valid decisions about THIS model:
+    # an unrelated or invalid attempt (cross-model run, stale artifact, gone
+    # dataset) can never change a legitimate model's status, and a
+    # platform-level refusal (production disabled) does not either.
+    if decision == "promoted":
+        model.status = "promoted" if stage == "production" else "research-approved"
+    elif (
+        binding_valid
+        and not production_platform_refused
+        and stage == "research"
+        and model.status in {"registered"}
+    ):
+        model.status = "research-rejected"
+
     session.add(model)
     session.add(
         AuditEventModel(
@@ -293,6 +433,7 @@ async def request_promotion(
                 "decision": decision,
                 "reviewer": reviewer,
                 "reasons": reasons,
+                "binding_valid": binding_valid,
             },
         )
     )

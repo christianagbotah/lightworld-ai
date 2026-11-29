@@ -392,14 +392,18 @@ async def run_eval(
 @router.post("/promotions")
 async def create_promotion(
     body: PromotionRequest,
+    request: Request,
     admin: AuthContext = Depends(require_platform_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     """Promotion gate: research-stage or production-stage decisions.
 
     The reviewer identity recorded is the authenticated platform-admin
-    principal. Synthetic benchmark results alone can never qualify a model
-    for production deployment (fail-closed inside request_promotion).
+    principal. DIRECTIVE 004-B: production promotion additionally requires
+    the platform ``production_promotion_enabled`` flag (fail-closed default
+    false), a verified-only benchmark scope and a verified dataset; all
+    scope/hash/status/rights re-checks happen inside request_promotion at
+    decision time.
     """
     try:
         record = await request_promotion(
@@ -409,6 +413,9 @@ async def create_promotion(
             reviewer=admin.email,
             actor=admin.email,
             stage=body.stage,
+            production_promotion_enabled=(
+                request.app.state.settings.production_promotion_enabled
+            ),
         )
     except (ValueError, LookupError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

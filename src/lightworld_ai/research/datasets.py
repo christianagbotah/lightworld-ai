@@ -5,8 +5,15 @@ Rights-cleared dataset artifacts. Fail-closed rules:
     that permits TRAINING through the canonical SourceApproval contract -
     synthetic fixtures only permit retrieval, so no training dataset can be
     created from them;
-  * integrity is content-addressed: every item is hashed (sha256) and the
-    manifest as a whole carries an artifact hash.
+  * DIRECTIVE 004-B: verified (non-synthetic) eligibility is DERIVED from an
+    APPROVED NON-SYNTHETIC source - never from a caller-supplied flag. A
+    dataset registered with synthetic=False must link an approved, real
+    (non-synthetic) source; since none exists yet, such registration is
+    honestly refused;
+  * DIRECTIVE 004-B: dataset versions are IMMUTABLE - a dataset_id can
+    never be re-registered at another version (new version = new dataset_id
+    with provenance linkage). Registered manifests are content-addressed
+    (per-item sha256 + artifact hash).
 """
 from __future__ import annotations
 
@@ -55,16 +62,22 @@ async def register_dataset(
 ) -> DatasetModel:
     """Register a versioned dataset artifact manifest (P1-002).
 
-    ``synthetic`` (default True) marks development fixtures; datasets built
-    from verified, reviewed sources must declare synthetic=False explicitly
-    - only those can ever support production promotion (P1-A fail-closed).
+    ``synthetic`` (default True) marks development fixtures; DIRECTIVE
+    004-B: a non-synthetic (verified) dataset can ONLY be registered when it
+    links an APPROVED NON-SYNTHETIC source in provenance - the eligibility
+    is derived from the source registry, never from the caller's flag.
+    Only verified datasets can ever support production promotion.
     """
     invalid = [u for u in permitted_uses if u not in _ALLOWED_USES]
     if invalid:
         raise ValueError(f"unknown uses: {invalid}")
     existing = await session.get(DatasetModel, dataset_id)
-    if existing is not None and existing.version == version:
-        raise ValueError(f"dataset already registered at this version: {dataset_id}@{version}")
+    if existing is not None:
+        raise ValueError(
+            f"dataset_id already registered: {dataset_id}. Dataset versions "
+            "are immutable (DIRECTIVE 004-B): register a NEW dataset_id for "
+            "a new version (for example 'name-v2' with provenance linkage)"
+        )
     if not items:
         raise ValueError("dataset must contain at least one item")
 
@@ -90,6 +103,25 @@ async def register_dataset(
         if not approval.permits(Use.TRAINING):
             raise ValueError(
                 f"linked source does not permit TRAINING (fail-closed): {source_row.source_id}"
+            )
+
+    if not synthetic:
+        # DIRECTIVE 004-B: verified eligibility is DERIVED from an approved
+        # non-synthetic source, never from the caller's flag.
+        if source_row is None:
+            raise ValueError(
+                "non-synthetic (verified) datasets require provenance.source_id "
+                "linked to an approved non-synthetic source (fail-closed)"
+            )
+        if source_row.status != "approved":
+            raise ValueError(
+                f"linked source {source_row.source_id} is not approved "
+                f"(status: {source_row.status}); verified dataset refused"
+            )
+        if source_row.synthetic:
+            raise ValueError(
+                f"linked source {source_row.source_id} is synthetic; a synthetic "
+                "source can never verify a non-synthetic dataset (fail-closed)"
             )
 
     model = DatasetModel(
