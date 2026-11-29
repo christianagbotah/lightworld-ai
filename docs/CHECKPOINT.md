@@ -68,3 +68,96 @@ Evidence: 68 tests passing (13 new research tests), mypy clean (30 files),
 ruff clean, canonical unittest OK. Honest limits: benchmark measures
 pipeline behaviour on synthetic fixtures only; no verified Ghanaian data; no
 training performed; no GPU/paid services touched.
+
+## 2026-11-29 (DIRECTIVE 003) - review corrections, LumiBench-GH, training infrastructure
+
+ChatGPT's independent engineering review (PR #2) withheld merge approval
+pending P0-A/P0-B/P0-C corrections. All corrections were implemented on the
+P0 branch, the P1 branch was rebased onto the corrected P0, and the research
+foundation was extended with P1-A research integrity, P1-B LumiBench-GH and
+P1-C training infrastructure.
+
+P0-A (security corrections; commit "fix(security,chat): P0-A/P0-B/P0-C
+corrections from independent review"):
+- three-tier role hierarchy (member / tenant owner-admin / platform_admin),
+  strictly separated; public registration creates exactly one tenant owner
+  and can never grant platform administration (assert_assignable_role guard)
+- explicit platform-admin provisioning: audited endpoint requiring an
+  existing platform admin + scripts/provision_platform_admin.py out-of-band
+  bootstrap; roles are read from the database user row, never from JWT claims
+- global knowledge-source approval, research management and the global audit
+  trail are platform-admin only; tenant admins reach their OWN tenant
+  records only (/admin/tenant/users, /admin/tenant/audit)
+- reviewer identity always derived from the authenticated principal; the
+  reviewer field was removed from every request schema
+- 30+ negative security tests: multi-tenant isolation, forged-token role and
+  tenant escalation, provisioning abuse, body-identity injection attempts
+
+P0-B (streaming reliability): the assistant message is committed BEFORE the
+done event (persistence failure -> generic error event, no done, no row);
+GuardedStreamingResponse closes the SSE generator deterministically on
+client disconnect, records an interrupted marker message (interrupted=True,
+grounded=False) and a chat.interrupted audit event; no internal exception
+details reach clients; history now uses the LATEST 20 messages; regression
+tests cover persistence failure, provider contract violations, disconnect,
+parallel streams within/across tenants and the history window.
+
+P0-C (grounding/citation integrity): citation_guard.py computes the final
+grounded verdict from verbatim evidence support, never from context
+presence; citation identifiers are validated against approved retrieved
+passages (metadata + excerpt provenance); citation frames are buffered and
+only guard-validated citations are emitted; synthetic material carries the
+mandatory caution sentence for every provider; external inference is
+disabled until independently verified (external_inference_verified flag,
+fail-closed in config and provider registry); prompt-injection resistance
+tested (injected citations, instruction payloads, label stripping).
+
+P1-A (research integrity): evaluation runs bind to the exact model id +
+immutable artifact hash + version, dataset id/version/hash, benchmark
+version and execution config; cross-model promotion and stale-artifact
+promotion are refused; research-stage approval is separate from production
+promotion and synthetic-only evidence can NEVER qualify a model for
+production; both accepted and rejected decisions persist; model/dataset
+lifecycle auditing; experiments verify dataset existence, exact version and
+permitted usage.
+
+P1-B (LumiBench-GH): modular 19-domain Ghana benchmark with versioned,
+provenance-tracked, difficulty-graded items, an explicit review workflow
+(reviewer identity from the principal), deterministic scoring and per-domain
+metrics aggregated separately for synthetic vs verified items; verified
+item registration is honestly refused until a verified source exists; no
+authoritative answers fabricated and no Ghanaian expert validation claimed.
+
+P1-C (training infrastructure): reproducible training plans (LoRA/QLoRA
+configs, hyperparameters, tokenization, manifest hashes), formula-based GPU
+memory estimates (labelled as estimates), content-addressed checkpoint
+manifests with retention policy, honest model cards, quantization/inference
+export configs and a validation CLI. NOT ACTIVATED: no GPU touched, no
+training performed, no claims otherwise.
+
+Quality gates actually executed for this checkpoint (scripts/verify_all.sh,
+no GitHub Actions minutes used - CI remains blocked by the account budget
+restriction):
+- pytest (all suites): **173 passed** (169 unit/API/security/reliability/
+  research/lumibench/training tests + 4 real-PostgreSQL integration tests)
+- real-PostgreSQL integration incl. Alembic up/down reversibility over the
+  full 0001->0005 migration chain: PASS
+- frontend: tsc --noEmit clean, eslint clean, production build (next build)
+  SUCCEEDS (routes prerendered)
+- pip-audit --strict -r requirements.txt: no known vulnerabilities
+- ruff: clean; mypy: clean (50 source files)
+
+Honest limits: still no verified Ghanaian data ingested; every corpus
+artifact remains a labelled synthetic fixture; no model trained; no GPU or
+paid service touched; external inference disabled pending independent
+verification; push to GitHub requires credentials not present in this
+environment (see below).
+
+Push status: `git push` to
+https://github.com/christianagbotah/lightworld-ai.git requires
+authentication credentials that are NOT present in this sandbox (anonymous
+`git ls-remote` is refused: "could not read Username for
+'https://github.com'"). Both corrected branches exist locally with full
+history; the complete work is preserved in a Git bundle (all branches) plus
+source archives under the download directory, and the branches are ready to
+push the moment credentials are provided.

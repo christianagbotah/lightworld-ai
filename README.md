@@ -7,7 +7,10 @@ This repository now contains the engineering foundation **and** the first
 end-to-end grounded-chat vertical slice (FastAPI authoritative backend,
 PostgreSQL schema + Alembic migrations, provider-independent model gateway,
 permission-checked Ghana knowledge engine with clearly-labelled synthetic
-fixtures, and a responsive Next.js chat workspace).
+fixtures, and a responsive Next.js chat workspace), plus the post-review
+research foundation: bound evaluation runs with full research-integrity
+binding, LumiBench-GH (the Ghana-specific 19-domain benchmark framework) and
+a reproducible, explicitly-not-activated training infrastructure.
 
 ## Status (honest)
 
@@ -22,6 +25,21 @@ fixtures, and a responsive Next.js chat workspace).
   **synthetic fixtures only**; every fixture is explicitly labelled and can
   never be presented as verified Ghanaian data. Verified sources enter only
   through the reviewed approval workflow (P1-001/P1-002).
+- Security model (post-review): platform administrators, tenant owners and
+  ordinary members are strictly separated; public registration can never
+  grant platform administration; reviewer identity always derives from the
+  authenticated principal; global records are platform-personnel only.
+- Research integrity: evaluation runs bind to the exact model identifier,
+  immutable artifact hash and version, dataset id/version/hash, benchmark
+  version and execution configuration; synthetic-only evidence can never
+  qualify a model for production deployment.
+- LumiBench-GH: Lightworld's Ghana-specific benchmark covering 19 domains
+  with versioned, provenance-tracked items and deterministic scoring;
+  synthetic and verified items are strictly separated (docs/LUMIBENCH.md).
+- Training infrastructure: reproducible, provider-independent plans (LoRA/
+  QLoRA, memory estimation, checkpoints, model cards, quantization export) -
+  **not activated**: no GPU has been used and no training has been performed
+  (docs/TRAINING_INFRASTRUCTURE.md).
 - No model has been trained. No production deployment exists. No paid
   external API is used. Nothing here should be read as a trained-model claim.
 

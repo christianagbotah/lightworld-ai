@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "next build"
   },
   "dependencies": {
     "next": "^15.3.0",
