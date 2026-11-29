@@ -817,3 +817,83 @@ class MediaAssetModel(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentTaskModel(Base):
+    """DIRECTIVE 007 Task 7: agent orchestration task with a persisted plan.
+
+    Tasks never run autonomously: every step carries an explicit permission
+    class, consequential steps REQUIRE a recorded human approval from a
+    DIFFERENT operator than the submitter (separation of duties), and the
+    engine refuses to advance a cancelled or over-budget task.
+    """
+
+    __tablename__ = "agent_tasks"
+    __table_args__ = (Index("ix_agent_tasks_tenant", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(24), default="planning")
+    # planning | awaiting-approval | running | completed | cancelled | failed
+    current_step: Mapped[int] = mapped_column(Integer, default=0)
+    budget: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str] = mapped_column(String(512), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class AgentStepModel(Base):
+    """One planned step: a tool call with params, state and result."""
+
+    __tablename__ = "agent_steps"
+    __table_args__ = (Index("ix_agent_steps_task", "task_id", "ordinal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_tasks.id", ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    tool: Mapped[str] = mapped_column(String(64))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(24), default="pending")
+    # pending | approval-required | approved | running | succeeded | failed | skipped
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    validation: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class AgentApprovalModel(Base):
+    """Human approval for one consequential step (separation of duties)."""
+
+    __tablename__ = "agent_approvals"
+    __table_args__ = (Index("ix_agent_approvals_task", "task_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_tasks.id", ondelete="CASCADE"), index=True
+    )
+    step_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("agent_steps.id", ondelete="CASCADE")
+    )
+    requested_by: Mapped[str] = mapped_column(String(36))
+    granted_by: Mapped[str] = mapped_column(String(36), default="")
+    granted: Mapped[bool] = mapped_column(Boolean, default=False)
+    scope: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    granted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

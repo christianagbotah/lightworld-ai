@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from lightworld_ai.api import (
     routes_admin,
+    routes_agents,
     routes_auth,
     routes_billing,
     routes_chat,
@@ -185,5 +186,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_languages.router, prefix=API_PREFIX)
     app.include_router(routes_code.router, prefix=API_PREFIX)
     app.include_router(routes_media.router, prefix=API_PREFIX)
+    app.include_router(routes_agents.router, prefix=API_PREFIX)
 
     return app
