@@ -44,7 +44,7 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,6 +56,7 @@ from lightworld_ai.api.deps import (
 )
 from lightworld_ai.api.routes_sessions import _get_owned_session
 from lightworld_ai.api.schemas import ChatRequest
+from lightworld_ai.billing.service import enforce_chat_quota, meter
 from lightworld_ai.citation_guard import enforce as enforce_citation_guard
 from lightworld_ai.gateway.base import (
     ChatProvider,
@@ -232,6 +233,15 @@ async def chat(
 ) -> StreamingResponse:
     chat_session = await _get_owned_session(body.session_id, user, session)
 
+    # DIRECTIVE 005 Task 5: quota enforcement BEFORE the message is metered
+    # or processed - a quota breach never consumes or streams a message.
+    try:
+        await enforce_chat_quota(session, user.tenant_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+
     # P0-B correction: retrieve the LATEST conversation messages (newest
     # window), then return them to chronological order for the provider.
     history_stmt = (
@@ -258,6 +268,9 @@ async def chat(
         content=body.message,
     )
     session.add(user_message)
+    # DIRECTIVE 005 Task 5: meter the accepted message (append-only usage
+    # event) in the same transaction as the user turn.
+    await meter(session, tenant_id=user.tenant_id, user_id=user.user_id)
     await session.commit()
 
     session_id = chat_session.id

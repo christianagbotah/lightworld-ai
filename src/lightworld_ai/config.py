@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.
     local_training_url: str | None = None
+    # DIRECTIVE 005 Task 5: payment providers. The offline sandbox is the
+    # default (no network, no credentials, no real money); Hubtel's sandbox
+    # API is an explicitly enabled opt-in requiring sandbox credentials.
+    payment_provider: str = Field(default="offline-sandbox")
+    hubtel_sandbox_client_id: str | None = None
+    hubtel_sandbox_client_secret: str | None = None
+    hubtel_sandbox_callback_url: str | None = None
+    hubtel_sandbox_enabled: bool = Field(default=False)
     # DIRECTIVE 005 Task 3 (embedding provider abstraction): external
     # embedding endpoints are opt-in with the SAME fail-closed gates as the
     # chat provider - full endpoint/key/model configuration plus the
@@ -161,6 +169,21 @@ class Settings(BaseSettings):
                     "LIGHTWORLD_EXTERNAL_INFERENCE_VERIFIED=true is set by an "
                     "operator after independent verification (see "
                     "docs/THREAT_MODEL.md)"
+                )
+        if self.payment_provider == "hubtel-sandbox":
+            if not self.hubtel_sandbox_enabled:
+                raise ValueError(
+                    "payment_provider=hubtel-sandbox is disabled until "
+                    "LIGHTWORLD_HUBTEL_SANDBOX_ENABLED=true is set by an "
+                    "operator with Hubtel sandbox credentials"
+                )
+            if not (
+                self.hubtel_sandbox_client_id
+                and self.hubtel_sandbox_client_secret
+            ):
+                raise ValueError(
+                    "payment_provider=hubtel-sandbox requires "
+                    "hubtel_sandbox_client_id and hubtel_sandbox_client_secret"
                 )
 
 

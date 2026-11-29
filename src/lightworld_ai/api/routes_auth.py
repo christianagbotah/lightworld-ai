@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +16,7 @@ from lightworld_ai.api.schemas import (
     UserPublic,
 )
 from lightworld_ai.models import AuditEventModel, TenantModel, UserModel
+from lightworld_ai.recovery import consume_reset, request_reset
 from lightworld_ai.roles import ROLE_OWNER, assert_assignable_role
 from lightworld_ai.security import (
     AuthClaims,
@@ -111,3 +113,107 @@ async def me(user: AuthContext = Depends(get_current_user)) -> UserPublic:
         display_name=user.display_name,
         role=user.role,
     )
+
+
+class ProfileUpdateRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=255)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class RecoveryRequestRequest(BaseModel):
+    email: EmailStr
+
+
+class RecoveryResetRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+@router.patch("/me", response_model=UserPublic)
+async def update_profile(
+    body: ProfileUpdateRequest,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> UserPublic:
+    """DIRECTIVE 005 Task 5: profile management (display name)."""
+    row = await session.get(UserModel, user.user_id)
+    if row is None:  # pragma: no cover - token implies existence
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="user not found")
+    row.display_name = body.display_name
+    session.add(
+        AuditEventModel(
+            tenant_id=user.tenant_id,
+            actor=user.email,
+            action="user.profile_updated",
+            detail={"user_id": user.user_id},
+        )
+    )
+    await session.commit()
+    return _user_public(row)
+
+
+@router.post("/me/password")
+async def change_password(
+    body: PasswordChangeRequest,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 5: password change with current-password re-auth."""
+    row = await session.get(UserModel, user.user_id)
+    if row is None:  # pragma: no cover - token implies existence
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="user not found")
+    if not verify_password(row.password_hash, body.current_password):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="current password is incorrect"
+        )
+    row.password_hash = hash_password(body.new_password)
+    session.add(
+        AuditEventModel(
+            tenant_id=user.tenant_id,
+            actor=user.email,
+            action="user.password_changed",
+            detail={"user_id": user.user_id},
+        )
+    )
+    await session.commit()
+    return {"status": "changed"}
+
+
+@router.post("/recovery/request")
+async def request_recovery(
+    body: RecoveryRequestRequest, session: AsyncSession = Depends(get_db)
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 5: request a password reset link.
+
+    The response is IDENTICAL whether or not the account exists (no account
+    enumeration). When it exists, a one-shot expiring token is stored
+    (hash-only) and the reset link goes through the mailer abstraction (the
+    development mailer logs it; an SMTP mailer is a deployment concern).
+    """
+    await request_reset(session, body.email)
+    await session.commit()
+    return {
+        "status": "requested",
+        "detail": (
+            "If an account exists for that email, a password reset link has "
+            "been sent. The link expires in 30 minutes and can be used once."
+        ),
+    }
+
+
+@router.post("/recovery/reset")
+async def reset_password(
+    body: RecoveryResetRequest, session: AsyncSession = Depends(get_db)
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 5: consume a reset token and set a new password."""
+    ok, reason = await consume_reset(session, body.token, body.new_password)
+    if not ok:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail=reason or "reset failed"
+        )
+    await session.commit()
+    return {"status": "changed"}

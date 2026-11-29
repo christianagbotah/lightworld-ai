@@ -347,3 +347,83 @@ async def tenant_audit(
         }
         for row in rows
     ]
+
+
+@router.get("/metrics")
+async def admin_metrics(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 005 Task 5: administrative dashboard metrics.
+
+    Platform-admin only, aggregate counts computed from the live database:
+    tenants, users, sessions, messages, sources (by status), subscriptions
+    (by plan/status), ingestion events (accepted/quarantined) and usage
+    events (last 24h). No per-user or cross-tenant record details - only
+    global aggregates.
+    """
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func, select
+
+    from lightworld_ai.models import (
+        ChatSessionModel,
+        IngestionEventModel,
+        MessageModel,
+        SourceModel,
+        SubscriptionModel,
+        TenantModel,
+        UsageEventModel,
+    )
+
+    async def _count(stmt) -> int:  # type: ignore[no-untyped-def]
+        return int((await session.execute(stmt)).scalar_one())
+
+    users_total = await _count(select(func.count()).select_from(UserModel))
+    tenants_total = await _count(select(func.count()).select_from(TenantModel))
+    sessions_total = await _count(select(func.count()).select_from(ChatSessionModel))
+    messages_total = await _count(select(func.count()).select_from(MessageModel))
+
+    sources_by_status: dict[str, int] = dict(
+        (await session.execute(
+            select(SourceModel.status, func.count())
+            .group_by(SourceModel.status)
+        )).all()
+    )
+    subscriptions_by_plan: dict[str, int] = dict(
+        (await session.execute(
+            select(SubscriptionModel.plan, func.count())
+            .where(SubscriptionModel.status == "active")
+            .group_by(SubscriptionModel.plan)
+        )).all()
+    )
+    ingestion_accepted = await _count(
+        select(func.count()).select_from(IngestionEventModel).where(
+            IngestionEventModel.quarantined.is_(False)
+        )
+    )
+    ingestion_quarantined = await _count(
+        select(func.count()).select_from(IngestionEventModel).where(
+            IngestionEventModel.quarantined.is_(True)
+        )
+    )
+    since = datetime.now(UTC) - timedelta(hours=24)
+    usage_24h = await _count(
+        select(func.count()).select_from(UsageEventModel).where(
+            UsageEventModel.created_at >= since
+        )
+    )
+
+    return {
+        "users": users_total,
+        "tenants": tenants_total,
+        "sessions": sessions_total,
+        "messages": messages_total,
+        "sources_by_status": sources_by_status,
+        "active_subscriptions_by_plan": subscriptions_by_plan,
+        "ingestion_events": {
+            "accepted": ingestion_accepted,
+            "quarantined": ingestion_quarantined,
+        },
+        "usage_events_last_24h": usage_24h,
+    }

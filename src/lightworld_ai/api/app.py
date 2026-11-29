@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from lightworld_ai.api import (
     routes_admin,
     routes_auth,
+    routes_billing,
     routes_chat,
     routes_health,
     routes_research,
@@ -21,6 +22,7 @@ from lightworld_ai.api import (
     routes_sources,
 )
 from lightworld_ai.api.deps import RateLimiter
+from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
 from lightworld_ai.gateway import build_chat_provider
@@ -67,6 +69,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # configuration plus independent verification).
     app.state.embedding_provider = build_embedding_provider(settings)
     app.state.rate_limiter = RateLimiter(limit=settings.chat_rate_limit_per_minute)
+    # DIRECTIVE 005 Task 5: payment provider (offline sandbox by default;
+    # Hubtel sandbox is an explicitly enabled opt-in with credentials).
+    app.state.payment_provider = build_payment_provider(settings)
     app.state.retriever_seed_pending = False
 
     app.add_middleware(
@@ -113,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_chat.router, prefix=API_PREFIX)
     app.include_router(routes_sources.router, prefix=API_PREFIX)
     app.include_router(routes_admin.router, prefix=API_PREFIX)
+    app.include_router(routes_billing.router, prefix=API_PREFIX)
     app.include_router(routes_research.router, prefix=API_PREFIX)
 
     return app

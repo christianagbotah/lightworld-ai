@@ -314,3 +314,74 @@ class BenchmarkItemModel(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+class PasswordResetTokenModel(Base):
+    """DIRECTIVE 005 Task 5: account recovery tokens.
+
+    One-shot, hash-stored (never plaintext) tokens with expiry. The reset
+    link itself is delivered through the mailer abstraction (local
+    development mailer logs it; an SMTP mailer is a deployment concern).
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SubscriptionModel(Base):
+    """DIRECTIVE 005 Task 5: tenant subscription state.
+
+    One subscription row per tenant (the active one or the last cancelled
+    one). ``plan`` is a catalog code (free/pro/business). Sandbox activations
+    are always labelled: ``payment_provider`` records the provider that
+    produced the payment intent (offline-sandbox / hubtel-sandbox) and the
+    ledger records the checkout reference.
+    """
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (Index("ix_subscriptions_tenant", "tenant_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    plan: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16))  # active/cancelled
+    payment_provider: Mapped[str] = mapped_column(String(32), default="")
+    checkout_reference: Mapped[str] = mapped_column(String(255), default="")
+    current_period_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class UsageEventModel(Base):
+    """DIRECTIVE 005 Task 5: usage metering events.
+
+    Append-only metered usage (one row per metered action, e.g. a completed
+    chat message) consumed by quota enforcement and the admin dashboard.
+    """
+
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_tenant_kind_time", "tenant_id", "kind", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
