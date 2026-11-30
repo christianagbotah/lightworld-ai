@@ -790,3 +790,110 @@ evidence integrated after hosted CI success on 84b82af). PR #18
   tests) green; full local suite 989 passed; ruff + mypy (135 files)
   clean; tests/integration green on real PostgreSQL (migration chain
   0001 -> 0019 upgrade head + full journey + reversibility).
+
+---
+
+# DIRECTIVE 011 EXECUTION STATE (session 2026-11-30)
+
+Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
+(PR #21 Task 1 merge). PR #20 integrated (merge commit fee2be9 preserved).
+
+## Task 1 - Commercial integrity (COMPLETE, hosted-verified)
+
+- [x] ChatGPT PR #20 reviewed + integrated: issued-status gate, exact
+  settlement amount + currency under row locks (commit 50f1fa4 merged as
+  2bf3ad8; PR #20 merged to main as fee2be9).
+- [x] Duplicate subscription-period invoices: refused at generation AND
+  issuance (overlapping live periods per tenant); partial unique index
+  backstop (exact duplicates, all databases) + btree_gist EXCLUDE
+  constraint (non-identical overlaps, PostgreSQL) with explicit
+  fail-visible degradation (migration 0020 NOTICE) on builds without
+  contrib.
+- [x] Exact payment-intent-to-invoice binding: create_invoice_payment_
+  intent binds ONE issued invoice at its EFFECTIVE total; mark_paid
+  refuses unbound/foreign-bound transactions.
+- [x] Fixed-precision money: Numeric(12,2) migration (invoices,
+  invoice_lines, payment_transactions); Decimal half-up arithmetic.
+- [x] Refunds (invoice_refunds): paid-only, cumulative cap vs amount
+  received, requested refunds encumber the cap, lifecycle requested ->
+  processed | rejected | cancelled, audited.
+- [x] Credit notes (credit_notes, CN-YYYYMM-NNNNN): issued -> applied |
+  void; settlement gate uses the effective total; over-application
+  refused.
+- [x] Production rejection of sandbox settlements: mark_paid +
+  confirm_settlement + refund path refuse sandbox-sourced money when
+  environment == production (503-mapped policy refusals).
+- [x] Concurrent beta redemptions: invite row locks + unique user_id
+  IntegrityErrors translated to honest refusals.
+- [x] Genuine PostgreSQL concurrency regressions
+  (tests/integration/test_postgres_commercial_d011.py): same-intent
+  settlement races, overlapping-period generation races, same-code cap
+  races, multi-invitation same-user races - exactly one winner each.
+- [x] REAL UoW defect found + fixed: without ORM relationships SQLAlchemy
+  ordered invoice_lines INSERTs before their parent invoice on
+  PostgreSQL (mapper-name sort; SQLite never enforces FKs).
+  InvoiceLineModel.invoice + PaymentTransactionModel.bound_invoice
+  relationships now carry the dependency.
+- [x] Live payments remain disabled (compliance gates untouched).
+- Local close: full unit suite green; mypy (137 files) + ruff clean;
+  PostgreSQL concurrency suite green; hosted Foundation CI green on the
+  PR (run 2026-11-30T15:05Z); merged e8b2ae7.
+
+## Task 2 - Inference optimization (PROTOCOL COMPLETE; benchmark NOT RUN)
+
+- [x] Measured protocol (research/lumi_lab/v1/inference_optimization/):
+  immutable weight identity, tokenizer verification (frozen Ghanaian
+  probe set), authenticated-serving probe, pinned resource controls,
+  measured-only numbers (first-token latency, tokens/sec, peak RSS,
+  concurrent throughput), independent accuracy comparison.
+- [x] Refusal gates proven by unit suite; no code path synthesizes
+  numbers.
+- [ ] BENCHMARK NOT RUN (honest): llama.cpp clone stalled in the sandbox
+  (git transfer path); no build, no GGUF conversion, no numbers.
+  STATUS.md records the operator procedure. NO performance figures
+  claimed anywhere.
+
+## Task 4 - Language evaluation (PROTOCOL COMPLETE; corpora pending)
+
+- [x] docs/research/LANGUAGE_EVALUATION_PROTOCOL.md: artifact-specific
+  rights verification, native-speaker review workflow (consent,
+  compensation, per-item tasks, append-only log), confidentiality and
+  publication hygiene, dataset coverage for Twi, Ewe, Ga, Fante,
+  Dagbani.
+- [ ] Confidential corpora + review panel NOT yet stood up (backlog).
+  No capability claims made.
+
+## Task 5 - Model qualification (PROTOCOL COMPLETE)
+
+- [x] docs/research/MODEL_QUALIFICATION_PROTOCOL.md: six fail-closed
+  gates (identity/provenance, independent evaluation, contamination,
+  safety, pre-registered thresholds, artifact binding). Synthetic
+  experiments cannot qualify a model. Honest status: no model
+  qualified; LUMI-BASELINE-004 is the strongest measured candidate.
+
+## Task 6 - Beta deployment package (PACKAGE COMPLETE; deployment gated)
+
+- [x] deploy/beta/: hardened compose overlay, nginx TLS reverse proxy,
+  operator runbook (backup/restore/rollback), RESOURCE_BUDGETS.md with
+  measured serving-profile constraint (Qwen3-4B BF16 needs >8 GiB RSS).
+- [ ] Shared VPS remains BLOCKED until a signed CAPACITY_REVIEW.md with
+  measured host numbers exists.
+
+## Task 7 - User experience (AUDIT + FIXES COMPLETE, PR open)
+
+- [x] Full workspace audit (19 workspace components vs 17 backend route
+  modules): journeys mapped, misleading controls identified.
+- [x] Fixed: partial-workspace Open buttons now state "Backend API only -
+  workspace UI not yet built"; composer attachment hint de-over-promised;
+  DocumentsPanel split-origin fetch defect (API_ROOT); explicit 2FA
+  unavailability label; API-only handler labels; off-topic footnote
+  removed. eslint + tsc clean. (PR open: Task 7 branch.)
+- [ ] Backlog from audit: feedback UI (backend ready), coding/research
+  workspace UIs, document-analysis UI surfaces, attachment_document_ids
+  wiring.
+
+## Open PRs at checkpoint
+
+- PR #22 (Task 7 UX fixes) - Foundation CI in progress.
+- PR #23 (Tasks 4-6 protocols + beta package) - Foundation CI in progress.
+- PR #24 (Task 2 protocol) - Foundation CI in progress.
