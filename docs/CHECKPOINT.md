@@ -981,3 +981,6 @@ on untouched capability cases, and measured inference cost.
   optimization on a network-capable host; stand up confidential
   language corpora + reviewer panel; capacity review before any beta
   deployment.
+
+### Independent research: LUMI-CPU-OPTIM-001 completed
+Run 46463724166 at fab06bc succeeded: Qwen3-4B publisher Q4_K_M, 21/24 exact (87.5%), mean 1.631s generation, 1.423s first visible content, 4.446 GiB peak server RSS, 13.645 tokens/s mean decoding. Nine plain probes and benchmark prompt tokenization matched; protected endpoints required authentication. Evidence, scripts and SHA256SUMS preserved. Not a controlled precision-only comparison or production qualification. No shared VPS deployment.
