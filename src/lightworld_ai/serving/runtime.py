@@ -88,6 +88,10 @@ class GenerationRecord:
     request_id: str
     started_at: float
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
+    # Outcome marker so each generation is counted EXACTLY once
+    # (completed / cancelled / failed - a client disconnect counts as
+    # cancelled per the cancellation contract).
+    outcome: str = ""
 
 
 @dataclass
@@ -196,6 +200,23 @@ class ModelServingRuntime:
                 "engine loaded-bytes hash disagrees with the on-disk "
                 "verification; refusing to serve (inconsistent evidence)"
             )
+        # SEPARATE tokenizer verification (DIRECTIVE 008 addendum C):
+        # when a tokenizer artifact hash is configured it must match the
+        # engine's tokenizer evidence exactly. A configured expectation
+        # that an engine cannot evidence (e.g. the deterministic reference
+        # engine, which loads no tokenizer) refuses startup - tokenizer
+        # identity is bound to content, never to a revision string.
+        engine_tokenizer_sha = str(
+            getattr(evidence, "tokenizer_sha256", "") or ""
+        ).lower()
+        if self._tokenizer_sha256:
+            if engine_tokenizer_sha != self._tokenizer_sha256:
+                raise ServingRuntimeError(
+                    "tokenizer artifact verification FAILED: engine evidence "
+                    f"{engine_tokenizer_sha or '(none)'} != expected "
+                    f"{self._tokenizer_sha256}; refusing to serve with an "
+                    "unverified tokenizer"
+                )
         self._evidence = evidence
         self._loaded_at = time.time()
         return evidence
@@ -356,12 +377,27 @@ class ModelServingRuntime:
         self._generations_started += 1
         deadline = time.monotonic() + self._limits.generation_timeout_seconds
         emitted_tokens = 0
+
+        def _should_stop() -> bool:
+            """Effective cancellation hook: cancel event OR wall-clock budget.
+
+            The engine consults this inside its generate loop (a
+            StoppingCriteria), so cancellation stops the GENERATION
+            COMPUTE, not merely the consumed stream.
+            """
+            return record.cancel_event.is_set() or time.monotonic() > deadline
+
+        def _mark_cancelled() -> None:
+            record.outcome = "cancelled"
+            self._generations_cancelled += 1
+
+        stream = self._engine.generate_stream(
+            prompt, max_tokens=tokens, should_stop=_should_stop
+        )
         try:
-            async for token in self._engine.generate_stream(
-                prompt, max_tokens=tokens
-            ):
+            async for token in stream:
                 if record.cancel_event.is_set():
-                    self._generations_cancelled += 1
+                    _mark_cancelled()
                     return
                 if time.monotonic() > deadline:
                     self._generations_failed += 1
@@ -373,8 +409,41 @@ class ModelServingRuntime:
                 if emitted_tokens >= tokens:
                     break
                 yield token
+            # The stream ended by itself. If the engine stopped because the
+            # stop hook fired (explicit cancel, or the wall-clock budget
+            # tripped inside the generation compute), count that outcome
+            # honestly instead of a false completion.
+            if record.cancel_event.is_set():
+                _mark_cancelled()
+                return
+            if time.monotonic() > deadline:
+                self._generations_failed += 1
+                self._last_error = "generation exceeded wall-clock budget"
+                raise ServingRuntimeError(
+                    "generation exceeded the wall-clock budget; aborted"
+                )
+            record.outcome = "completed"
             self._generations_completed += 1
         finally:
+            # Consumer disconnect, early break, completion or failure: the
+            # cancel event is set (idempotent) so the engine's stop hook
+            # ends the underlying generation compute, and the engine
+            # stream is closed EXPLICITLY so its cleanup (streamer end +
+            # worker join) always runs deterministically. A consumer that
+            # vanished mid-stream (no recorded outcome) counts as
+            # cancelled - never as completed.
+            record.cancel_event.set()
+            close = getattr(stream, "aclose", None)
+            if callable(close):
+                try:
+                    await close()
+                except Exception as close_error:  # pragma: no cover
+                    # Cleanup must never mask the primary outcome; a failed
+                    # engine close is recorded as the last error instead.
+                    self._last_error = f"engine stream close failed: {close_error}"
+            if not record.outcome:
+                self._generations_cancelled += 1
+                record.outcome = "cancelled-disconnect"
             self._active.pop(request_id, None)
 
     def cancel(self, request_id: str) -> bool:
@@ -448,6 +517,9 @@ class ModelServingRuntime:
         weights.
         """
         evidence = self._evidence
+        engine_tokenizer_sha = str(
+            getattr(evidence, "tokenizer_sha256", "") or ""
+        ) if evidence else ""
         return {
             "model": self._served_alias,
             "model_identity": self._identity,
@@ -463,7 +535,14 @@ class ModelServingRuntime:
             "total_bytes": evidence.total_bytes if evidence else 0,
             "loaded_at": evidence.loaded_at if evidence else None,
             "tokenizer_revision": self._tokenizer_revision,
-            "tokenizer_sha256": self._tokenizer_sha256,
+            "tokenizer_sha256": (
+                engine_tokenizer_sha or self._tokenizer_sha256
+            ),
+            "tokenizer_sha256_source": (
+                "engine-tokenizer-evidence"
+                if engine_tokenizer_sha
+                else ("configured" if self._tokenizer_sha256 else "not-configured")
+            ),
             "runtime_config_sha256": self._runtime_config_sha256,
             "immutable_binding_intact": self._immutable_binding_intact,
         }

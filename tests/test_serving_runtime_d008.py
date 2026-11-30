@@ -59,9 +59,17 @@ class SlowArtifactEngine(ArtifactHashEngine):
         super().__init__(context_window_tokens=context_window_tokens)
         self.delay = delay
 
-    async def generate_stream(self, prompt: str, *, max_tokens: int) -> AsyncIterator[str]:
+    async def generate_stream(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int,
+        should_stop: object | None = None,
+    ) -> AsyncIterator[str]:
         emitted = 0
         while emitted < max_tokens:
+            if should_stop is not None and should_stop():
+                return
             await asyncio.sleep(self.delay)
             yield f"tok{emitted} "
             emitted += 1
@@ -448,7 +456,10 @@ async def test_http_identity_models_tokenizer_health(tmp_path: Path) -> None:
         served_model_alias="test-model",
         model_identity="test-identity",
         tokenizer_revision="rev-1",
-        tokenizer_sha256="b" * 64,
+        # tokenizer_sha256 deliberately NOT configured: the deterministic
+        # reference engine cannot evidence tokenizer content, and a
+        # configured expectation without evidence must fail closed (see
+        # test_tokenizer_expectation_requires_engine_evidence below).
     )
     runtime.load()
     async with await _client_for(runtime) as client:
