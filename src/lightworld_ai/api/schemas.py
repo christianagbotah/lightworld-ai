@@ -149,6 +149,7 @@ class ContentReviewPublic(BaseModel):
     id: int
     source_id: str
     content_version: str
+    content_sha256: str = ""
     decision: str
     reviewer: str
     notes: str

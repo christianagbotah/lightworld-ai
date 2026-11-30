@@ -296,16 +296,33 @@ async def review_content_version(
     notes: str = "",
     audit: bool = True,
 ) -> KnowledgeContentReviewModel:
-    """Record a HUMAN review decision for one ingested content version."""
+    """Record a HUMAN review decision for one ingested content version.
+
+    DIRECTIVE 009 correction: the approval binds to the source's
+    CURRENT content version AND the IMMUTABLE content hash of the
+    currently ingested snapshot (``source.ingested_sha256``). Reviews
+    for a version that is not the source's current version are
+    refused (fail-closed): operators review what is actually indexed,
+    never hypothetical future content. Because the hash is immutable,
+    a recorded approval can never silently carry over to content that
+    changed after the review.
+    """
     if decision not in _REVIEW_DECISIONS:
         raise KnowledgeEngineError(
             f"content review decision must be one of {_REVIEW_DECISIONS}"
         )
     if not reviewer.strip():
         raise KnowledgeEngineError("content review requires a reviewer identity")
+    if str(content_version) != str(source.content_version):
+        raise KnowledgeEngineError(
+            "content review refused: reviews bind to the source's "
+            f"CURRENT content version ({source.content_version!r}); "
+            f"cannot review version {content_version!r}"
+        )
     record = KnowledgeContentReviewModel(
         source_id=source.source_id,
         content_version=str(content_version),
+        content_sha256=str(source.ingested_sha256 or ""),
         decision=decision,
         reviewer=reviewer.strip(),
         notes=str(notes).strip()[:1024],
@@ -319,6 +336,7 @@ async def review_content_version(
                 detail={
                     "source_id": source.source_id,
                     "content_version": str(content_version),
+                    "content_sha256": str(source.ingested_sha256 or ""),
                     "decision": decision,
                 },
             )
@@ -335,7 +353,11 @@ async def content_serving_allowed(
     Synthetic fixture sources are exempt (explicitly labelled
     development data). Real sources serve ONLY their CURRENT content
     version when that version carries at least one APPROVED human
-    review (and no later REJECTED review).
+    review AND the review's immutable content hash matches the hash
+    of the content that is ACTUALLY ingested right now. A review
+    recorded against different content (a stale approval, a legacy
+    unbound row, or a version string that was re-used after content
+    changed) never authorizes serving - fail-closed.
     """
     if source.synthetic:
         return True
@@ -356,7 +378,12 @@ async def content_serving_allowed(
     )
     if not reviews:
         return False
-    return reviews[0].decision == "approved"
+    latest = reviews[0]
+    if latest.decision != "approved":
+        return False
+    # Hash binding: the approval covers the reviewed snapshot ONLY.
+    current_hash = str(source.ingested_sha256 or "")
+    return str(latest.content_sha256 or "") == current_hash
 
 
 # ----------------------------------------------------------------------

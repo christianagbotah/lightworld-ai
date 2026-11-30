@@ -303,14 +303,21 @@ async def ingest_document(
 
       1. parse (quarantine on failure),
       2. chunk deterministically,
-      3. detect duplicates (against existing + within batch),
+      3. detect duplicates (against existing + within batch; provenance
+         statistics ONLY - they never gate acceptance),
       4. skip identical content (same normalized sha256 and same version),
-      5. replace chunks, bump content version, update refreshed_at,
-      6. write the immutable provenance event (+ audit trail).
+      5. accept any document whose ordered chunk sequence CHANGED - a
+         revised document is a replacement snapshot: near-duplicates
+         (small factual changes such as a revised tax rate) are
+         re-indexed, NOT discarded; only a byte-identical chunk
+         sequence is quarantined as fully duplicated,
+      6. replace chunks, bump content version, update refreshed_at,
+      7. write the immutable provenance event (+ audit trail).
 
-    Quarantined documents are recorded but never indexed. Partial duplicates
-    are indexed only if at least one novel chunk remains; otherwise the
-    document is quarantined as fully duplicated.
+    Quarantined documents are recorded but never indexed. A document is
+    quarantined as fully duplicated ONLY when its ordered chunk sequence
+    is byte-identical to the indexed sequence (provenance duplicate
+    counts are reported but never discard revised content).
     """
     # Serialize version allocation and index replacement for a source on
     # PostgreSQL. Refresh identity-map state after acquiring the row lock.
@@ -351,9 +358,9 @@ async def ingest_document(
     existing_rows = (
         (
             await session.execute(
-                select(SourceChunkModel.content).where(
-                    SourceChunkModel.source_id == source.source_id
-                )
+                select(SourceChunkModel.content)
+                .where(SourceChunkModel.source_id == source.source_id)
+                .order_by(SourceChunkModel.ordinal, SourceChunkModel.id)
             )
         )
         .scalars()
@@ -388,19 +395,24 @@ async def ingest_document(
     if not quarantined:
         duplicates = detect_duplicates(chunks, existing)
         exact, near = duplicates.exact_duplicates, duplicates.near_duplicates
-        novel_indexes = set(range(len(chunks))) - set(duplicates.exact_duplicates) - set(
-            duplicates.near_duplicates
-        )
-        # A partially changed document is a replacement snapshot, not
-        # just a collection of new passages. Preserve existing exact
-        # matches and all changed text, deduplicating only within the
-        # incoming document. Keep legacy all-duplicate quarantine.
-        accepted_chunks = list(dict.fromkeys(chunks)) if novel_indexes else []
-        if not accepted_chunks:
+        # DIRECTIVE 009 correction: the acceptance gate is a genuine
+        # CONTENT CHANGE of the ordered chunk sequence, never chunk-level
+        # novelty. A small factual change (for example a revised tax
+        # rate) MUST NOT be discarded merely because the surrounding
+        # text is highly similar (near-duplicate): the incoming snapshot
+        # replaces the index, unchanged passages keep their rows and
+        # embeddings, and changed passages (near-duplicates included)
+        # are re-indexed. Duplicate detection remains PROVENANCE
+        # reporting; only a byte-identical chunk sequence is the legacy
+        # all-duplicate quarantine.
+        incoming = list(dict.fromkeys(chunks))
+        if existing and incoming == existing:
             quarantined = True
             reasons.append(
                 "every chunk duplicates existing content for this source"
             )
+        else:
+            accepted_chunks = incoming
 
     from lightworld_ai.models import IngestionEventModel  # local import: model ordering
 

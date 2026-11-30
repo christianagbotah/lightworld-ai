@@ -220,6 +220,12 @@ class KnowledgeContentReviewModel(Base):
         String(64), ForeignKey("sources.source_id")
     )
     content_version: Mapped[str] = mapped_column(String(64))
+    # DIRECTIVE 009 correction: approvals bind to the IMMUTABLE content
+    # hash of the reviewed snapshot (plus the version above). A review
+    # recorded against different content never serves: an empty string
+    # is the legacy/never-ingested binding, which only serves content
+    # that was never ingested (fail-closed otherwise).
+    content_sha256: Mapped[str] = mapped_column(String(64), default="")
     decision: Mapped[str] = mapped_column(String(16))  # approved/rejected
     reviewer: Mapped[str] = mapped_column(String(255))
     notes: Mapped[str] = mapped_column(String(1024), default="")
