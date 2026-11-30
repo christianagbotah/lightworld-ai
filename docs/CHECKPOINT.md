@@ -793,3 +793,25 @@ Remaining DIRECTIVE 009 work: acquisition-worker execution, LumiBench-GH
 expansion (Task 3), model-powered application integration (Task 4),
 multimodal review (Task 5), commercial readiness (Task 6), release
 preparation (Task 7), branch consolidation into main after green CI.
+
+## DIRECTIVE 009 session close (2026-11-30) — main consolidated @ 2e47f3f
+
+Canonical main carries the session's work, HOSTED-VERIFIED: Foundation CI
+run 46355126477 SUCCESS + Docker staging rehearsal run 46355126535
+SUCCESS on the merge commit. Branch Foundation CI (46354370148) was
+green before consolidation. DR artifacts refreshed with checksums and
+verified; worklog updated; token-leak scan clean.
+
+Session totals: unit tests 739 -> 835; 2 hosted PRs integrated + the
+LUMI-BASELINE-003 ingest gate; DIRECTIVE 009 Task 1 COMPLETE (nine
+training-integrity requirements, each with dedicated regressions);
+Task 2 CORE (sector registry, commercial-use review, incremental
+indexing, human-review serving gate, authorized training-dataset
+export + admin API).
+
+Next session start point (see docs/EXECUTION_BACKLOG.md): approved
+acquisition-worker execution loop; Task 3 (LumiBench-GH expansion);
+Task 4 (genuine model-powered application); Task 5 (multimodal review);
+Task 6 (commercial readiness); Task 7 (release preparation). No live
+payments, no paid GPU services, no unapproved datasets, no fabricated
+training claims, no unverified production deployment - unchanged.
