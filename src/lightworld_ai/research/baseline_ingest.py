@@ -2,7 +2,7 @@
 
 Integrates ChatGPT's GENUINE PRETRAINED MODEL EVALUATIONS into the CENTRAL
 model registry, following the same fail-closed discipline as the Lumi Lab
-contribution gate (``research.contrib``). Three hosted baselines are
+contribution gate (``research.contrib``). Four hosted baselines are
 preserved (none is qualified; every result is recorded exactly as
 executed, including the negative qualification outcomes):
 
@@ -15,7 +15,9 @@ executed, including the negative qualification outcomes):
 * ``LUMI-BASELINE-003`` (PR #14, branch ``research/qwen3-1p7b-baseline``,
   hosted run 46344189288) - Qwen3-1.7B: 14/24 strict exact matches
   (58.33%, genuine CPU inference on the verified pinned snapshot);
-  strongest hosted comparator to date, still NOT production qualified.
+  still NOT production qualified;
+* ``LUMI-BASELINE-004`` (PR #16, hosted run 46356733165) - Qwen3-4B:
+  21/24 strict exact matches (87.5%, BF16 CPU), NOT production qualified.
 
 For every baseline the evidence under ``docs/research/evidence/<TAG>/``
 is verified against the IN-REPO hash chain before anything is persisted:
@@ -205,7 +207,27 @@ QWEN17_BASELINE = BaselineSpec(
     ),
 )
 
-ALL_BASELINES = (SMOLLM_BASELINE, QWEN_BASELINE, QWEN17_BASELINE)
+QWEN4_BASELINE = BaselineSpec(
+    tag="LUMI-BASELINE-004",
+    evidence_dir=_EVIDENCE_ROOT / "LUMI-BASELINE-004",
+    fetch_script=_LUMI_LAB / "fetch_qwen_4b.py",
+    model_id="qwen3-4b",
+    model_name="Qwen3-4B (Qwen, Apache-2.0)",
+    family="Qwen3",
+    license_reference="Apache-2.0 (Qwen upstream)",
+    parameters_count=4_000_000_000,
+    benchmark="lumi-baseline-004",
+    external_run_ref="hosted CPU run 46356733165",
+    external_environment="standard public GitHub-hosted CPU runner (BF16, ubuntu-24.04)",
+    ingested_from="research/qwen3-4b-bf16 (PR #16)",
+    qualification_note="FAILED - 21/24 strict exact matches (87.5%); NOT qualified",
+    notes=(
+        "Verified BF16 CPU evaluation, not precision-matched to prior FP32 runs. "
+        "Public synthetic development benchmark only. No production promotion."
+    ),
+)
+
+ALL_BASELINES = (SMOLLM_BASELINE, QWEN_BASELINE, QWEN17_BASELINE, QWEN4_BASELINE)
 
 
 def spec_for_evidence_dir(evidence_dir: Path) -> BaselineSpec:
@@ -223,6 +245,7 @@ _UPSTREAM_TO_SPEC = {
     "HuggingFaceTB/SmolLM2-135M-Instruct": SMOLLM_BASELINE,
     "Qwen/Qwen3-0.6B": QWEN_BASELINE,
     "Qwen/Qwen3-1.7B": QWEN17_BASELINE,
+    "Qwen/Qwen3-4B": QWEN4_BASELINE,
 }
 
 
@@ -354,6 +377,12 @@ def verify_baseline_evidence(
             spec = spec_for_evidence_dir(root)
         except BaselineEvidenceError:
             spec = spec_for_upstream_id(str(snapshot.get("model_id", "")))
+
+    # B004 is pinned to the retrieved hosted result, not caller-authored scores.
+    if spec == QWEN4_BASELINE and _sha256_file(result_path) != (
+        "1b8d32c44d77c45a30c21513d19451a01b2b198c3cf1d1839cc568b868f7d0bb"
+    ):
+        raise BaselineEvidenceError("hosted B004 result digest mismatch")
 
     # Chain leg 1: snapshot manifest hash. The hosted runner recorded the
     # sha256 of the snapshot's CANONICAL JSON form (sort_keys + compact
@@ -547,6 +576,7 @@ async def ingest_hosted_baseline_result(
             "torch": result.get("torch"),
             "transformers": result.get("transformers"),
             "device": result.get("device"),
+            "dtype": result.get("dtype", "float32"),
             "seed": result.get("seed"),
             "max_new_tokens": result.get("max_new_tokens"),
             "do_sample": result.get("do_sample"),
@@ -589,6 +619,7 @@ async def ingest_hosted_baseline_result(
 
 __all__ = [
     "ALL_BASELINES",
+    "QWEN4_BASELINE",
     "BASELINE_BENCHMARK",
     "BASELINE_DATASET_ID",
     "BASELINE_EVIDENCE_TAG",
