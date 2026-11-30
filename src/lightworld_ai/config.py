@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     # default - the training execution interface refuses (and audits) every
     # request until an operator configures a real local training runtime.
     local_training_url: str | None = None
+    local_training_key: str = Field(default="")
     # DIRECTIVE 006 Task 4: explicit execution authorization + resource caps
     # for training jobs. Disabled by default; resource caps bound every
     # validated training manifest regardless of the runtime's own limits.

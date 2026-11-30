@@ -1028,6 +1028,7 @@ async def execute_training(
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
                 f"{training_url.rstrip('/')}/jobs",
+                headers={"X-Training-Runtime-Secret": settings.local_training_key},
                 json={
                     "model_id": model.model_id,
                     "model_artifact_sha256": model.artifact_sha256,
