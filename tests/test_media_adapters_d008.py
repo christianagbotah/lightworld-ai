@@ -112,10 +112,22 @@ class TestLocalArtifactBinding:
 
 class TestAdapterConstructionGates:
     async def test_engine_backends_refuse_without_libraries(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """transformers/diffusers/kokoro adapters refuse without their
-        engines (none are installed on this deployment by design)."""
+        engines - the absence is simulated deterministically so the
+        fail-closed contract is proven even on hosts that carry the
+        genuine torch+transformers stack for inference verification."""
+        import builtins
+
+        real_import = builtins.__import__
+
+        def _no_engines(name: str, *args: object, **kwargs: object):
+            if name in ("torch", "transformers", "diffusers", "kokoro"):
+                raise ImportError(f"blocked for test: {name}")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", _no_engines)
         (tmp_path / "model.bin").write_bytes(b"w" * 64)
         for capability in (
             "image-understanding",

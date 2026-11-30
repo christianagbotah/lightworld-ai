@@ -1,6 +1,8 @@
 """Application settings with fail-closed validation for production."""
 from __future__ import annotations
 
+from typing import Literal
+
 from functools import lru_cache
 
 from pydantic import Field, field_validator
@@ -161,6 +163,11 @@ class Settings(BaseSettings):
     # beyond the chat limiter and the login/recovery throttles). Per-process
     # by design (documented placeholder for a durable quota service).
     global_rate_limit_per_minute: int = Field(default=600, ge=10)
+    # DIRECTIVE 008 Task 7: distributed rate-limit backend. "distributed"
+    # counts against the shared database window (every process/replica
+    # enforces ONE limit); "memory" keeps the labelled per-process
+    # placeholder (dev-only, explicitly chosen).
+    rate_limit_backend: Literal["distributed", "memory"] = "distributed"
     global_rate_limit_exempt_paths: str = Field(
         default="/api/v1/health,/api/v1/ready",
         description="Comma-separated paths exempt from the global limiter.",

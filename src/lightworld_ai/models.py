@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     Float,
@@ -67,6 +68,25 @@ class ChatSessionModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class RateLimitHitModel(Base):
+    """One admitted request inside a distributed sliding window.
+
+    The durable window shared by every API process/replica (DIRECTIVE
+    008 Task 7): the per-process limiter was a documented placeholder;
+    the count now lives in the database so N replicas enforce ONE limit.
+    """
+
+    __tablename__ = "rate_limit_hits"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer(), "sqlite"), primary_key=True
+    )
+    bucket_key: Mapped[str] = mapped_column(String(200), index=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, default=utcnow
     )
 
 

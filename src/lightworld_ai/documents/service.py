@@ -25,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.billing.service import lock_tenant
 from lightworld_ai.documents import injection as injection_module
-from lightworld_ai.documents import parsers as parsers_module
 from lightworld_ai.documents import storage as storage_module
 from lightworld_ai.documents.validation import (
     MalwareScanner,
@@ -153,8 +152,12 @@ async def ingest_document(
         payload, root=storage_root, tenant_id=tenant_id, max_bytes=max_bytes
     )
 
-    # 5. parsing (honest capability labels; failures marked, not simulated)
-    outcome = parsers_module.parse_document(check.kind, payload)
+    # 5. parsing in an ISOLATED WORKER PROCESS (DIRECTIVE 008 Task 7):
+    #    a parser crash/hang/bomb can never take down the API process -
+    #    the failure surfaces as an honest quarantined outcome instead.
+    from lightworld_ai.documents.isolation import isolated_parser
+
+    outcome = await isolated_parser().parse(check.kind, payload)
 
     # 6. prompt-injection protection over the extracted text
     findings: list[dict] = []

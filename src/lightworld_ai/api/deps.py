@@ -212,8 +212,12 @@ class FailureThrottle:
 async def enforce_chat_rate_limit(
     request: Request, user: AuthContext = Depends(get_current_user)
 ) -> AuthContext:
-    limiter: RateLimiter = request.app.state.rate_limiter
-    if not limiter.allow(user.user_id):
+    # DIRECTIVE 008 Task 7: the limiter backend is async (the distributed
+    # backend decides inside a shared-store transaction).
+    from lightworld_ai.api.rate_limits import RateLimitBackend
+
+    limiter: RateLimitBackend = request.app.state.rate_limiter
+    if not await limiter.allow(user.user_id):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="chat rate limit exceeded; try again shortly",
