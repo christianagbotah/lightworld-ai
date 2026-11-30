@@ -61,7 +61,16 @@ export function AccountPanel({ token, user, onUserUpdated }: AccountPanelProps) 
       {section === 'profile' ? (
         <ProfileSection token={token} user={user} onUserUpdated={onUserUpdated} />
       ) : (
-        <SecuritySection token={token} email={user.email} />
+        <>
+          <SecuritySection token={token} email={user.email} />
+          <p
+            className="mt-2 text-[11px] leading-relaxed text-muted"
+            data-testid="twofa-unavailable"
+          >
+            Two-factor authentication is not yet available. It arrives with the
+            security hardening release; this label is explicit by design.
+          </p>
+        </>
       )}
     </div>
   );
