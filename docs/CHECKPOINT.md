@@ -702,3 +702,6 @@ and the Docker staging rehearsal on the branch, then consolidate into
 main and refresh the DR artifacts. No live payments, no paid GPU
 services, no unapproved datasets, no fabricated training claims, no
 unverified production deployment. Production promotion stays disabled.
+
+### Independent research: LUMI-BASELINE-003
+Executed Qwen3-1.7B on hosted CPU run 46344189288. 14/24 strict exact matches (58.33%), 0 missing; mean 2.502s, median 2.390s, total generation 60.055s. Evidence in docs/research/evidence/LUMI-BASELINE-003. No production qualification or training.

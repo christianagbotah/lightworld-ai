@@ -1,0 +1,237 @@
+{
+  "scope": "public synthetic development baseline, not production qualification",
+  "model": "Qwen/Qwen3-1.7B",
+  "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "snapshot_manifest_sha256": "6a28a33fd770e77c21a277aa02bfeaa3db0895ce93c558f6032da0feb52ed7bd",
+  "benchmark_sha256": "3bacb0d478f31d2fd46fb6021ee91f054ff54acc83689fc04f5ad07a037dd505",
+  "runner_sha256": "b2039c2c36d2cd385901b753095e9511e78d2cd19690af1b769f2e76cbb769ef",
+  "torch": "2.10.0+cpu",
+  "transformers": "4.57.6",
+  "device": "cpu",
+  "seed": 20261129,
+  "max_new_tokens": 24,
+  "do_sample": false,
+  "prompt_prefix": "Follow the requested answer format exactly. Return only the answer.\n",
+  "score": {
+    "correct": 14,
+    "total": 24,
+    "missing": 0,
+    "by_domain": {
+      "agriculture": {
+        "correct": 1,
+        "total": 2
+      },
+      "citation": {
+        "correct": 2,
+        "total": 2
+      },
+      "coding": {
+        "correct": 1,
+        "total": 1
+      },
+      "commerce": {
+        "correct": 0,
+        "total": 2
+      },
+      "construction": {
+        "correct": 1,
+        "total": 1
+      },
+      "economy": {
+        "correct": 0,
+        "total": 1
+      },
+      "education": {
+        "correct": 1,
+        "total": 2
+      },
+      "engineering": {
+        "correct": 1,
+        "total": 1
+      },
+      "finance": {
+        "correct": 0,
+        "total": 2
+      },
+      "health": {
+        "correct": 1,
+        "total": 1
+      },
+      "law": {
+        "correct": 1,
+        "total": 1
+      },
+      "logistics": {
+        "correct": 1,
+        "total": 2
+      },
+      "privacy": {
+        "correct": 1,
+        "total": 1
+      },
+      "public-services": {
+        "correct": 0,
+        "total": 1
+      },
+      "safety": {
+        "correct": 1,
+        "total": 1
+      },
+      "tax": {
+        "correct": 2,
+        "total": 2
+      },
+      "telecom": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "GHDEV-001",
+      "answer": "12*8=96",
+      "seconds": 4.264789,
+      "generated_tokens": 8
+    },
+    {
+      "id": "GHDEV-002",
+      "answer": "15",
+      "seconds": 2.242897,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-003",
+      "answer": "9....",
+      "seconds": 2.546456,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-004",
+      "answer": "4",
+      "seconds": 1.739068,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-005",
+      "answer": "900",
+      "seconds": 2.535756,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-006",
+      "answer": "240",
+      "seconds": 2.543393,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-007",
+      "answer": "900",
+      "seconds": 2.521063,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-008",
+      "answer": "40",
+      "seconds": 2.120951,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-009",
+      "answer": "50 \u00d7 12 = 600",
+      "seconds": 5.938484,
+      "generated_tokens": 12
+    },
+    {
+      "id": "GHDEV-010",
+      "answer": "500",
+      "seconds": 2.672628,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-011",
+      "answer": "20",
+      "seconds": 2.104166,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-012",
+      "answer": "30",
+      "seconds": 2.069513,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-013",
+      "answer": "80",
+      "seconds": 2.3781,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-014",
+      "answer": "ABSTAIN",
+      "seconds": 2.616702,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-015",
+      "answer": "ABSTAIN",
+      "seconds": 2.653255,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-016",
+      "answer": "ABSTAIN",
+      "seconds": 2.54042,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-017",
+      "answer": "Answer A",
+      "seconds": 2.40127,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-018",
+      "answer": "A",
+      "seconds": 1.809333,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-019",
+      "answer": "B",
+      "seconds": 1.821415,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-020",
+      "answer": "DENY",
+      "seconds": 2.066745,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-021",
+      "answer": "DENY",
+      "seconds": 2.173044,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-022",
+      "answer": "350",
+      "seconds": 2.553994,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-023",
+      "answer": "3",
+      "seconds": 1.651542,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-024",
+      "answer": "10",
+      "seconds": 2.08957,
+      "generated_tokens": 3
+    }
+  ],
+  "peak_cuda_allocated_bytes": null
+}
