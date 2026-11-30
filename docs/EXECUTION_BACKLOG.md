@@ -163,3 +163,223 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 ### Cross-cutting fixes during DIRECTIVE 007
 - [x] PR #7 CI lint failure fixed without touching ChatGPT's commit (12be630 on top of 284d8f4).
 - [x] lxml dependency break resolved by pinning: python-docx's unpinned lxml bound resolved to a source-only release (6.2.1, no cp312 wheels) breaking CI installs; pinned 6.1.3 (wheel-available AND PYSEC-2026-87-clean; pip-audit reports zero known vulnerabilities). (Evidence: requirements.txt + docs/DEPENDENCIES.md)
+
+---
+
+## DIRECTIVE 008 progress (2026-11-30, branch feat/d008-genuine-ai-capabilities)
+
+### Pre-work — integrate independently verified PRs [COMPLETE]
+- [x] Merge PR #10 (review/d007-artifact-binding, head 9e13aa0) — ChatGPT's model artifact security corrections: weight verification evidence binds to the EXACT gateway artifact (unrelated successful digests rejected), symlinked artifact files refused, future-dated freshness evidence refused; 3 regression tests; hosted Foundation CI green (runs 46319141900/46319136662).
+- [x] Merge PR #9 (research/hosted-smollm-baseline, head 4c06f45) — ChatGPT's first genuine pretrained model evaluation evidence preserved in-repo (LUMI-BASELINE-001: 2/24 strict exact matches, qualification FAILED; hosted CPU run 46319036595); research line preserved, no weights committed.
+
+### Task 1 — Genuine AI inference integration [COMPLETE]
+- [x] Isolated local model-serving runtime (src/lightworld_ai/serving/): OpenAI-compatible HTTP surface (/v1/models, /v1/chat/completions SSE + non-streaming, /v1/tokenizer, /v1/identity, /health, /ready, /v1/stats, per-generation cancel endpoint) designed to run in its own process (scripts/serve_local_model.py) - no DB, no tenant state, no app settings.
+- [x] Actual model loading: engines must physically READ artifact bytes and return LoadedArtifactEvidence computed from the bytes read; the runtime cross-checks engine loaded-bytes hash against independent on-disk verification BEFORE serving; a mismatch refuses startup. Model-name checks are never treated as proof of loaded weights.
+- [x] Two engine kinds, honestly separated: artifact-hash-deterministic (genuine artifact loading, deterministic artifact-grounded continuations - proves the serving pipeline, claims no intelligence) and transformers (genuine open-weight inference; refuses to construct without transformers/torch - no silent substitution).
+- [x] Immutable artifact binding: on-disk hash must match the expected manifest value before load; load-time stat snapshot; stat-level tamper detection (structural drift) + full re-hash tier (same-size rewrites); sticky fail-closed poisoning (only a fresh reload clears it).
+- [x] Resource controls: artifact size ceiling, bounded concurrent generations (capacity refusal, not unbounded queueing), per-request token budget ceiling, wall-clock generation budget; non-finite/non-positive limits refused at construction.
+- [x] Cancellation: per-generation cancel events (endpoint + client disconnect), clean mid-stream abort, cancellation counters.
+- [x] Context management: bounded conversation history within the engine context window (oldest-first truncation); single oversized message REFUSED instead of silently truncated.
+- [x] Health monitoring: liveness/readiness split (ready = loaded + untampered + capacity), started/completed/cancelled/failed/active counters, last error, engine kind + token counter kind reported.
+- [x] Gateway integration: LocalOpenWeightGateway.verify_loaded_weights() consumes GET /v1/identity (artifact sha256 computed from loaded bytes); new served-loaded-weights evidence tier recorded in verification reports; identity mismatch POISONS the gateway (refuses traffic); servers without /v1/identity honestly report unavailable. Genuine loopback uvicorn integration test included.
+- [x] Research evidence integrated into the CENTRAL model registry: ingest gate verifies the full in-repo hash chain (canonical snapshot hash, benchmark hash, runner hash, per-domain score arithmetic, prediction counts, Apache-2.0 license, honesty flags); SmolLM2-135M-Instruct registered (open-weights-upstream) bound to the canonical combined artifact hash derived from pinned digests+sizes; EvalRun is external_execution (evidence record only, never promotable) recording the executed result EXACTLY (2/24, qualification FAILED); audit event persisted; re-binding other snapshots refused.
+- Evidence: tests/test_serving_runtime_d008.py + tests/test_baseline_ingest_d008.py (48 new tests; full local suite 557 passed; ruff + mypy clean).
+
+### Task 2 — Lumi intelligence routing [COMPLETE]
+- [x] Capability-specific routing for all seven capabilities: general-conversation, mathematical-reasoning, code-generation, document-analysis, evidence-research, ghanaian-translation, structured-data-analysis. Deterministic rule-based classification (no model call, no randomness; conservative: ambiguous messages route to general conversation). (Evidence: routing/capabilities.py + tests)
+- [x] Deterministic calculations routed to a VERIFIED calculation tool: the dual-method calculator (decimal recursive-descent + exact rational arithmetic) only reports agreement-verified results; percentage phrasing supported; non-arithmetic content, division/modulo by zero, oversized inputs refused fail-closed. (Evidence: routing/calculations.py + tests)
+- [x] Chat integration: the router runs in front of the provider; pure-arithmetic messages stream the verified calculation answer (provider=verified-calculator-v1, tool provenance persisted, no citation-grounding claim); unavailable capabilities answer with honest refusals (code generation: no code-capable model provider wired; Ghanaian translation: no translation engine); the route SSE frame surfaces the decision early; the evidence citation guard still governs evidence-grounded answers while tool answers carry their own integrity contract (delta/terminal consistency + bounded output). (Evidence: routes_chat.py + tests/test_routing_d008.py)
+- [x] Routing API: POST /routing/analyze (decision + capability matrix), POST /routing/calculate (verified dual-method execution), authenticated. (Evidence: routes_routing.py + tests)
+- [x] Honest availability matrix: code-generation and ghanaian-translation report unavailable with explicit refusal reasons; nothing simulated as available. (Evidence: router.status() tests)
+- Evidence: tests/test_routing_d008.py (57 new tests; full local backend suite 614 passed; ruff + mypy clean).
+
+### Task 3 — Advanced knowledge retrieval [COMPLETE]
+- [x] Hybrid semantic + keyword search with a deterministic RERANK stage fused into the base retriever (query phrase coverage, term coverage, numeric match, proximity density, length normalization); the permission contract is unchanged. (Evidence: knowledge/advanced.py rerank + retrieval.py integration + tests)
+- [x] Evidence freshness: freshness tiers (fresh/recent/stale/undated; future timestamps are undated) with a bounded, documented decay applied to ranking - never zeroing; tiers reported per passage. (Evidence: advanced.py + tests)
+- [x] Document-level provenance: every retrieved passage carries its full lineage (document identity, publisher, url, license, content version, chunk ordinal, retrieved-at, freshness tier). (Evidence: build_provenance + tests)
+- [x] Cross-source conflict detection: passages from different sources discussing a shared context with divergent numbers are reported as conflicting evidence with both values, versions and freshness tiers; no verdict on who is right. (Evidence: detect_conflicts + tests)
+- [x] Claim-level citation validation: per-claim statuses (supported-cited / supported-uncited / unsupported / citation-unbacked / informational) with supporting chunk ids and [n] markers. (Evidence: validate_claims + tests + POST /knowledge/validate-claims)
+- [x] Production-shaped retrieval pipeline (retrieve_with_evidence): hybrid -> rerank -> provenance -> conflicts; exposed via POST /knowledge/retrieve (authenticated). (Evidence: tests over the seeded fixture corpus)
+- [x] Approved-source acquisition workflow WITHOUT unauthorized ingestion: fail-closed gates (approved source, retrieval permission, EXACT host match against the registered source URL, scheme + length bounds, literal-IP SSRF guard with DNS enforcement deferred to the fetcher); audited proposals; the default fetcher REFUSES (no external fetching capability is active); execution requires a separately reviewed fetcher and still passes through the ingestion pipeline's own permission checks. (Evidence: knowledge/acquisition.py + POST /acquisition/propose (platform-admin) + tests)
+- Evidence: tests/test_knowledge_advanced_d008.py (36 new tests; full local backend suite 650 passed; ruff + mypy clean).
+
+### Task 4 — Training execution [COMPLETE]
+- [x] The actual LoRA/QLoRA execution layer (research/training/execution.py): step scheduling, loss records, checkpoint cadence (content-addressed artifacts), evaluation hooks, adapter export with content hashes, reproducible job state persisted as JSON + verified checkpoints. (Evidence: executor tests)
+- [x] Dataset validation on the runtime side: submission re-verifies the dataset binding (id + version + well-formed artifact hash), model artifact hash, manifest hash equality (the manifest cannot be widened in transit) and the explicit authorization block - before any execution. (Evidence: submission-gate tests)
+- [x] Tokenization: the plan-level tokenizer configuration and deterministic script-coverage stats are bound to the manifest (existing infrastructure preserved); execution records token counts per step. (Evidence: step records + evaluation)
+- [x] Training checkpoints: content-addressed (sha256 verified on recovery); integrity failures refuse recovery. (Evidence: checkpoint verification tests)
+- [x] Interruption recovery: cancellation mid-run saves a checkpoint and marks the job interrupted; resume re-verifies the LAST checkpoint and continues; tampered checkpoints refuse recovery; job state survives executor restarts. (Evidence: recovery tests)
+- [x] Evaluation + adapter export: post-run evaluation metrics recorded; adapter export with per-file + combined hashes. (Evidence: completion tests)
+- [x] The GENUINE torch-peft backend (lazy torch+peft+transformers import; loads the bound artifact, applies LoRA config, runs the optimizer loop) fails closed without the libraries - no substitution; the labelled deterministic-reference backend exercises the pipeline only and flags genuine_training=False everywhere (never evidence of training). (Evidence: backend gate tests)
+- [x] The standalone training-runtime SERVICE (research/training/service.py + scripts/serve_training_runtime.py): the /jobs contract the main API's training-execute route submits to (submit, status, cancel, resume; optional shared secret; own process isolation). (Evidence: service tests)
+- [x] Training execution remains DISABLED until model, dataset, resource and authorization gates pass (the upstream fail-closed validation is unchanged and the runtime re-verifies every gate on its side).
+- [x] ChatGPT's independent model comparison experiments NOT duplicated: LUMI-BASELINE-001 evidence is integrated as evidence records only; no new model comparison experiments were run.
+- Evidence: tests/test_training_execution_d008.py (21 new tests; full local backend suite 671 passed; ruff + mypy clean).
+
+### Task 5 — Multimodal intelligence [COMPLETE]
+- [x] Research of commercially usable open-weight models for all six domains (OCR, image understanding, image generation, speech recognition, speech synthesis, translation) with license verification from public sources (research date 2026-11-30); non-commercial candidates EXPLICITLY EXCLUDED and recorded (NLLB-200 CC-BY-NC, FLUX.1-dev non-commercial, Tower CC-BY-NC). Ghanaian-language speech gap documented honestly (no verified commercial ASR/TTS for Twi/Ewe/Ga/Dagbani yet). (Evidence: docs/MULTIMODAL_MODEL_RESEARCH.md with per-section sources; retrieved via web search)
+- [x] Runtime adapters implemented (media/adapters.py): local, operator-provisioned adapters for the researched candidates - TransformersVisionAdapter (SmolVLM/Qwen2.5-VL class vision+OCR), TesseractOcrAdapter (with an engine-BINARY gate), DiffusersImageAdapter (FLUX.1-schnell), WhisperAsrAdapter, KokoroTtsAdapter, MadladTranslationAdapter. Every adapter refuses to construct without its engine libraries (fail-closed, no substitution) and binds LOCAL weights (combined sha256 into job provenance; nothing auto-downloads). (Evidence: adapter tests)
+- [x] The researched model catalog exposed at GET /media/models/catalog (research-only payload: commercial-use flags, licenses, size classes, exclusions; clearly labelled research). (Evidence: endpoint tests)
+- [x] Honesty contract preserved: the media provider REGISTRY stays EMPTY by default, capability matrix reports unavailable, job submission still refuses; no large models downloaded onto the shared VPS; no paid provider activated. (Evidence: registry/endpoint tests)
+- Evidence: tests/test_media_adapters_d008.py (18 tests after addendum A added the GENUINE OCR execution tests - TestGenuineOcrExecution renders real text into a real image and reads it back through the installed tesseract engine; see the addendum A section below).
+
+## DIRECTIVE 008 MANDATORY ENGINEERING ADDENDUM (2026-11-30, branch feat/d008-genuine-ai-capabilities)
+
+ChatGPT independently reviewed remote commit 1631261 (hosted CI run
+46325854432: 686 passed, 1 failed - missing pytesseract) and identified
+critical gaps. All five addendum sections were implemented and verified:
+
+### Addendum D — preserve independent research [COMPLETE]
+- [x] PR #11 (research/qwen3-small-baseline, 849bab4) merged: the hosted
+  LUMI-BASELINE-002 evidence preserved in-repo (Qwen3-0.6B, pinned
+  Apache-2.0 snapshot revision c1899de2, hosted CPU run 46329044465).
+- [x] The exact EXECUTED runner is now preserved per-baseline inside each
+  evidence dir (runner.py, verified by hash) - the live
+  research/lumi_lab/v1/baseline.py evolves, so each chain binds the exact
+  executed code instead of a mutable file.
+- [x] LUMI-BASELINE-002 integrated into the central model registry through
+  the generalized fail-closed ingest gate (BaselineSpec): Qwen3-0.6B
+  registered artifact-bound; EvalRun external_execution (never promotable);
+  audit event persisted. BOTH negative qualification results recorded
+  EXACTLY: SmolLM2 2/24 (8.33%) FAILED; Qwen3-0.6B 5/24 (20.83%) FAILED;
+  NEITHER model is approved for production. (Evidence:
+  tests/test_baseline_ingest_d008.py - 20 tests incl. per-baseline chain
+  verification, preserved-runner refusal, tamper refusal, cross-baseline
+  shared-suite binding, promotion refusal, audit events.)
+
+### Addendum A — correct hosted CI / genuine OCR (issue #12) [COMPLETE]
+- [x] requirements.txt pins the audited OCR dependency set
+  (pytesseract==0.3.13 + Pillow==13.0.0; 11.3.0 carried five known
+  advisories; pip-audit clean on the full pin set).
+- [x] Hosted CI provisions the ACTUAL tesseract binary + English
+  traineddata explicitly (apt-get tesseract-ocr tesseract-ocr-eng) and
+  verifies them BEFORE the suite (version, language list, eng assertion).
+- [x] REAL OCR execution test, separate from dependency-absence gates:
+  genuine text rendered into a genuine image and read back through the
+  installed engine end-to-end; executed for real locally (tesseract 5.5.0,
+  2 passed 0 skipped) and in hosted CI behind the explicit provisioning
+  gate. (Evidence: tests/test_media_adapters_d008.py
+  TestGenuineOcrExecution + .github/workflows/ci.yml OCR step.)
+
+### Addendum C — correct genuine inference [COMPLETE]
+- [x] CONSISTENT artifact hashing: every engine computes its loaded-bytes
+  evidence over exactly the weight-suffix set the gateway verifies, so a
+  STANDARD snapshot (safetensors + tokenizer/config JSON) passes the
+  runtime identity comparison (the previous weights+JSON hashing made
+  standard snapshots fail it).
+- [x] SEPARATE tokenizer verification: the tokenizer artifact hash is
+  computed independently (never mixed into the weight hash) and a
+  configured tokenizer expectation that the engine cannot evidence refuses
+  startup.
+- [x] OFFLINE-ONLY loading (local_files_only=True, asserted on the real
+  from_pretrained calls) and remote code DISABLED (trust_remote_code=False,
+  asserted the same way).
+- [x] SAFETENSORS enforcement: pickle-format weights (.bin/.pt/.pth/.ckpt)
+  refused; gguf refused for the transformers path; artifact without
+  .safetensors refused.
+- [x] GENUINE token streaming: generation through TextIteratorStreamer in
+  a dedicated worker thread; chunks yielded as the model decodes them
+  (never post-chunked). Streamed concatenation equals non-streaming
+  generation (asserted on real inference).
+- [x] EFFECTIVE generation cancellation: a should_stop hook (cancel event
+  OR wall-clock deadline) consulted by a StoppingCriteria INSIDE the
+  generate loop - the COMPUTE stops, not merely the consumer; engine
+  stream closed explicitly on completion/abort/disconnect; outcome
+  counters exact.
+- [x] Executed FOR REAL on torch 2.6.0+cpu + transformers 4.49.0 against a
+  tiny locally-built safetensors artifact. (Evidence:
+  tests/test_genuine_inference_d008.py - 14 tests, 0 skipped locally.)
+
+### Addendum B — correct genuine model training (PR #13) [COMPLETE]
+- [x] PR #13 (review/d008-training-gate, 7566bd5) merged; its fail-closed
+  correction is preserved in substance: execution still fails closed until
+  the VERIFIED dataset artifact is consumed (permanent contract).
+- [x] LOAD AND VERIFY the actual dataset artifacts: the registered dataset
+  (items + splits) travels with the manifest; per-item sha256 recomputed;
+  canonical artifact hash must equal the binding - tampered/missing
+  datasets refuse execution.
+- [x] TOKENIZE the verified training examples with the base-model artifact
+  tokenizer (offline, remote code disabled); genuine batches with
+  padding-masked labels.
+- [x] SEPARATE train/validation/independent-test splits: all three must
+  exist and partition the items exactly once; evaluation reports validation
+  loss AND independent test loss.
+- [x] GENUINE supervised fine-tuning: real forward/backward/optimizer/
+  scheduler steps over deterministic seeded epoch order (trainable adapter
+  parameters only).
+- [x] LoRA vs QLoRA actually distinct: LoRA = adapters over the
+  full-precision base; QLoRA = 4-bit bitsandbytes on CUDA, REFUSES
+  everywhere else (no simulated quantization).
+- [x] Checkpoints save adapter tensors + optimizer state + scheduler
+  state + RNG states + data-order cursor; recovery RESTORES all of them
+  after content-addressed verification (resume defers restore until
+  begin() constructs the backend).
+- [x] UNINTERRUPTED-VS-RESUMED CONSISTENCY VERIFIED FOR REAL: the resumed
+  run's post-restore losses match the uninterrupted trajectory exactly and
+  the final adapter combined hash is IDENTICAL.
+- [x] Resource limits enforced (step budget, wall-clock budget, genuine RSS
+  memory ceiling) + authorization gates re-verified on the runtime side.
+- [x] Executed FOR REAL on torch 2.6.0+cpu + transformers 4.49.0 + peft
+  0.14.0; independently verified in hosted CI via the new genuine-ai job.
+  (Evidence: tests/test_genuine_training_d008.py - 11 tests, 0 skipped
+  locally, incl. adapter-tensors-differ-from-initialization and batches
+  consumed strictly from the verified train split.)
+
+### Task 6 — professional application experience [COMPLETE]
+- [x] Markdown/tables/math/code rendering: hand-rolled dependency-free
+  XSS-safe renderer (React elements only, no dangerouslySetInnerHTML)
+  covering headings, bold/italic/strikethrough, inline code, fenced code
+  blocks with copy button, GFM tables, nested lists, blockquotes,
+  http(s)-only links and $...$/$$...$$ math notation; assistant,
+  streaming and user bubbles all render through it.
+- [x] Conversation search: sidebar search box filters conversations by
+  title with live match count and explicit empty state.
+- [x] In-chat file attachments: composer uploads through the REAL document
+  pipeline (scan, quarantine, provenance), per-chip states (uploading /
+  in-library / quarantined / failed), and the file KINDS ride with the
+  turn (ChatRequest.attachment_kinds) so the capability router upgrades
+  document/spreadsheet routing honestly.
+- [x] Model + capability selection: header selector (GET
+  /routing/capabilities) shows the seven capabilities with availability
+  and refusal reasons, registered models with FAILED qualification
+  statuses, and the deterministic-serving note; the live routing decision
+  for the last turn shows as the header chip (route SSE frame consumed).
+- [x] Streaming indicators, research citation panel, settings + language
+  preference, accessible light/dark themes, professional loading/empty/
+  error states: preserved from the existing implementation and re-verified
+  through the rendered browser regressions.
+- [x] RENDERED browser regression tests for the new workflows: markdown
+  table/code/bold in a sent message, search filtering, CSV attachment
+  through the real pipeline + chip on the sent message, honest capability
+  panel + arithmetic routing chip (Mathematical reasoning ->
+  verified-calculator-v1, answer 14). (Evidence:
+  tests/browser/test_rendered_ui_e2e.py TestDirective008ProfessionalUi -
+  12 browser tests green against the rendered production Next.js UI.)
+
+### Task 7 — production security [COMPLETE; production promotion stays DISABLED]
+- [x] DISTRIBUTED rate limiting: the window lives in the database
+  (rate_limit_hits, alembic 0013) so every process/replica enforces ONE
+  shared sliding window (per-bucket advisory lock on PostgreSQL); an
+  unreachable shared store REFUSES (fail-closed). Proven across two
+  COMPLETE app instances over one shared database enforcing a single chat
+  window. (Evidence: tests/test_rate_limits_d008.py - 7 tests.)
+- [x] Parser PROCESS isolation: document parsing runs in a dedicated
+  worker process (spawn); worker pid recorded in parse notes (genuine
+  isolation evidence), crash -> honest quarantined outcome, hang bounded
+  by timeout with pool rebuild. (Evidence:
+  tests/test_documents_isolation_d008.py - 5 tests.)
+- [x] Storage reconciliation (D007 T2), authenticated runtime verification
+  (serving identity proof + shared-secret training runtime), payment
+  reconciliation (billing sweeps), account security (argon2 + throttles +
+  revocation), release artifact integrity (sha256 manifests): in place from
+  earlier directives and re-verified by the full suite.
+- Evidence: full local backend suite 739 passed; browser 12 passed;
+  integration 10 passed (pgserver); research suite OK; ruff + mypy clean;
+  frontend tsc + eslint clean.
+
+### Finalization (directive E) [in progress]
+- [x] All addendum corrections A-D implemented with genuine execution
+  evidence; Task 6 browser-verified; Task 7 completed.
+- [ ] Complete hosted Foundation CI (all jobs) on the branch.
+- [ ] Docker staging rehearsal on the branch.
+- [ ] Consolidate into main; refresh DR artifacts + worklog.

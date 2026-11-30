@@ -21,15 +21,17 @@ from lightworld_ai.api import (
     routes_code,
     routes_documents,
     routes_health,
+    routes_knowledge,
     routes_languages,
     routes_media,
     routes_research,
     routes_research_flow,
+    routes_routing,
     routes_sessions,
     routes_sources,
     routes_workspaces,
 )
-from lightworld_ai.api.deps import FailureThrottle, RateLimiter, client_ip
+from lightworld_ai.api.deps import FailureThrottle, client_ip
 from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
@@ -78,10 +80,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # offline hashing embedder by default; external endpoints require full
     # configuration plus independent verification).
     app.state.embedding_provider = build_embedding_provider(settings)
-    app.state.rate_limiter = RateLimiter(limit=settings.chat_rate_limit_per_minute)
+    # DIRECTIVE 008 Task 7: DISTRIBUTED rate limiting - the window lives
+    # in the database so every process/replica enforces ONE shared limit
+    # (the per-process in-memory limiter remains an explicit dev-only
+    # opt-in via settings.rate_limit_backend="memory").
+    from lightworld_ai.api.rate_limits import build_rate_limiter
+
+    app.state.rate_limiter = build_rate_limiter(
+        session_factory,
+        backend=settings.rate_limit_backend,
+        limit=settings.chat_rate_limit_per_minute,
+    )
     # DIRECTIVE 006 Task 6: global per-IP request limiter (defence in depth).
-    app.state.global_rate_limiter = RateLimiter(
-        limit=settings.global_rate_limit_per_minute
+    app.state.global_rate_limiter = build_rate_limiter(
+        session_factory,
+        backend=settings.rate_limit_backend,
+        limit=settings.global_rate_limit_per_minute,
     )
     # DIRECTIVE 006 Task 1: configurable secure email delivery (console
     # mailer by default; verified SMTP when fully configured and the
@@ -133,8 +147,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if p.strip()
         }
         if request.url.path not in exempt:
-            limiter: RateLimiter = app.state.global_rate_limiter
-            if not limiter.allow(client_ip(request)):
+            from lightworld_ai.api.rate_limits import RateLimitBackend
+
+            limiter: RateLimitBackend = app.state.global_rate_limiter
+            if not await limiter.allow(client_ip(request)):
                 response = JSONResponse(
                     status_code=429,
                     content={
@@ -187,5 +203,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_code.router, prefix=API_PREFIX)
     app.include_router(routes_media.router, prefix=API_PREFIX)
     app.include_router(routes_agents.router, prefix=API_PREFIX)
+    # DIRECTIVE 008 Task 2: capability routing in front of the chat stack.
+    app.include_router(routes_routing.router, prefix=API_PREFIX)
+    # DIRECTIVE 008 Task 3: advanced retrieval + acquisition endpoints.
+    app.include_router(routes_knowledge.router, prefix=API_PREFIX)
+    # The capability router is rebuilt lazily (build_router) so honesty
+    # flags (code-capable provider, translation provider) reflect the
+    # live application state.
+    app.state.capability_router = None
 
     return app

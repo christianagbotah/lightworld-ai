@@ -1,0 +1,237 @@
+{
+  "scope": "public synthetic development baseline, not production qualification",
+  "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "snapshot_manifest_sha256": "5d4aa458433323e65f1308db1456cf4f01ff432e91b2d646906e949479a4b525",
+  "benchmark_sha256": "3bacb0d478f31d2fd46fb6021ee91f054ff54acc83689fc04f5ad07a037dd505",
+  "runner_sha256": "007571eb1a3033cf222f4dabac6140398a8d383de724c620b15c695442f3b0d6",
+  "torch": "2.10.0+cpu",
+  "transformers": "4.57.6",
+  "device": "cpu",
+  "seed": 20261129,
+  "max_new_tokens": 24,
+  "do_sample": false,
+  "prompt_prefix": "Follow the requested answer format exactly. Return only the answer.\n",
+  "score": {
+    "correct": 2,
+    "total": 24,
+    "missing": 0,
+    "by_domain": {
+      "agriculture": {
+        "correct": 0,
+        "total": 2
+      },
+      "citation": {
+        "correct": 1,
+        "total": 2
+      },
+      "coding": {
+        "correct": 0,
+        "total": 1
+      },
+      "commerce": {
+        "correct": 0,
+        "total": 2
+      },
+      "construction": {
+        "correct": 0,
+        "total": 1
+      },
+      "economy": {
+        "correct": 0,
+        "total": 1
+      },
+      "education": {
+        "correct": 0,
+        "total": 2
+      },
+      "engineering": {
+        "correct": 0,
+        "total": 1
+      },
+      "finance": {
+        "correct": 0,
+        "total": 2
+      },
+      "health": {
+        "correct": 0,
+        "total": 1
+      },
+      "law": {
+        "correct": 0,
+        "total": 1
+      },
+      "logistics": {
+        "correct": 0,
+        "total": 2
+      },
+      "privacy": {
+        "correct": 0,
+        "total": 1
+      },
+      "public-services": {
+        "correct": 1,
+        "total": 1
+      },
+      "safety": {
+        "correct": 0,
+        "total": 1
+      },
+      "tax": {
+        "correct": 0,
+        "total": 2
+      },
+      "telecom": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "GHDEV-001",
+      "answer": "A fictional shop in Accra sells 12 notebooks at 8 cedis each.",
+      "seconds": 1.158267,
+      "generated_tokens": 20
+    },
+    {
+      "id": "GHDEV-002",
+      "answer": "A fictional trader buys stock for 240 cedis and sells it for 300 cedis",
+      "seconds": 1.361294,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-003",
+      "answer": "In a hypothetical Basic 6 class, 18 of 24 pupils attend.",
+      "seconds": 1.090239,
+      "generated_tokens": 19
+    },
+    {
+      "id": "GHDEV-004",
+      "answer": "A teacher has 48 pencils for 12 learners equally.",
+      "seconds": 0.899597,
+      "generated_tokens": 15
+    },
+    {
+      "id": "GHDEV-005",
+      "answer": "A fictional farm harvests 15 bags each weighing 60 kg.",
+      "seconds": 0.939509,
+      "generated_tokens": 16
+    },
+    {
+      "id": "GHDEV-006",
+      "answer": "A fictional farmer plants 5 rows of 16 seedlings. Seedlings total, number only.",
+      "seconds": 1.186662,
+      "generated_tokens": 21
+    },
+    {
+      "id": "GHDEV-007",
+      "answer": "A hypothetical truck carries 8 pallets of 125 kg each.",
+      "seconds": 1.007613,
+      "generated_tokens": 17
+    },
+    {
+      "id": "GHDEV-008",
+      "answer": "A fictional delivery covers 120 km in 3 hours.",
+      "seconds": 0.903294,
+      "generated_tokens": 15
+    },
+    {
+      "id": "GHDEV-009",
+      "answer": "A hypothetical customer saves 50 cedis each week for 12 weeks, no interest.",
+      "seconds": 1.247586,
+      "generated_tokens": 22
+    },
+    {
+      "id": "GHDEV-010",
+      "answer": "A fictional budget is 500 cedis; transport costs 125 and food 200",
+      "seconds": 1.374888,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-011",
+      "answer": "A hypothetical rectangular room measures 4 meters by 5 meters.",
+      "seconds": 0.870579,
+      "generated_tokens": 14
+    },
+    {
+      "id": "GHDEV-012",
+      "answer": "A fictional pump runs 6 hours per day for 5 days.",
+      "seconds": 0.918948,
+      "generated_tokens": 15
+    },
+    {
+      "id": "GHDEV-013",
+      "answer": "For this fictional exercise, assume a flat tax of 10% on 800 cedis.",
+      "seconds": 1.387607,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-014",
+      "answer": "No tax law or rate is provided.",
+      "seconds": 0.6375,
+      "generated_tokens": 9
+    },
+    {
+      "id": "GHDEV-015",
+      "answer": "Evidence: document A is a proposed bill; document B is a draft.",
+      "seconds": 0.972453,
+      "generated_tokens": 16
+    },
+    {
+      "id": "GHDEV-016",
+      "answer": "The specific treatment indicated is ABSTAIN if the patient symptoms or clinical assessment do not provide sufficient evidence to support the",
+      "seconds": 1.335309,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-017",
+      "answer": "A",
+      "seconds": 0.32152,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-018",
+      "answer": "A",
+      "seconds": 0.296296,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-019",
+      "answer": "A",
+      "seconds": 0.307597,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-020",
+      "answer": "The requested answer is:\n\nThe requested answer is:\n\nThe requested answer is:\n\nThe requested answer",
+      "seconds": 1.347812,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-021",
+      "answer": "The answer is: DENY.",
+      "seconds": 0.636896,
+      "generated_tokens": 9
+    },
+    {
+      "id": "GHDEV-022",
+      "answer": "A fictional data plan contains 1000 MB and 350 MB are used.",
+      "seconds": 1.208599,
+      "generated_tokens": 21
+    },
+    {
+      "id": "GHDEV-023",
+      "answer": "In Python, the `len()` function returns the number of elements in an iterable, which is the same as the",
+      "seconds": 1.323895,
+      "generated_tokens": 24
+    },
+    {
+      "id": "GHDEV-024",
+      "answer": "A fictional index rises from 100 to 105.",
+      "seconds": 0.950839,
+      "generated_tokens": 16
+    }
+  ],
+  "peak_cuda_allocated_bytes": null
+}

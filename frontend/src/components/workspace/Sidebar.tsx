@@ -57,6 +57,18 @@ export function Sidebar({
   const closeRef = useDrawerFocus<HTMLButtonElement>(open, !desktop);
   useBodyScrollLock(open && !desktop);
 
+  // DIRECTIVE 008 Task 6: conversation search (client-side title filter).
+  const [search, setSearch] = useState('');
+  const normalizedQuery = search.trim().toLowerCase();
+  const visibleSessions =
+    normalizedQuery.length === 0
+      ? sessions.sessions
+      : sessions.sessions.filter((session) =>
+          (session.title.length > 0 ? session.title : 'Untitled conversation')
+            .toLowerCase()
+            .includes(normalizedQuery),
+        );
+
   return (
     <aside
       aria-label="Conversations sidebar"
@@ -95,6 +107,31 @@ export function Sidebar({
         </div>
       )}
 
+      <div className="px-3 pb-2 pt-1">
+        <label htmlFor="conversation-search" className="sr-only">
+          Search conversations
+        </label>
+        <div className="relative">
+          <span aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted">
+            <Icon name="search" size="sm" />
+          </span>
+          <input
+            id="conversation-search"
+            data-testid="conversation-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search conversations"
+            className="w-full rounded-lg border border-line bg-canvas py-1.5 pl-8 pr-2.5 text-xs text-ink placeholder:text-muted"
+          />
+        </div>
+        {normalizedQuery.length > 0 && (
+          <p data-testid="conversation-search-count" className="mt-1 px-1 text-[11px] text-muted">
+            {visibleSessions.length} of {sessions.sessions.length} conversations match
+            &ldquo;{search.trim()}&rdquo;
+          </p>
+        )}
+      </div>
       <nav aria-label="Conversation history" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
         <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">Conversations</p>
         {sessions.status === 'loading' && <ListSkeleton rows={4} />}
@@ -112,8 +149,16 @@ export function Sidebar({
             No conversations yet. Start a new chat to begin.
           </p>
         )}
+        {sessions.status === 'idle' &&
+          sessions.sessions.length > 0 &&
+          normalizedQuery.length > 0 &&
+          visibleSessions.length === 0 && (
+            <p data-testid="conversation-search-empty" className="px-1 py-2 text-xs leading-relaxed text-muted">
+              No conversations match &ldquo;{search.trim()}&rdquo;.
+            </p>
+          )}
         <ul className="flex flex-col gap-0.5">
-          {sessions.sessions.map((session) => (
+          {visibleSessions.map((session) => (
             <SessionRow
               key={session.session_id}
               session={session}

@@ -1,9 +1,10 @@
 'use client';
 
-import type { Citation, Message } from '@/lib/types';
+import type { AttachmentMeta, Citation, Message } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { BrandMark } from '@/components/BrandMark';
 import { Icon } from '@/components/ui/Icon';
+import { Markdown } from './Markdown';
 import { CitationCard, CitationChips } from './Citations';
 
 export interface MessageMeta {
@@ -25,7 +26,25 @@ export function MessageBubble({ message, meta, interrupted = false, onCitationFo
     return (
       <article className="flex justify-end" aria-label="Your message">
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 sm:max-w-[75%]">
-          <p className="whitespace-pre-wrap break-words text-sm text-brand-ink">{message.content}</p>
+          {message.attachments !== undefined && message.attachments.length > 0 && (
+            <ul data-testid="message-attachments" className="mb-1.5 flex flex-wrap gap-1.5">
+              {message.attachments.map((attachment: AttachmentMeta) => (
+                <li key={attachment.document_id}>
+                  <span
+                    data-testid="message-attachment"
+                    className="inline-flex items-center gap-1 rounded-md border border-brand-ink/20 bg-brand-ink/10 px-1.5 py-0.5 text-[11px] text-brand-ink"
+                    title={`Document library: ${attachment.status}`}
+                  >
+                    <Icon name="file" size="sm" />
+                    <span className="max-w-40 truncate">{attachment.filename}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="break-words text-sm text-brand-ink">
+            <Markdown content={message.content} />
+          </div>
         </div>
       </article>
     );
@@ -47,7 +66,9 @@ export function MessageBubble({ message, meta, interrupted = false, onCitationFo
               Unverified partial answer — never validated
             </p>
           )}
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.content}</p>
+          <div className="break-words text-sm leading-relaxed text-ink">
+            <Markdown content={message.content} />
+          </div>
           {meta !== undefined && (
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-[11px] text-muted">
               {meta.provider !== null && <span className="font-mono">{meta.provider}</span>}
@@ -115,9 +136,9 @@ export function StreamingBubble({ text, citations, onCitationFocus }: StreamingB
             Unverified draft — pending validation
           </p>
           {/* The streaming text is announced incrementally to screen readers. */}
-          <div aria-live="polite" className="min-h-6 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
+          <div aria-live="polite" className="min-h-6 break-words text-sm leading-relaxed text-ink">
             {text.length > 0 ? (
-              text
+              <Markdown content={text} />
             ) : (
               <span className="inline-flex items-center gap-1 py-1" aria-hidden="true">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" />

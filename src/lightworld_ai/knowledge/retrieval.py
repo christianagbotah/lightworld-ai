@@ -104,7 +104,16 @@ def lexical_scores(query: str, chunks: Iterable[tuple[int, str]]) -> dict[int, f
 
 
 class HybridRetriever:
-    """Hybrid retrieval: normalized lexical + cosine(vector) with rank fusion."""
+    """Hybrid retrieval: normalized lexical + cosine(vector) with rank fusion.
+
+    DIRECTIVE 008 Task 3: a deterministic RERANK stage (query phrase
+    coverage, term coverage, numeric match, proximity density, length
+    normalization) is fused with the base hybrid score, and a bounded
+    freshness decay (tier-documented, never zeroing) is applied before
+    the top-k selection. Ranking therefore prefers passages that cover
+    the query's phrases AND numbers and are fresher - while the
+    fail-closed permission contract is unchanged.
+    """
 
     def __init__(
         self,
@@ -113,12 +122,16 @@ class HybridRetriever:
         min_score: float = 0.10,
         lexical_weight: float = 0.5,
         vector_weight: float = 0.5,
+        rerank_enabled: bool = True,
+        rerank_weight: float = 0.3,
     ) -> None:
         self.embedder = embedder or HashingEmbedder()
         self.top_k = top_k
         self.min_score = min_score
         self.lexical_weight = lexical_weight
         self.vector_weight = vector_weight
+        self.rerank_enabled = rerank_enabled
+        self.rerank_weight = rerank_weight
 
     def permission_for(self, source_row: SourceModel) -> SourceApproval:
         """Rebuild the canonical SourceApproval for a registry row."""
@@ -162,6 +175,23 @@ class HybridRetriever:
             chunk_vec = list(chunk_row.embedding or self.embedder.embed(chunk_row.content))
             vec = cosine(query_vec, chunk_vec)
             combined = self.lexical_weight * lex + self.vector_weight * vec
+            if self.rerank_enabled:
+                from lightworld_ai.knowledge.advanced import (
+                    freshness_decay,
+                    freshness_tier,
+                    rerank_score,
+                )
+
+                rerank_component = rerank_score(query, chunk_row.content)
+                tier = freshness_tier(
+                    source_row.refreshed_at.isoformat()
+                    if source_row.refreshed_at
+                    else None
+                )
+                combined = (
+                    (1.0 - self.rerank_weight) * combined
+                    + self.rerank_weight * rerank_component
+                ) * freshness_decay(tier)
             scored.append((combined, chunk_row, source_row))
 
         scored.sort(key=lambda item: (-item[0], item[1].id))

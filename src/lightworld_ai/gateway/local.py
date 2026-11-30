@@ -122,6 +122,98 @@ class LocalOpenWeightGateway(ChatProvider):
         self._verified_identity: str | None = None
         self._server_authentication_enforced: bool | None = None
         self._tokenizer_identity_verified_live: bool = False
+        # DIRECTIVE 008 Task 1: live proof of LOADED WEIGHTS. A Lightworld
+        # serving runtime exposes GET /v1/identity carrying the artifact
+        # sha256 computed from the bytes the engine ACTUALLY READ at load
+        # time. When that hash matches this gateway's bound artifact hash,
+        # the serving process has PROVEN it genuinely loaded the bound
+        # weights - a served model NAME can never establish this.
+        self._loaded_weights_evidence: dict[str, object] | None = None
+
+    async def verify_loaded_weights(self) -> dict[str, object]:
+        """Live LOADED-WEIGHTS verification against ``GET /v1/identity``.
+
+        This is the check a model-name lookup can never replace: a
+        Lightworld serving runtime reports the artifact sha256 computed
+        from the bytes its engine actually read at load time. When it
+        matches the bound artifact hash (and the immutable binding is
+        intact), the evidence is recorded; a mismatch POISONS the gateway
+        exactly like an on-disk hash mismatch.
+
+        Servers without the endpoint (standard third-party servers)
+        simply report ``available=False`` - honestly absent, never
+        fabricated.
+        """
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                response = await client.get(
+                    f"{self._endpoint}/v1/identity", headers=headers
+                )
+        except httpx.HTTPError as exc:
+            self._loaded_weights_evidence = {
+                "available": False,
+                "reason": f"identity probe failed: {exc}",
+            }
+            return self._loaded_weights_evidence
+        if response.status_code == 404:
+            self._loaded_weights_evidence = {
+                "available": False,
+                "reason": (
+                    "server does not expose /v1/identity; live loaded-weights "
+                    "proof is not available from this server"
+                ),
+            }
+            return self._loaded_weights_evidence
+        try:
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LocalGatewayError(
+                f"identity probe returned an unreadable response: {exc}"
+            ) from exc
+        reported_hash = str(payload.get("artifact_sha256", "")).lower()
+        hash_source = str(payload.get("artifact_sha256_source", ""))
+        engine_kind = str(payload.get("engine", ""))
+        immutable = bool(payload.get("immutable_binding_intact", False))
+        matched = (
+            reported_hash == self._artifact_sha256.lower()
+            and hash_source == "computed-from-loaded-bytes"
+        )
+        self._loaded_weights_evidence = {
+            "available": True,
+            "matched": matched,
+            "reported_artifact_sha256": reported_hash,
+            "artifact_sha256_source": hash_source,
+            "engine": engine_kind,
+            "engine_is_neural": bool(payload.get("engine_is_neural", False)),
+            "immutable_binding_intact": immutable,
+            "reason": (
+                ""
+                if matched and immutable
+                else (
+                    "serving process reports different loaded bytes than the "
+                    "bound artifact; refusing"
+                    if not matched
+                    else "serving runtime reports its immutable artifact "
+                    "binding is broken; refusing"
+                )
+            ),
+        }
+        return self._loaded_weights_evidence
+
+    def _enforce_loaded_weights_evidence(self) -> None:
+        """Refuse traffic when live loaded-weights proof says otherwise."""
+        evidence = self._loaded_weights_evidence
+        if evidence is None or not evidence.get("available"):
+            return
+        if not evidence.get("matched") or not evidence.get(
+            "immutable_binding_intact"
+        ):
+            raise LocalGatewayError(
+                f"live loaded-weights evidence refuses this gateway: "
+                f"{evidence.get('reason')}"
+            )
 
     async def verify_served_model(self) -> str:
         """Live pre-flight check that the endpoint serves the claimed identity.
@@ -179,7 +271,13 @@ class LocalOpenWeightGateway(ChatProvider):
         gate. A MISMATCHED report is REJECTED: the mismatch flag refuses
         all subsequent traffic until a matching verification is recorded.
         """
-        if report.verified:
+        if (
+            report.verified
+            and report.expected_sha256 == self._artifact_sha256.lower()
+            and report.computed_sha256 == self._artifact_sha256.lower()
+            and report.file_count > 0
+            and report.total_bytes > 0
+        ):
             self._independent_verification = {
                 "verified_at": time.time(),
                 "combined_sha256": report.computed_sha256,
@@ -409,6 +507,25 @@ class LocalOpenWeightGateway(ChatProvider):
                 ),
             )
         )
+        loaded_evidence = self._loaded_weights_evidence
+        if loaded_evidence is not None and loaded_evidence.get("available"):
+            report.checks.append(
+                VerificationCheck(
+                    claim=(
+                        "serving process genuinely loaded the bound weights "
+                        "(live /v1/identity, hash computed from loaded bytes)"
+                    ),
+                    tier=EvidenceTier.SERVED_LOADED_WEIGHTS,
+                    passed=bool(
+                        loaded_evidence.get("matched")
+                        and loaded_evidence.get("immutable_binding_intact")
+                    ),
+                    detail=(
+                        f"engine={loaded_evidence.get('engine')}, "
+                        f"neural={loaded_evidence.get('engine_is_neural')}"
+                    ),
+                )
+            )
         return report
 
     def runtime_manifest(self) -> dict[str, object]:
@@ -475,6 +592,7 @@ class LocalOpenWeightGateway(ChatProvider):
             # First use without a prior verify(): enforce the live check now.
             await self.verify_served_model()
         self._enforce_independent_verification()
+        self._enforce_loaded_weights_evidence()
 
         served_model = self._served_model_alias
         message_id = str(uuid.uuid4())

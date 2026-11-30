@@ -50,6 +50,29 @@ async def capabilities(request: Request) -> dict[str, object]:
     }
 
 
+@router.get("/models/catalog")
+async def researched_model_catalog(request: Request) -> dict[str, object]:
+    """DIRECTIVE 008 Task 5: the researched open-weight model catalog.
+
+    Research-only: commercially usable candidates (license-verified) and
+    explicitly EXCLUDED non-commercial candidates, per capability, with the
+    runtime adapters that exist for them. Nothing here is activated, and
+    no model was downloaded during the research.
+    """
+    from lightworld_ai.media.adapters import catalog_payload
+
+    return {
+        "catalog": catalog_payload(),
+        "research_date": "2026-11-30",
+        "source_doc": "docs/MULTIMODAL_MODEL_RESEARCH.md",
+        "note": (
+            "Researched candidates with verified licenses; runtime "
+            "adapters bind LOCAL operator-provisioned weights only "
+            "(no auto-download, no paid services, none activated)."
+        ),
+    }
+
+
 class JobSubmit(BaseModel):
     capability: str = Field(min_length=1, max_length=40)
     params: dict[str, Any] = Field(default_factory=dict)

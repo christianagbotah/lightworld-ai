@@ -312,9 +312,13 @@ class TestPostgresCancellation:
             sent.append(message)
             if message["type"] == "http.response.body":
                 body_sends["n"] += 1
-                # 2 delta frames + 1 citation frame (the first POST-COMMIT
-                # yield) have been sent: the message is already committed.
-                if body_sends["n"] >= 3:
+                # The CITATION frame is the first POST-COMMIT yield: the
+                # message is already committed once it has been sent.
+                # (Content-aware rather than count-based: the routing
+                # frame and any future informational frames shift the
+                # body-send count without changing the commit point.)
+                body_bytes = message.get("body", b"") or b""
+                if b"event: citation" in body_bytes:
                     enough_sent.set()
 
         await app(scope, receive, send)  # type: ignore[operator, arg-type]

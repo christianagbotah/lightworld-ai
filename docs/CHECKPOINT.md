@@ -540,3 +540,165 @@ Security posture unchanged: no tokens/credentials in history (rescan
 below), no paid services, GPU rentals, live payments, fabricated results
 or production deployments. Production promotion stays disabled. Lumi Lab
 research (PR #3) remains preserved on its own branch.
+
+### Independent research: LUMI-BASELINE-001
+Executed actual SmolLM2-135M-Instruct inference on free standard hosted CPU CI, run 46319036595, source 24805ae. Pinned public snapshot, publisher weight SHA-256 verified. 24 public synthetic development cases: 2/24 exact (8.33%), 0 missing; qualification rejected. Raw predictions, runtime environment, snapshot manifest and provenance stored in docs/research/evidence/LUMI-BASELINE-001. No weights retained, no training, no commercial data or deployment. This supersedes the earlier isolated-environment download blocker for this small baseline only. Actual Ghana-language evaluation and larger model comparison remain pending.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 1 complete
+
+Directive 007 remains independently verified (main 02adfea; hosted Foundation CI
+run 46299274866 + staging rehearsal run 46299274774; 553 tests across suites).
+DIRECTIVE 008 work proceeds on feat/d008-genuine-ai-capabilities.
+
+Integrated after verification (no force-push, all ChatGPT commits preserved):
+- PR #10 (review/d007-artifact-binding 9e13aa0) — model artifact security
+  corrections; hosted Foundation CI green before merge (runs 46319141900,
+  46319136662).
+- PR #9 (research/hosted-smollm-baseline 4c06f45) — hosted SmolLM2 baseline
+  evidence preserved in-repo; qualification FAILED (2/24) recorded as-is.
+
+Task 1 (genuine AI inference integration) implemented:
+- Isolated serving runtime with OpenAI-compatible surface + /v1/identity
+  live proof-of-loaded-weights endpoint; engine must genuinely read artifact
+  bytes (loaded-bytes evidence cross-checked against independent on-disk
+  verification); immutable artifact binding with two-tier tamper detection
+  (stat-level + full re-hash, sticky poisoning); resource controls (size
+  ceiling, concurrency, token + wall-clock budgets); cancellation; context
+  management (bounded history, oversized single message refused); health
+  monitoring; standalone process launcher scripts/serve_local_model.py.
+- Gateway upgraded: verify_loaded_weights() + served-loaded-weights
+  evidence tier; mismatched /v1/identity poisons the gateway.
+- LUMI-BASELINE-001 integrated into the central model registry through a
+  fail-closed ingest gate (full in-repo hash chain verified: canonical
+  snapshot hash, benchmark hash, runner hash, score arithmetic, license,
+  honesty flags); run is external_execution — never promotable.
+- 48 new tests (test_serving_runtime_d008.py, test_baseline_ingest_d008.py);
+  full local backend suite 557 passed; ruff + mypy clean.
+
+Security posture unchanged: no paid services, no GPU rentals, no weights
+committed, no fabricated results, no production deployment. Production
+promotion stays disabled. The deterministic artifact-hash engine is
+labelled non-neural everywhere it is reported.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 2 complete
+
+Lumi intelligence routing live: deterministic capability classification for
+the seven platform capabilities; pure-arithmetic messages route to the
+verified dual-method calculation tool (decimal + exact-rational agreement
+required before any result is reported); code-generation and Ghanaian
+translation answer with honest refusals (no code-capable model provider
+wired; no translation engine); the route SSE frame surfaces every routing
+decision; the evidence citation guard continues to govern evidence-grounded
+answers while tool answers use their own integrity contract. Routing API
+endpoints (/routing/analyze, /routing/calculate) authenticated. 57 new
+tests; 614 total local backend tests green; ruff + mypy clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 3 complete
+
+Advanced knowledge retrieval live: deterministic reranking fused into the
+hybrid retriever (phrase/term/numeric/proximity coverage + length
+normalization); freshness tiers with bounded decay; document-level
+provenance for every passage; cross-source numeric conflict detection (no
+verdict on who is right); claim-level citation validation (per-claim
+statuses with supporting chunk ids and markers); the full pipeline exposed
+at POST /knowledge/retrieve with claim validation at POST
+/knowledge/validate-claims. Approved-source acquisition workflow with
+fail-closed gates (approved source, retrieval permission, exact-host match,
+SSRF guard), audited proposals, and a REFUSING default fetcher - no
+unauthorized ingestion is possible and no external fetch capability is
+active. 36 new tests; 650 total local backend tests green; ruff + mypy
+clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 4 complete
+
+LoRA/QLoRA execution infrastructure completed: the training executor runs
+the full lifecycle (submission gates re-verified on the runtime side -
+dataset/model binding hashes, manifest hash equality, authorization block,
+backend availability; step scheduling with loss/token records;
+content-addressed checkpoints; interruption recovery from VERIFIED
+checkpoints with tamper refusal; budget enforcement; evaluation; adapter
+export with content hashes; reproducible job state across executor
+restarts). The genuine torch-peft backend refuses to construct without
+torch/peft/transformers (fail-closed, no substitution); the labelled
+deterministic-reference backend exercises the pipeline only and flags
+genuine_training=False everywhere. The standalone training-runtime service
+implements the /jobs contract in its own process. Training stays disabled
+until the model, dataset, resource and authorization gates pass. No
+duplication of ChatGPT's model comparison experiments. 21 new tests; 671
+total local backend green; ruff + mypy clean.
+
+## DIRECTIVE 008 checkpoint (2026-11-30) — Task 5 complete
+
+Multimodal research + adapters complete: commercially usable open-weight
+candidates verified per capability (PaddleOCR/Tesseract; SmolVLM2/
+Qwen2.5-VL; FLUX.1-schnell; Whisper/faster-whisper/Moonshine/Qwen3-ASR;
+Kokoro/Magpie; MADLAD-400/M2M-100/Opus-MT/Aya) with non-commercial
+candidates explicitly EXCLUDED (NLLB-200, FLUX.1-dev, Tower); the
+Ghanaian-language speech gap documented honestly. Runtime adapters
+implemented (transformers vision, tesseract with engine-binary gate,
+diffusers, whisper ASR, kokoro TTS, MADLAD translation) - all local-only,
+fail-closed without engines, binding operator-provisioned weights with
+provenance. GENUINE OCR executed in tests via the installed tesseract
+engine. Catalog endpoint serves the research (research-only). Registry
+stays empty; no downloads onto the shared VPS; no paid services. 16 new
+tests; 687 total local backend green; ruff + mypy clean.
+### Independent research: LUMI-BASELINE-002
+Actual Qwen3-0.6B offline inference completed on standard hosted CPU run 46329044465. 5/24 strict exact matches (20.83%), 0 missing; mean 1.063s, median 1.044s, total generation 25.502s. Evidence in docs/research/evidence/LUMI-BASELINE-002. No production qualification or training.
+
+## DIRECTIVE 008 addendum checkpoint (2026-11-30) — A/B/C/D complete, Tasks 6-7 complete
+
+ChatGPT independently reviewed remote commit 1631261 (hosted CI run
+46325854432: 686 passed, 1 failed - missing pytesseract; issue #12) and
+issued the mandatory engineering addendum. All five sections are now
+implemented on feat/d008-genuine-ai-capabilities:
+
+- ADDENDUM D: PR #11 merged; the exact executed runners preserved
+  per-baseline inside the evidence dirs (verified by hash, immune to the
+  live runner evolving); LUMI-BASELINE-002 ingested through the
+  generalized fail-closed gate - Qwen3-0.6B 5/24 (20.83%) qualification
+  FAILED, recorded exactly; NEITHER SmolLM2 (2/24) NOR Qwen3-0.6B is
+  approved for production.
+- ADDENDUM A (issue #12): audited OCR pins (pytesseract 0.3.13, Pillow
+  13.0.0 - 11.3.0 carried five advisories), hosted CI provisions and
+  verifies the actual tesseract binary + eng traineddata explicitly, and
+  a REAL OCR execution test (render -> read back) runs behind that gate.
+- ADDENDUM C: consistent weight-only hashing (standard snapshots now pass
+  the identity comparison), separate tokenizer verification (hash + expect
+  + refuse), offline-only loading + disabled remote code (asserted on the
+  real from_pretrained calls), safetensors enforcement, GENUINE
+  TextIteratorStreamer streaming (equals non-streaming generation), and
+  effective cancellation via an in-loop StoppingCriteria. Executed for real
+  on CPU torch against a locally-built safetensors artifact.
+- ADDENDUM B (PR #13): the fail-closed correction is preserved in
+  substance (no verified dataset -> no execution, forever); the genuine
+  backend now consumes the VERIFIED dataset artifact (per-item sha256 +
+  binding hash), tokenizes the verified train examples, separates
+  train/validation/independent-test, runs REAL supervised fine-tuning
+  (forward/backward/optimizer/scheduler over deterministic seeded order),
+  distinguishes LoRA from actual QLoRA (4-bit bitsandbytes on CUDA only -
+  refuses otherwise), checkpoints adapter tensors + optimizer + scheduler
+  + RNG state, restores them on resume, and the UNINTERRUPTED-vs-RESUMED
+  consistency is verified for real (identical losses + identical final
+  adapter hash). A hosted CI job (genuine-ai) independently verifies the
+  genuine suites on standard public CPU infrastructure.
+- TASK 6: markdown/tables/math/code rendering (hand-rolled, XSS-safe),
+  conversation search, attachments through the REAL document pipeline with
+  routing kinds, honest capability+model selector with live routing chip -
+  all browser-verified against the rendered production UI (12 browser
+  tests green).
+- TASK 7: DISTRIBUTED rate limiting (database window shared across
+  processes/replicas, proven across two complete app instances; fail
+  closed on an unreachable store) + parser PROCESS isolation (worker pid
+  recorded, crash quarantines, hang bounded). The other five security
+  items were in place and are re-verified.
+
+Local verification: backend suite 739 passed (687 -> 739 across the
+addendum increments); browser 12 passed (rendered production UI);
+integration 10 passed (embedded PostgreSQL); independent research suite
+OK; ruff + mypy clean; frontend tsc + eslint clean.
+
+Remaining: complete hosted Foundation CI (including the genuine-ai job)
+and the Docker staging rehearsal on the branch, then consolidate into
+main and refresh the DR artifacts. No live payments, no paid GPU
+services, no unapproved datasets, no fabricated training claims, no
+unverified production deployment. Production promotion stays disabled.

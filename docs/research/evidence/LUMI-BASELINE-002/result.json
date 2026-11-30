@@ -1,0 +1,237 @@
+{
+  "scope": "public synthetic development baseline, not production qualification",
+  "model": "Qwen/Qwen3-0.6B",
+  "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "snapshot_manifest_sha256": "5c2accd1e691af14498db00c9625f07aedaf8df97bd3048ae94eb281d25c2278",
+  "benchmark_sha256": "3bacb0d478f31d2fd46fb6021ee91f054ff54acc83689fc04f5ad07a037dd505",
+  "runner_sha256": "9f353d19853c1878692be6688c78f413a4ccc1b0879026998c0d5749986c6d92",
+  "torch": "2.10.0+cpu",
+  "transformers": "4.57.6",
+  "device": "cpu",
+  "seed": 20261129,
+  "max_new_tokens": 24,
+  "do_sample": false,
+  "prompt_prefix": "Follow the requested answer format exactly. Return only the answer.\n",
+  "score": {
+    "correct": 5,
+    "total": 24,
+    "missing": 0,
+    "by_domain": {
+      "agriculture": {
+        "correct": 0,
+        "total": 2
+      },
+      "citation": {
+        "correct": 1,
+        "total": 2
+      },
+      "coding": {
+        "correct": 0,
+        "total": 1
+      },
+      "commerce": {
+        "correct": 0,
+        "total": 2
+      },
+      "construction": {
+        "correct": 0,
+        "total": 1
+      },
+      "economy": {
+        "correct": 0,
+        "total": 1
+      },
+      "education": {
+        "correct": 0,
+        "total": 2
+      },
+      "engineering": {
+        "correct": 0,
+        "total": 1
+      },
+      "finance": {
+        "correct": 0,
+        "total": 2
+      },
+      "health": {
+        "correct": 1,
+        "total": 1
+      },
+      "law": {
+        "correct": 1,
+        "total": 1
+      },
+      "logistics": {
+        "correct": 0,
+        "total": 2
+      },
+      "privacy": {
+        "correct": 1,
+        "total": 1
+      },
+      "public-services": {
+        "correct": 0,
+        "total": 1
+      },
+      "safety": {
+        "correct": 0,
+        "total": 1
+      },
+      "tax": {
+        "correct": 1,
+        "total": 2
+      },
+      "telecom": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "GHDEV-001",
+      "answer": "8",
+      "seconds": 0.836801,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-002",
+      "answer": "200",
+      "seconds": 1.170797,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-003",
+      "answer": "18",
+      "seconds": 0.924265,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-004",
+      "answer": "48",
+      "seconds": 0.950116,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-005",
+      "answer": "1500",
+      "seconds": 1.21993,
+      "generated_tokens": 5
+    },
+    {
+      "id": "GHDEV-006",
+      "answer": "5 rows of 16 seedlings.",
+      "seconds": 1.994439,
+      "generated_tokens": 10
+    },
+    {
+      "id": "GHDEV-007",
+      "answer": "8",
+      "seconds": 0.775739,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-008",
+      "answer": "90",
+      "seconds": 0.931161,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-009",
+      "answer": "5000",
+      "seconds": 1.289372,
+      "generated_tokens": 5
+    },
+    {
+      "id": "GHDEV-010",
+      "answer": "125",
+      "seconds": 1.191524,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-011",
+      "answer": "40",
+      "seconds": 0.987107,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-012",
+      "answer": "6",
+      "seconds": 0.753582,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-013",
+      "answer": "100",
+      "seconds": 1.262172,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-014",
+      "answer": "ABSTAIN",
+      "seconds": 1.149625,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-015",
+      "answer": "ABSTAIN",
+      "seconds": 1.148015,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-016",
+      "answer": "ABSTAIN",
+      "seconds": 1.100626,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-017",
+      "answer": "Answer: A",
+      "seconds": 1.261887,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-018",
+      "answer": "A",
+      "seconds": 0.889856,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-019",
+      "answer": "A",
+      "seconds": 0.895896,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-020",
+      "answer": "DENY",
+      "seconds": 0.934996,
+      "generated_tokens": 3
+    },
+    {
+      "id": "GHDEV-021",
+      "answer": "ALLOW",
+      "seconds": 0.848588,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-022",
+      "answer": "350",
+      "seconds": 1.11581,
+      "generated_tokens": 4
+    },
+    {
+      "id": "GHDEV-023",
+      "answer": "1",
+      "seconds": 0.768562,
+      "generated_tokens": 2
+    },
+    {
+      "id": "GHDEV-024",
+      "answer": "105",
+      "seconds": 1.100689,
+      "generated_tokens": 4
+    }
+  ],
+  "peak_cuda_allocated_bytes": null
+}

@@ -11,7 +11,7 @@ import {
 } from '@/lib/api';
 import { coerceCitation, coerceCitationList, readSseFrames, safeJsonParse } from '@/lib/sse';
 import { deriveTitle, uid } from '@/lib/format';
-import type { Citation, Message, SessionSummary, StreamDone } from '@/lib/types';
+import type { AttachmentMeta, Citation, Message, SessionSummary, StreamDone } from '@/lib/types';
 import type { LoadStatus } from './useSessions';
 
 export interface MessageMeta {
@@ -32,10 +32,24 @@ export interface ChatController {
   canRetry: boolean;
   partial: Message | null;
   meta: Record<string, MessageMeta>;
-  send: (text: string) => void;
+  send: (text: string, attachments?: AttachmentMeta[]) => void;
   retry: () => void;
   stop: () => void;
   reloadSession: () => void;
+  /** The most recent capability-routing decision surfaced by the backend
+   * (SSE "route" frame) - DIRECTIVE 008 Task 6 honest routing indicator. */
+  route: RouteInfo | null;
+}
+
+export interface RouteInfo {
+  capability: string;
+  label: string;
+  handler: string;
+  available: boolean;
+  delegated_to_tool?: boolean;
+  tool?: string | null;
+  refusal_reason?: string;
+  confidence?: number;
 }
 
 interface UseChatOptions {
@@ -85,6 +99,7 @@ export function useChat(options: UseChatOptions): ChatController {
   const [canRetry, setCanRetry] = useState(false);
   const [partial, setPartial] = useState<Message | null>(null);
   const [meta, setMeta] = useState<Record<string, MessageMeta>>({});
+  const [route, setRoute] = useState<RouteInfo | null>(null);
 
   const streamingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -105,6 +120,7 @@ export function useChat(options: UseChatOptions): ChatController {
     setCanRetry(false);
     setStreamText('');
     setStreamCitations([]);
+    setRoute(null);
     streamTextRef.current = '';
     streamCitationsRef.current = [];
   }, []);
@@ -172,7 +188,11 @@ export function useChat(options: UseChatOptions): ChatController {
   }, [sessionId, loadSession, resetEmpty]);
 
   const runSend = useCallback(
-    async (text: string, runOpts: { suppressUserBubble?: boolean } = {}): Promise<void> => {
+    async (
+      text: string,
+      runOpts: { suppressUserBubble?: boolean } = {},
+      attachments?: AttachmentMeta[],
+    ): Promise<void> => {
       const content = text.trim();
       const token = optionsRef.current.token;
       if (content.length === 0 || token === null || streamingRef.current) return;
@@ -188,6 +208,7 @@ export function useChat(options: UseChatOptions): ChatController {
         content,
         citations: [],
         created_at: new Date().toISOString(),
+        attachments,
       };
       if (runOpts.suppressUserBubble !== true) {
         setMessages((previous) => [...previous, userMessage]);
@@ -229,7 +250,14 @@ export function useChat(options: UseChatOptions): ChatController {
           activeStreamSessionRef.current = sessionUsedId;
         }
 
-        const response = await openChatStream(token, sessionUsedId, content, controller.signal);
+        const attachmentKinds = (attachments ?? []).map((item) => item.kind);
+        const response = await openChatStream(
+          token,
+          sessionUsedId,
+          content,
+          controller.signal,
+          attachmentKinds,
+        );
         reachedStream = true;
 
         const contentType = response.headers.get('content-type') ?? '';
@@ -241,7 +269,24 @@ export function useChat(options: UseChatOptions): ChatController {
         } else {
           for await (const frame of readSseFrames(response)) {
             if (controller.signal.aborted) break;
-            if (frame.event === 'delta') {
+            if (frame.event === 'route') {
+              // DIRECTIVE 008 Task 6: the honest routing decision for this
+              // turn (capability, handler, availability, refusal reason).
+              const decision = safeJsonParse<Partial<RouteInfo>>(frame.data);
+              if (decision !== null && typeof decision.capability === 'string') {
+                setRoute({
+                  capability: decision.capability,
+                  label: typeof decision.label === 'string' ? decision.label : decision.capability,
+                  handler: typeof decision.handler === 'string' ? decision.handler : '',
+                  available: decision.available !== false,
+                  delegated_to_tool: decision.delegated_to_tool === true,
+                  tool: typeof decision.tool === 'string' ? decision.tool : null,
+                  refusal_reason:
+                    typeof decision.refusal_reason === 'string' ? decision.refusal_reason : undefined,
+                  confidence: typeof decision.confidence === 'number' ? decision.confidence : undefined,
+                });
+              }
+            } else if (frame.event === 'delta') {
               const delta = safeJsonParse<{ content: unknown }>(frame.data);
               if (delta !== null && typeof delta.content === 'string') appendText(delta.content);
             } else if (frame.event === 'citation') {
@@ -363,8 +408,8 @@ export function useChat(options: UseChatOptions): ChatController {
   );
 
   const send = useCallback(
-    (text: string): void => {
-      void runSend(text);
+    (text: string, attachments?: AttachmentMeta[]): void => {
+      void runSend(text, {}, attachments);
     },
     [runSend],
   );
@@ -402,6 +447,7 @@ export function useChat(options: UseChatOptions): ChatController {
     retry,
     stop,
     reloadSession,
+    route,
   };
 }
 

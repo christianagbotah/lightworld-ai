@@ -11,6 +11,8 @@ import { API_ROOT, BACKEND_URL } from './config';
 import type {
   AdminBillingSummary,
   AdminTransactionRecord,
+  CapabilitySurface,
+  UploadedDocument,
   HealthResponse,
   LoginResponse,
   PaymentTransaction,
@@ -242,6 +244,7 @@ export async function openChatStream(
   sessionId: string,
   message: string,
   signal?: AbortSignal,
+  attachmentKinds?: string[],
 ): Promise<Response> {
   let response: Response;
   try {
@@ -252,7 +255,13 @@ export async function openChatStream(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ session_id: sessionId, message }),
+      body: JSON.stringify({
+        session_id: sessionId,
+        message,
+        ...(attachmentKinds !== undefined && attachmentKinds.length > 0
+          ? { attachment_kinds: attachmentKinds }
+          : {}),
+      }),
       signal,
     });
   } catch (error) {
@@ -261,6 +270,35 @@ export async function openChatStream(
   }
   if (!response.ok) throw await toApiError(response);
   return response;
+}
+
+/* ---------- DIRECTIVE 008 Task 6: capability surface + attachments ---------- */
+
+export function fetchCapabilitySurface(token: string): Promise<CapabilitySurface> {
+  return requestJson<CapabilitySurface>('/routing/capabilities', { token });
+}
+
+/** Upload one attachment through the REAL document pipeline (scan,
+ * quarantine, provenance). Returns the document record on success. */
+export async function uploadDocument(
+  token: string,
+  file: File,
+): Promise<UploadedDocument> {
+  const body = new FormData();
+  body.append('file', file);
+  let response: Response;
+  try {
+    response = await fetch(`${API_ROOT}/documents`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw new NetworkError(BACKEND_URL);
+  }
+  if (!response.ok) throw await toApiError(response);
+  return (await response.json()) as UploadedDocument;
 }
 
 /* ---------- DIRECTIVE 006 Task 1: billing & subscription ---------- */

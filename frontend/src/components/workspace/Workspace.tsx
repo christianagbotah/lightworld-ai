@@ -7,6 +7,7 @@ import { AccountPanel } from './AccountPanel';
 import { AdminBillingPanel } from './AdminBillingPanel';
 import { BillingPanel } from './BillingPanel';
 import { ChatPane } from './ChatPane';
+import { setComposerUploadToken } from './Composer';
 import { DocumentsPanel } from './DocumentsPanel';
 import { WorkspacesPanel } from './WorkspacesPanel';
 import { GateError, GateSplash } from './GateStates';
@@ -56,6 +57,12 @@ export function Workspace() {
     logout();
     router.replace('/login?reason=expired');
   }, [logout, router]);
+
+  // DIRECTIVE 008 Task 6: the composer's attachment uploads use the auth
+  // token through the module bridge (kept in sync on every token change).
+  useEffect(() => {
+    setComposerUploadToken(token);
+  }, [token]);
 
   const sessions = useSessions(token, handleUnauthorized);
   const sources = useSources(token, handleUnauthorized);
@@ -237,6 +244,7 @@ export function Workspace() {
         title={activeTitle}
         chat={chat}
         starters={STARTER_PROMPTS}
+        token={token}
         hasConversations={sessions.sessions.length > 0}
         sourcesPanelVisible={isDesktopSources ? sourcesColumnVisible : sourcesOverlayOpen}
         onOpenSidebar={() => setSidebarOpen(true)}

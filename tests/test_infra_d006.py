@@ -55,7 +55,7 @@ class TestGlobalRateLimiter:
         app.state.global_rate_limiter.limit = 3
         # The register/login fixture requests consumed IP budget; reset the
         # window so the test measures exactly the limiter contract.
-        app.state.global_rate_limiter.reset()
+        await app.state.global_rate_limiter.reset()
         codes: list[int] = []
         for _ in range(6):
             response = await client.get("/api/v1/billing/plans", headers=headers)
