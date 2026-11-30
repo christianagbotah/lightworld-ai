@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from typing import TypedDict
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.models import AuditEventModel, BetaInviteModel, BetaParticipationModel
@@ -142,6 +143,9 @@ async def redeem_invite(
     ).scalar_one_or_none()
     if invite is None:
         raise BetaProgramError("invite code not recognized")
+    # DIRECTIVE 011 Task 1: the invite row is now LOCKED (above) until the
+    # redemption transaction commits, so concurrent redemptions of the
+    # SAME code serialize on the row lock and the cap is exact.
     if invite.revoked_at is not None:
         raise BetaProgramError("invite has been revoked")
     expiry = invite.expires_at
@@ -192,7 +196,20 @@ async def redeem_invite(
             },
         )
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        # DIRECTIVE 011 Task 1 - CONCURRENT BETA REDEMPTIONS ACROSS
+        # MULTIPLE INVITATIONS: two different live codes presented by the
+        # same user in parallel both pass the active-participation check
+        # above; the unique constraint on beta_participations.user_id
+        # elects exactly one redemption and the loser is refused honestly
+        # (never silently enrolled twice).
+        await session.rollback()
+        raise BetaProgramError(
+            "user already participates in the controlled beta "
+            "(concurrent redemption refused)"
+        ) from exc
     await session.refresh(participation)
     return participation
 
@@ -220,7 +237,13 @@ async def leave_program(
             detail={"participation_id": participation.id},
         )
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:  # pragma: no cover - defensive
+        await session.rollback()
+        raise BetaProgramError(
+            "beta participation update refused by a concurrent guard"
+        ) from exc
     await session.refresh(participation)
     return participation
 

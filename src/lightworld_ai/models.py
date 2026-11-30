@@ -2,21 +2,23 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
     DateTime,
-    Float,
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def utcnow() -> datetime:
@@ -611,8 +613,33 @@ class PaymentTransactionModel(Base):
     provider: Mapped[str] = mapped_column(String(32))
     reference: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=True)
-    amount_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    # DIRECTIVE 011 Task 1: monetary amounts are FIXED-PRECISION (exactly
+    # two fractional digits) in the database - binary floating point never
+    # stores pesewa-exact money. Arithmetic happens in Decimal in the
+    # service layer.
+    amount_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    # DIRECTIVE 011 Task 1: EXACT payment-intent-to-invoice binding. A
+    # transaction created for an invoice carries the invoice id here and
+    # ``mark_paid`` refuses any transaction bound to a different invoice
+    # (or to no invoice at all). Subscription checkouts keep this NULL.
+    bound_invoice_id: Mapped[str | None] = mapped_column(
+        String(36),
+        # use_alter: this FK completes the invoices <-> payment_transactions
+        # dependency CYCLE (invoices.payment_transaction_id -> payment_
+        # transactions.id points back). Without use_alter the unit of work
+        # can order invoice_lines BEFORE their parent invoice at flush time
+        # (caught by the genuine PostgreSQL concurrency regression).
+        ForeignKey("invoices.id", name="fk_paytxn_bound_invoice", use_alter=True),
+        nullable=True,
+        index=True,
+    )
+
+    # UoW dependency for the bound-intent co-flush path (same reason as
+    # InvoiceLineModel.invoice; see DIRECTIVE 011 Task 1).
+    bound_invoice: Mapped[InvoiceModel | None] = relationship(
+        "InvoiceModel", foreign_keys=[bound_invoice_id]
+    )
     # pending/confirmed/failed/expired/cancelled/refunded
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     settlement_verified: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -1116,7 +1143,18 @@ class InvoiceModel(Base):
     """
 
     __tablename__ = "invoices"
-    __table_args__ = (Index("ix_invoices_tenant", "tenant_id", "status"),)
+    __table_args__ = (
+        Index("ix_invoices_tenant", "tenant_id", "status"),
+        Index(
+            "uq_invoices_tenant_live_period",
+            "tenant_id",
+            "period_start",
+            "period_end",
+            unique=True,
+            postgresql_where=text("status <> 'void'"),
+            sqlite_where=text("status <> 'void'"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(
@@ -1126,12 +1164,19 @@ class InvoiceModel(Base):
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     currency: Mapped[str] = mapped_column(String(8), default="GHS")
-    subtotal_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    # DIRECTIVE 011 Task 1: fixed-precision money (Numeric(12,2)); the
+    # partial unique index below is the SQL-level backstop against
+    # DUPLICATE SUBSCRIPTION-PERIOD INVOICES: for one tenant, live
+    # (non-void) invoices may not repeat the same exact period. The
+    # overlap exclusion constraint (Alembic, PostgreSQL) is the stronger
+    # backstop over the same predicate; this index also covers
+    # create_all-built databases (SQLite unit tests).
+    subtotal_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     # Explicit tax: basis points (0..3000) + human label of its origin.
     tax_rate_bps: Mapped[int] = mapped_column(Integer, default=0)
     tax_label: Mapped[str] = mapped_column(String(64), default="")
-    tax_ghs: Mapped[float] = mapped_column(Float, default=0.0)
-    total_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    tax_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
+    total_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     # draft | issued | paid | void
     status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
     payment_transaction_id: Mapped[str | None] = mapped_column(
@@ -1176,10 +1221,16 @@ class InvoiceLineModel(Base):
     kind: Mapped[str] = mapped_column(String(16))
     description: Mapped[str] = mapped_column(String(500))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
-    unit_price_ghs: Mapped[float] = mapped_column(Float, default=0.0)
-    amount_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    unit_price_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
+    amount_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     source_usage_event_ids: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    # UoW dependency: without this relationship SQLAlchemy orders INSERTs
+    # by mapper class name (InvoiceLineModel < InvoiceModel), which on
+    # PostgreSQL violates the FK (SQLite unit tests never enforce FKs -
+    # caught by the genuine-PG concurrency regression in DIRECTIVE 011).
+    invoice: Mapped[InvoiceModel] = relationship("InvoiceModel")
 
 
 class BetaInviteModel(Base):
@@ -1235,4 +1286,101 @@ class BetaParticipationModel(Base):
     consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     left_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class InvoiceRefundModel(Base):
+    """DIRECTIVE 011 Task 1: audited refund ledger for a PAID invoice.
+
+    Lifecycle (fail-closed, every mutation audited):
+
+        requested -> processed | rejected
+        requested -> cancelled (operator withdrew the request)
+
+    Honesty rules enforced in ``billing/refunds.py``:
+
+      * only ``paid`` invoices can be refunded, and the source payment
+        transaction must be the invoice's settlement transaction;
+      * the currency is the invoice currency (GHS);
+      * cumulative PROCESSED refunds can never exceed the amount actually
+        received (the settlement-verified effective total);
+      * production refuses refunds whose source settlement arrived through
+        the sandbox ledger (real money is never returned against a
+        simulated settlement).
+    """
+
+    __tablename__ = "invoice_refunds"
+    __table_args__ = (
+        Index("ix_invoice_refunds_invoice", "invoice_id", "status"),
+        Index("ix_invoice_refunds_tenant", "tenant_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    invoice_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("invoices.id"), index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    payment_transaction_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("payment_transactions.id"), nullable=True
+    )
+    amount_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
+    currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    # requested | processed | rejected | cancelled
+    status: Mapped[str] = mapped_column(String(16), default="requested", index=True)
+    settlement_evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    processed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CreditNoteModel(Base):
+    """DIRECTIVE 011 Task 1: audited credit notes against amount due.
+
+    Lifecycle (fail-closed, every mutation audited):
+
+        issued -> applied | void
+
+    A credit note REDUCES an invoice's amount due: the settlement gate
+    (``mark_paid``) compares the payment intent against the EFFECTIVE
+    total (``total_ghs`` minus applied credit notes), so a discounted
+    invoice can only be settled for its discounted amount. Applying more
+    credit than the outstanding amount is refused; ``void`` releases the
+    credit so it can never be spent twice.
+    """
+
+    __tablename__ = "credit_notes"
+    __table_args__ = (
+        Index("ix_credit_notes_tenant", "tenant_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    credit_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    amount_ghs: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
+    currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    # issued | applied | void
+    status: Mapped[str] = mapped_column(String(16), default="issued", index=True)
+    applied_invoice_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("invoices.id"), nullable=True
+    )
+    applied_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    voided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    void_reason: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )

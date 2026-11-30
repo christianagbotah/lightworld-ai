@@ -375,6 +375,7 @@ async def confirm_settlement(
     actor: str,
     expected_amount_ghs: float | None = None,
     subscription_status: str = "active",
+    environment: str = "dev",
 ) -> PaymentTransactionModel:
     """pending -> confirmed through an INDEPENDENTLY VERIFIED channel.
 
@@ -382,15 +383,25 @@ async def confirm_settlement(
       * the transaction is still ``pending`` (expired/failed/cancelled
         transactions can never be settled);
       * the channel is a verifying one (webhook HMAC or sandbox ledger);
+      * PRODUCTION refuses the sandbox ledger outright (DIRECTIVE 011
+        Task 1: defense-in-depth beneath the route-level refusal - a
+        simulated settlement can never confirm a payment, however the
+        caller reached this service);
       * when ``expected_amount_ghs`` is supplied it matches the recorded
-        amount to the pesewa - a settlement whose amount disagrees with the
-        intent is refused and audited, never partially accepted.
+        amount to the pesewa - a settlement whose amount disagrees with
+        the intent is refused and audited, never partially accepted.
 
     On success the linked subscription's entitlement is activated (status
     becomes ``active`` with ``entitlement_activated_at`` stamped).
     """
     if channel not in (CHANNEL_WEBHOOK_HMAC, CHANNEL_SANDBOX_LEDGER):
         raise ValueError(f"settlement channel does not verify: {channel}")
+    if environment == "production" and channel == CHANNEL_SANDBOX_LEDGER:
+        raise ValueError(
+            "sandbox settlements are refused in production: settlement "
+            "must arrive through the HMAC-verified webhook of a real "
+            "payment provider"
+        )
     if expected_amount_ghs is not None and (
         abs(float(transaction.amount_ghs) - float(expected_amount_ghs)) > 0.009
     ):
