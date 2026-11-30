@@ -1,0 +1,41 @@
+name: Lumi Qwen3 4B GGUF measured CPU
+on:
+  push:
+    branches: [research/qwen3-4b-gguf-measured]
+    paths:
+      - .github/workflows/lumi-gguf-4b.yml
+      - research/lumi_lab/gguf_v1/**
+permissions:
+  contents: read
+jobs:
+  measured-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reference tokenizer
+        run: python -m pip install 'transformers==5.24.1'
+      - name: Provision verified release and publisher GGUF
+        run: |
+          free -h
+          df -h "$RUNNER_TEMP"
+          python research/lumi_lab/gguf_v1/provision.py "$RUNNER_TEMP/lumi-gguf"
+      - name: Measure real authenticated local inference
+        run: |
+          python research/lumi_lab/gguf_v1/measure.py "$RUNNER_TEMP/lumi-gguf"
+          python -m pip freeze > "$RUNNER_TEMP/lumi-gguf/evidence/environment.txt"
+      - name: Retain measured evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumi-gguf-4b-evidence
+          path: ${{ runner.temp }}/lumi-gguf/evidence
+          retention-days: 1
+          if-no-files-found: error
