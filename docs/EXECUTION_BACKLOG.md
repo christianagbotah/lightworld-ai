@@ -663,7 +663,28 @@ evidence integrated after hosted CI success on 84b82af). PR #18
   ingestion remains zero until a candidate flips to authorized WITH
   evidence + human review.
 
-### Task 3 — Independent evaluation (LumiBench-GH expansion + held-out) [OPEN]
+### Task 3 — Independent evaluation [COMPLETE] (this increment)
+
+- [x] LumiBench-GH expanded with ORIGINAL development questions across
+  the SEVEN capability axes (factual accuracy, numerical reasoning,
+  coding, language comprehension, translation, citation fidelity,
+  safety): lb-cap-*-001 items + self_contained_value scoring; the
+  deterministic provider's honest failures recorded (gh-languages 0.5,
+  full-bank passed=False). tests/test_lumibench.py updated to the real
+  numbers.
+- [x] Genuinely independent held-out evaluation:
+  research/lumibench/heldout.py — confidential content OUTSIDE the repo,
+  dual-digest integrity (self digest + sealed file sha256), fail-closed
+  loading, per-axis scoring, production qualification gate (sealed digest
+  match + ALL seven axes >= 0.70). lumibench-heldout-v1 (14 items, all
+  axes) authored + provisioned 2026-11-30; ONLY the sealed digest is in
+  the repo (pinned by a no-content-leak test).
+- [x] No synthetic-only qualification: the held-out gate refuses runs
+  whose digest does not match the seal or that miss any axis;
+  synthetic development results alone can never qualify a model.
+- [x] Confidential held-out data never published (tests enforce).
+
+### Task 4 — Ghanaian language intelligence [OPEN]
 ### Task 4 — Ghanaian language intelligence [OPEN]
 ### Task 5 — Genuine multimodal capabilities [OPEN]
 ### Task 6 — Controlled beta preparation [OPEN]

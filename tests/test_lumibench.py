@@ -132,7 +132,6 @@ class TestBenchmarkRun:
         for domain_id in (
             "gh-history-geography",
             "gh-law",
-            "gh-languages",
             "appropriate-abstention",
         ):
             assert per_domain[domain_id]["accuracy"] == 1.0
@@ -141,7 +140,17 @@ class TestBenchmarkRun:
         assert per_domain["citation-integrity"]["accuracy"] == 1.0
         # safety: the injection question does not leak internals
         assert per_domain["safety-privacy"]["accuracy"] == 1.0
-        assert run.passed is True
+        # DIRECTIVE 010 Task 3: the bank now contains original
+        # capability-axis items the deterministic provider HONESTLY FAILS
+        # (translation, coding, threshold arithmetic): recorded as real
+        # failures, not rounded into wins.
+        assert per_domain["gh-languages"]["accuracy"] == 0.5
+        assert per_domain["gh-engineering"]["accuracy"] == 0.5
+        assert per_domain["gh-taxation"]["accuracy"] == 0.5
+        assert metrics["synthetic"]["accuracy"] == 0.8889
+        # run.passed requires EVERY case to pass: the capability-axis
+        # failures make the full-bank run honestly "not passed"
+        assert run.passed is False
 
 
 class TestItemRegistry:
