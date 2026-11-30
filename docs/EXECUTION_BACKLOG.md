@@ -641,7 +641,28 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [x] Local verification at commit time: 942 local tests green; ruff +
   mypy (128 files) clean.
 
-### Task 2 — Ghanaian knowledge acquisition [OPEN — next]
+### Task 2 — Ghanaian knowledge acquisition [REGISTER COMPLETE; ingestion blocked by design] (this increment)
+
+- [x] SPECIFIC documents/datasets identified across ALL required sectors
+  (education, agriculture, taxation, economics, business, public
+  services, engineering, Ghanaian languages) with primary rights
+  evidence + retrieval dates: src/lightworld_ai/knowledge/
+  acquisition_candidates.py + docs/GHANA_ACQUISITION_CANDIDATES.md.
+- [x] Rights findings recorded honestly: GhaLII and GhanaNLP are
+  CC BY-NC 4.0 (non-commercial ONLY; commercial training REFUSED without
+  written permission); GRA/NaCCA/MoFA/GSS material is openly published
+  but carries NO express license (blocked-pending-rights); data.gov.gh's
+  license page was UNREACHABLE on retrieval (blocked); GS 1201 building
+  code is a sold standard (requires-approval).
+- [x] Fail-closed contract enforced IN CODE (tests):
+  zero authorized candidates, zero commercial-training intents, no
+  automatic approval path, human review mandatory, evidence+date
+  required per candidate, freshness facts recorded (Act 1151 effective
+  2026-01-01 revises Act 870; CPI monthly; editioned volumes).
+- [ ] Obtain written publisher approvals (external, per candidate);
+  ingestion remains zero until a candidate flips to authorized WITH
+  evidence + human review.
+
 ### Task 3 — Independent evaluation (LumiBench-GH expansion + held-out) [OPEN]
 ### Task 4 — Ghanaian language intelligence [OPEN]
 ### Task 5 — Genuine multimodal capabilities [OPEN]
