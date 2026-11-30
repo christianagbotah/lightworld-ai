@@ -1,0 +1,11 @@
+Kernel OOM-kill record for the pre-correction serving-runtime launch
+(captured from the host kernel log via dmesg immediately after the kill;
+the serving process was launched with LUMI_SERVING_ENGINE=transformers on
+the Qwen3-0.6B artifact, uncorrected code at canonical main 68d0dac):
+
+[ 782.628477] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=c-6b0de60e-1463cd94-8e92b68903ef,mems_allowed=0,global_oom,task_memcg=/k8s.io/c-6b0de60e-1463cd94-8e92b68903ef,task=python,pid=3005,uid=1001
+[ 782.628509] Out of memory: Killed process 3005 (python) total-vm:5937972kB, anon-rss:3583880kB, file-rss:133772kB, shmem-rss:4kB, UID:1001 pgtables:9320kB oom_score_adj:0
+
+anon-rss at kill time: 3,583,880 kB (~3.41 GiB) - the uncorrected engine
+held the whole 1.4 GiB safetensors file in memory (read_bytes retention)
+while loading the FP32-upcast model (~2.4 GiB) on a 4 GiB host.

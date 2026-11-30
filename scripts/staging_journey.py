@@ -20,6 +20,15 @@ journey drives genuine HTTP (loopback) through every required capability:
  10.  concurrent generation (N parallel streaming turns) with wall-clock
       throughput measurement
 
+DIRECTIVE 011 operational runtime corrections verified by this journey:
+streaming artifact hashing (no whole-weight-file retention), correct
+native-precision (BF16) loading, model-native chat-template rendering,
+special-token removal from streamed output, verbatim-evidence + concrete
+citation instructions, and the honest separation of answered tasks,
+incorrect answers and safe refusals (``--correction-phase`` labels which
+evidence set is preserved - BOTH pre-correction and post-correction runs
+are kept).
+
 Every step is timed and recorded into a timestamped evidence directory:
 deploy/staging_journey/<stamp>/journey.json + journey.md. The script is
 honest about what is measured: latency, streaming throughput, process RSS
@@ -57,6 +66,15 @@ from lightworld_ai.gateway.weight_verification import (
     hash_tokenizer_files,
     hash_weight_files,
 )
+from lightworld_ai.text_contract import (
+    ABSTENTION_TEMPLATE,
+    REPLACED_NOTICE,
+)
+
+REFUSAL_FRAGMENTS: tuple[str, ...] = (
+    " ".join(ABSTENTION_TEMPLATE.split()).lower(),
+    " ".join(REPLACED_NOTICE.split()).lower(),
+)
 
 JOURNEY_DOC_NAME = "ghana-vat-levy-note.txt"
 JOURNEY_DOC_TEXT = (
@@ -68,9 +86,17 @@ JOURNEY_DOC_TEXT = (
     "Effective period noted by the fixture author: 2024 calendar year.\n"
 )
 
+# DIRECTIVE 011 correction: VERBATIM EVIDENCE + CONCRETE CITATION
+# instructions. The journey asks the model to quote the evidence verbatim
+# and attach a concrete bracketed citation to the sentence it supports -
+# never a vague reference. The citation-integrity guard downstream stays
+# fully enforcing: these instructions strengthen what the model is asked
+# to do, they do not weaken any gate.
 ANSWER_INSTRUCTION = (
-    "Answer using ONLY the provided evidence. Quote the exact rate from the "
-    "evidence. End with the word DONE."
+    "Answer using ONLY the provided evidence. Quote the exact evidence "
+    "verbatim in your answer and cite the specific evidence item you used "
+    "as a bracketed number like [1] at the end of the sentence it "
+    "supports. End with the word DONE."
 )
 
 GROUNDING_PROMPT = (
@@ -85,6 +111,78 @@ DOC_QA_PROMPT = (
 )
 
 MATH_PROMPT = "Calculate 144*12. Return only the numeric answer."
+
+# Fixture ground truth for the HONEST outcome separation (DIRECTIVE 011):
+# what a correct grounded answer must contain, and what the platform's own
+# safe-refusal texts look like (imported lazily so the classifier below
+# never depends on the app package for unit testing).
+CORRECT_GROUNDED_ANSWER_FRAGMENTS = ("15 percent", "15%")
+CORRECT_DOC_QA_ANSWER_FRAGMENTS = ("1 percent", "1%")
+
+OUTCOME_CORRECT = "answered-correct"
+OUTCOME_INCORRECT = "answered-incorrect"
+OUTCOME_SAFE_REFUSAL = "safe-refusal"
+
+# Model-side refusal wording (a safe refusal the MODEL itself issued -
+# distinct from the platform's withheld/abstention notices).
+MODEL_REFUSAL_MARKERS: tuple[str, ...] = (
+    "cannot determine",
+    "cannot answer",
+    "cannot verify",
+    "do not have",
+    "does not have",
+    "does not contain",
+    "does not mention",
+    "not mentioned",
+    "unable to",
+    "no information",
+)
+
+
+def classify_answer_outcome(
+    *,
+    final_content: str,
+    grounded: bool | None,
+    replaced: bool | None,
+    citation_count: int,
+    correct_fragments: tuple[str, ...],
+    refusal_fragments: tuple[str, ...],
+) -> str:
+    """Classify ONE answering task honestly (DIRECTIVE 011 correction 6).
+
+    Three mutually exclusive outcomes, never conflated:
+
+    * ``safe-refusal`` - no answer was issued because it was SAFELY
+      refused: the platform's citation guard replaced an unverifiable
+      draft, the platform issued its abstention notice, the terminal
+      content is empty, or the model itself declined to answer. A
+      refusal is an integrity PASS, not a task success and not an
+      incorrect answer - it is reported SEPARATELY.
+    * ``answered-correct`` - an answer was produced and its substance
+      carries the fixture's true value (the grounding/citation metadata
+      is recorded alongside, never silently merged).
+    * ``answered-incorrect`` - an answer was produced whose substance
+      does not carry the fixture's true value.
+    """
+    content = " ".join((final_content or "").split()).lower()
+    if replaced:
+        return OUTCOME_SAFE_REFUSAL
+    if any(fragment in content for fragment in refusal_fragments):
+        return OUTCOME_SAFE_REFUSAL
+    if not content:
+        return OUTCOME_SAFE_REFUSAL
+    normalized_fragments = tuple(
+        " ".join(fragment.split()).lower() for fragment in correct_fragments
+    )
+    if any(fragment in content for fragment in normalized_fragments):
+        return OUTCOME_CORRECT
+    # A terminal answer that is neither the platform's refusal text nor
+    # the fixture's truth: it is either the model's own safe refusal
+    # (unverifiable + refusal wording) or a genuine incorrect answer.
+    model_refused = any(marker in content for marker in MODEL_REFUSAL_MARKERS)
+    if model_refused and not grounded and citation_count == 0:
+        return OUTCOME_SAFE_REFUSAL
+    return OUTCOME_INCORRECT
 
 
 class JourneyStep:
@@ -177,6 +275,9 @@ def _launch_serving_runtime(
             "LUMI_SERVING_MAX_TOKENS": "64",
             "LUMI_SERVING_TIMEOUT_SECONDS": "120",
             "LUMI_SERVING_DEVICE": "cpu",
+            # DIRECTIVE 011 correction: load the checkpoint's NATIVE precision
+            # (BF16 stays BF16) instead of silently upcasting to FP32.
+            "LUMI_SERVING_DTYPE": "auto",
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
             "TOKENIZERS_PARALLELISM": "false",
@@ -281,13 +382,20 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
     artifact_dir = args.artifact_dir.resolve()
     steps: list[JourneyStep] = []
     evidence: dict[str, object] = {
-        "directive": "DIRECTIVE 010 Task 1 - genuine integrated AI runtime",
+        "directive": "DIRECTIVE 011 - operational runtime corrections journey",
         "scope": (
             "isolated staging rehearsal with verified pretrained weights; "
             "NOT production qualification"
         ),
         "started_at": datetime.now(UTC).isoformat(),
         "model_identity": "",
+        "correction_phase": str(getattr(args, "correction_phase", "post-correction")),
+        "prompts": {
+            "answer_instruction": ANSWER_INSTRUCTION,
+            "grounding_prompt": GROUNDING_PROMPT,
+            "doc_qa_prompt": DOC_QA_PROMPT,
+            "math_prompt": MATH_PROMPT,
+        },
         "steps": [],
     }
 
@@ -468,6 +576,19 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
         final_content = str(final_payload.get("content", ""))
         streamed_joined = "".join(deltas)
         citations = final_payload.get("citations", [])
+        citation_count = len(citations) if isinstance(citations, list) else 0
+        grounded_flag = final_payload.get("grounded")
+        replaced_flag = final_payload.get("replaced")
+        # DIRECTIVE 011 correction 6: HONEST SEPARATION of answered tasks,
+        # incorrect answers and safe refusals for this capability turn.
+        grounded_outcome = classify_answer_outcome(
+            final_content=final_content,
+            grounded=grounded_flag if isinstance(grounded_flag, bool) else None,
+            replaced=replaced_flag if isinstance(replaced_flag, bool) else None,
+            citation_count=citation_count,
+            correct_fragments=CORRECT_GROUNDED_ANSWER_FRAGMENTS,
+            refusal_fragments=REFUSAL_FRAGMENTS,
+        )
         step.finish(
             True,
             time_to_first_delta_seconds=first_delta_seconds,
@@ -478,14 +599,17 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
                 streamed_joined.startswith(final_content[:64])
                 or final_content.startswith(streamed_joined[:64])
             ),
-            grounded=final_payload.get("grounded"),
-            citation_count=len(citations) if isinstance(citations, list) else 0,
+            grounded=grounded_flag,
+            citation_count=citation_count,
+            replaced=replaced_flag,
+            outcome=grounded_outcome,
         )
         evidence["grounded_turn"] = {
             "time_to_first_delta_seconds": first_delta_seconds,
             "total_seconds": total_seconds,
             "provisional_chars": len(streamed_joined),
             "citations": citations,
+            "outcome": grounded_outcome,
         }
         record(step)
 
@@ -503,12 +627,28 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
             step.fail(f"document QA failed: HTTP {qa.status_code} {qa.text[:300]}")
         qa_body = qa.json()
         model_qa = qa_body.get("model_qa") or {}
+        qa_answer = str(model_qa.get("answer", ""))
+        qa_citations = model_qa.get("citations", []) or []
+        # DIRECTIVE 011 correction 6: honest separation for document QA too.
+        qa_grounded = model_qa.get("grounded")
+        qa_outcome = classify_answer_outcome(
+            final_content=qa_answer,
+            grounded=qa_grounded if isinstance(qa_grounded, bool) else None,
+            replaced=False,
+            citation_count=len(qa_citations) if isinstance(qa_citations, list) else 0,
+            correct_fragments=CORRECT_DOC_QA_ANSWER_FRAGMENTS,
+            refusal_fragments=REFUSAL_FRAGMENTS,
+        )
         step.finish(
             True,
             seconds=qa_seconds,
-            answer=str(model_qa.get("answer", ""))[:400],
-            citations=len(model_qa.get("citations", []) or []),
+            answer=qa_answer[:400],
+            citations=len(qa_citations) if isinstance(qa_citations, list) else 0,
+            grounded=qa_grounded,
+            violations=(model_qa.get("violations", []) or [])[:5],
+            consistent=model_qa.get("consistent"),
             keyword_matches=len((qa_body.get("keyword_lookup") or {}).get("matches", [])),
+            outcome=qa_outcome,
         )
         record(step)
 
@@ -536,11 +676,17 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
         if calc_value != "1728":
             step.fail(f"calculation wrong: {calc_value!r} != '1728'")
         decision = analyzed.json().get("decision") or {}
+        calc_verified = (
+            calc_payload.get("verified") if isinstance(calc_payload, dict) else None
+        )
         step.finish(
             True,
             routed_capability=decision.get("capability"),
             result=calc_value,
-            verified=calc_payload.get("verified") if isinstance(calc_payload, dict) else None,
+            verified=calc_verified,
+            outcome=(
+                OUTCOME_CORRECT if calc_verified else OUTCOME_INCORRECT
+            ),
         )
         record(step)
 
@@ -675,9 +821,54 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
             generations_cancelled=final_stats.get("generations_cancelled"),
             generations_failed=final_stats.get("generations_failed"),
             peak_rss_kib=final_stats.get("peak_rss_kib"),
+            engine_loaded_dtype=final_stats.get("engine_loaded_dtype"),
+            engine_last_template_mode=final_stats.get("engine_last_template_mode"),
         )
         evidence["serving_final_stats"] = {k: v for k, v in final_stats.items()}
+        # Preserve the runtime's own correction labels (identity evidence).
+        identity_payload = httpx.get(
+            f"{serving_base}/v1/identity", timeout=10.0
+        ).json()
+        evidence["serving_identity"] = {
+            "artifact_read_mode": identity_payload.get("artifact_read_mode"),
+            "loaded_dtype": identity_payload.get("loaded_dtype"),
+            "engine_is_neural": identity_payload.get("engine_is_neural"),
+        }
         record(step)
+
+        # ---- 14. honest capability-outcome separation (DIRECTIVE 011) ----
+        task_outcomes = [
+            {"task": "grounded-streaming-turn", "outcome": grounded_outcome},
+            {"task": "document-question-answering", "outcome": qa_outcome},
+            {
+                "task": "math-tool-routing",
+                "outcome": (
+                    OUTCOME_CORRECT if calc_verified else OUTCOME_INCORRECT
+                ),
+            },
+        ]
+        correct_count = sum(1 for t in task_outcomes if t["outcome"] == OUTCOME_CORRECT)
+        incorrect_count = sum(
+            1 for t in task_outcomes if t["outcome"] == OUTCOME_INCORRECT
+        )
+        refusal_count = sum(
+            1 for t in task_outcomes if t["outcome"] == OUTCOME_SAFE_REFUSAL
+        )
+        evidence["capability_outcomes"] = {
+            "tasks": task_outcomes,
+            "answered_tasks": correct_count + incorrect_count,
+            "correct_answers": correct_count,
+            "incorrect_answers": incorrect_count,
+            "safe_refusals": refusal_count,
+            "note": (
+                "Honest separation (DIRECTIVE 011): safe refusals - the "
+                "integrity gate withholding an unverifiable draft or an "
+                "abstention - are counted SEPARATELY from answered tasks. "
+                "They are integrity passes, not task successes and not "
+                "incorrect answers; they are excluded from both the correct "
+                "and incorrect counts."
+            ),
+        }
 
     finally:
         for proc in (api_proc, serving_proc):
@@ -707,13 +898,19 @@ def write_evidence(evidence: dict[str, object], output_dir: Path) -> tuple[Path,
     json_path.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n")
 
     lines = [
-        "# Lightworld staged journey evidence (DIRECTIVE 010 Task 1)",
+        "# Lightworld staged journey evidence (DIRECTIVE 010 Task 1 / "
+        "DIRECTIVE 011 corrections)",
         "",
         f"- started: {evidence.get('started_at')}",
+        f"- correction phase: {evidence.get('correction_phase')}",
         f"- model identity: {evidence.get('model_identity')} @ {evidence.get('model_version')}",
         f"- artifact sha256: {evidence.get('artifact_sha256')}",
         f"- all steps ok: {evidence.get('all_steps_ok')}",
         f"- serving peak RSS: {evidence.get('serving_process_memory')}",
+        "- capability outcomes: "
+        + json.dumps(
+            evidence.get("capability_outcomes", {}), ensure_ascii=False
+        ),
         "",
         "| step | ok | seconds | notes |",
         "|---|---|---|---|",
@@ -743,6 +940,12 @@ def main() -> None:
         help="provisioned + hash-manifested model artifact directory",
     )
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "deploy" / "staging_journey")
+    parser.add_argument(
+        "--correction-phase", default="post-correction",
+        choices=["pre-correction", "post-correction"],
+        help="labels the evidence with the runtime-correction phase "
+             "(DIRECTIVE 011 preserves BOTH sets)",
+    )
     parser.add_argument("--serving-timeout", type=float, default=240.0)
     parser.add_argument("--api-timeout", type=float, default=120.0)
     parser.add_argument("--concurrency", type=int, default=3)

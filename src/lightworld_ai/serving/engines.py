@@ -28,9 +28,35 @@ inference discipline:
 * Generation streams GENUINE tokens: the model generates through
   ``TextIteratorStreamer`` and text is yielded AS IT IS DECODED, never
   post-chunked after a blocking call.
+
 * Cancellation is EFFECTIVE: a ``should_stop`` callable is checked by a
   ``StoppingCriteria`` INSIDE the generate loop (compute stops, not just
   output), and the streamer is ended on abort or consumer disconnect.
+
+DIRECTIVE 011 operational runtime corrections (this session):
+
+* STREAMING artifact hashing: the genuine engine computes its
+  loaded-bytes evidence by STREAMING every weight file through 1 MiB
+  reads (every byte is physically read and hashed, exactly as the
+  gateway's independent verification does) WITHOUT retaining any
+  whole-file buffer - serving memory no longer scales with the artifact
+  size (the uncorrected engine held the entire safetensors file in RAM
+  while ALSO loading the model, which OOM-killed a 4 GiB host on the
+  Qwen3-0.6B journey). The deterministic reference engine still
+  retains the bytes on purpose (its generations are seeded from them)
+  and is honestly labelled through ``artifact_read_mode``.
+* CORRECT dtype loading: the model loads through the canonical
+  transformers 5.x ``dtype`` argument (the legacy ``torch_dtype`` kwarg
+  is deprecated and warned against), with ``low_cpu_mem_usage=True``;
+  ``dtype="auto"`` loads the checkpoint's NATIVE precision (e.g. BF16
+  Qwen3 weights stay BF16) instead of silently upcasting to FP32.
+* MODEL-NATIVE chat-template rendering: a chat-tuned model is prompted
+  through its own tokenizer chat template (``add_generation_prompt=True``)
+  rather than raw text; a base model without a template falls back to
+  the raw prompt unchanged (never fabricated).
+* SPECIAL-TOKEN REMOVAL: the streamer decodes with
+  ``skip_special_tokens=True`` so template/control tokens (e.g.
+  ``<|im_end|>``) never leak into served output.
 
 Two engine kinds exist and are never conflated:
 
@@ -68,6 +94,11 @@ from lightworld_ai.gateway.weight_verification import (
 ARTIFACT_HASH_ENGINE = "artifact-hash-deterministic"
 TRANSFORMERS_ENGINE = "transformers"
 
+# How an engine physically read the artifact bytes (honesty label in the
+# loaded-bytes evidence; the hash is identical either way).
+READ_MODE_WHOLE_FILE = "whole-file-retained"
+READ_MODE_STREAMING = "streaming-chunked"
+
 # Pickle-format weight suffixes refused by the genuine engine (safetensors
 # enforcement): deserializing these is a code-execution risk, and the
 # gguf format is not loadable by the transformers generation path.
@@ -93,6 +124,7 @@ class LoadedArtifactEvidence:
     files: tuple[dict[str, object], ...] = ()
     tokenizer_sha256: str = ""
     loaded_at: float = field(default_factory=time.time)
+    artifact_read_mode: str = READ_MODE_WHOLE_FILE
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -103,6 +135,7 @@ class LoadedArtifactEvidence:
             "files": [dict(f) for f in self.files],
             "tokenizer_sha256": self.tokenizer_sha256,
             "loaded_at": self.loaded_at,
+            "artifact_read_mode": self.artifact_read_mode,
         }
 
 
@@ -216,6 +249,64 @@ def _load_artifact_bytes(
     return records, combined
 
 
+def _stream_hash_artifact(
+    artifact_dir: Path,
+    *,
+    suffixes: set[str] | None = None,
+    allow: set[str] | None = None,
+    refuse: set[str] | None = None,
+) -> tuple[list[dict[str, object]], str, int]:
+    """Hash every artifact file by STREAMING reads (no whole-file buffers).
+
+    DIRECTIVE 011 correction: the loaded-bytes evidence is computed over
+    EXACTLY the same canonical record set (``path\0size\0digest\n`` in
+    sorted path order, weight files only) but each file is read chunk by
+    chunk through :func:`hash_single_file` (1 MiB blocks) - every byte is
+    still physically read from disk, yet no whole-file buffer is ever
+    retained. Peak hashing memory is bounded by the chunk size instead
+    of the artifact size, so a multi-GiB artifact can be evidenced on a
+    small host while the model itself is being loaded.
+    """
+    resolved = artifact_dir.resolve()
+    if not resolved.is_dir():
+        raise ServingEngineError(f"artifact directory not found: {artifact_dir}")
+    allowed = suffixes if suffixes is not None else WEIGHT_SUFFIXES
+    records: list[tuple[str, int, str]] = []
+    for path in sorted(resolved.rglob("*")):
+        if path.is_symlink():
+            raise ServingEngineError("artifact symlinks are not permitted")
+        if not path.is_file():
+            continue
+        suffix = path.suffix.lower()
+        if suffix not in allowed:
+            continue
+        if refuse is not None and suffix in refuse:
+            raise ServingEngineError(
+                f"weight file {path.name} uses a refused format "
+                f"({suffix}); safetensors enforcement: pickle-format "
+                "weights are not loadable (fail-closed)"
+            )
+        digest, size = hash_single_file(path)
+        records.append((str(path.relative_to(resolved)), size, digest))
+    if not records:
+        raise ServingEngineError(
+            f"no artifact files found under {artifact_dir} (engine loaded nothing)"
+        )
+    if allow is not None and not any(
+        Path(p).suffix.lower() in allow for p, _s, _d in records
+    ):
+        raise ServingEngineError(
+            "artifact carries no .safetensors weight file; the genuine "
+            "engine refuses to load non-safetensors weights"
+        )
+    files = [{"path": p, "size_bytes": s, "sha256": d} for p, s, d in records]
+    combined = hashlib.sha256()
+    for relative_path, size, digest in records:
+        combined.update(f"{relative_path}\x00{size}\x00{digest}\n".encode())
+    total = sum(size for _p, size, _d in records)
+    return files, combined.hexdigest(), total
+
+
 def _hash_tokenizer_artifacts(artifact_dir: Path) -> str:
     """SEPARATE tokenizer artifact hash (never mixed into the weight hash).
 
@@ -289,6 +380,7 @@ class ArtifactHashEngine:
             file_count=len(records),
             total_bytes=total,
             files=tuple(files),
+            artifact_read_mode=READ_MODE_WHOLE_FILE,
         )
         return evidence
 
@@ -343,12 +435,15 @@ class TransformersEngine:
     (construction fails closed otherwise) and only loads the weights the
     artifact directory actually contains, under the addendum C discipline:
     OFFLINE-ONLY loading (no hub fallback), remote code DISABLED, weights
-    SAFETENSORS-ONLY (pickle-format weight files refused), artifact hashing
-    CONSISTENT with the gateway (weights-only combined hash) plus a
-    SEPARATE tokenizer artifact verification, GENUINE token streaming via
-    ``TextIteratorStreamer``, and EFFECTIVE cancellation through a
-    ``StoppingCriteria`` that consults the runtime's stop hook inside the
-    generate loop.
+    SAFETENSORS-ONLY (pickle-format weight files refused), STREAMING
+    artifact hashing consistent with the gateway (weights-only combined
+    hash, no whole-file buffers retained) plus a SEPARATE tokenizer
+    artifact verification, CORRECT dtype loading through the canonical
+    transformers 5.x ``dtype`` argument (native precision by default),
+    MODEL-NATIVE chat-template prompt rendering, SPECIAL-TOKEN-FREE
+    streamed output, GENUINE token streaming via ``TextIteratorStreamer``,
+    and EFFECTIVE cancellation through a ``StoppingCriteria`` that consults
+    the runtime's stop hook inside the generate loop.
     """
 
     kind = TRANSFORMERS_ENGINE
@@ -359,7 +454,7 @@ class TransformersEngine:
         *,
         device: str = "cpu",
         context_window_tokens: int = 4096,
-        dtype: str = "float32",
+        dtype: str = "auto",
         stream_timeout_seconds: float = 120.0,
     ) -> None:
         try:
@@ -373,6 +468,10 @@ class TransformersEngine:
         self._transformers = transformers
         self._torch = torch
         self._device = device
+        if dtype not in {"auto", "float32", "float16", "bfloat16"}:
+            raise ServingEngineError(
+                f"unknown dtype {dtype!r}; expected auto/float32/float16/bfloat16"
+            )
         self._dtype = dtype
         self._context_window_tokens = max(1, int(context_window_tokens))
         # DIRECTIVE 010: bounded streamer waits. A generation that dies
@@ -387,6 +486,8 @@ class TransformersEngine:
         self._tokenizer_hash = ""
         self._loaded_evidence: LoadedArtifactEvidence | None = None
         self._max_positions: int | None = None
+        self._loaded_dtype: str = ""
+        self._last_template_mode: str = ""
 
     @property
     def context_window_tokens(self) -> int:
@@ -397,9 +498,17 @@ class TransformersEngine:
     # separate tokenizer verification.
     # ------------------------------------------------------------------
     def load(self, artifact_dir: Path) -> LoadedArtifactEvidence:
-        """Load the weights genuinely with transformers (offline-only)."""
+        """Load the weights genuinely with transformers (offline-only).
+
+        DIRECTIVE 011 corrections on this path: the loaded-bytes evidence is
+        computed by STREAMING hash reads (no whole-file buffer retained -
+        peak hashing memory is the 1 MiB chunk, not the artifact size), and
+        the model loads through the CANONICAL ``dtype`` argument with
+        ``low_cpu_mem_usage=True``; ``dtype="auto"`` keeps the checkpoint's
+        native precision instead of silently upcasting to FP32.
+        """
         resolved = artifact_dir.resolve()
-        records, combined = _load_artifact_bytes(
+        files, combined, total = _stream_hash_artifact(
             artifact_dir,
             suffixes=WEIGHT_SUFFIXES,
             allow={".safetensors"},
@@ -409,13 +518,28 @@ class TransformersEngine:
         # mixed into the weight hash).
         tokenizer_hash = _hash_tokenizer_artifacts(artifact_dir)
 
-        torch_dtype = {
+        # CORRECT dtype loading (DIRECTIVE 011): the canonical transformers
+        # 5.x argument is ``dtype`` (the legacy ``torch_dtype`` kwarg is
+        # deprecated and warned). "auto" preserves the checkpoint's native
+        # precision (e.g. BF16 Qwen3 weights stay BF16); explicit values
+        # upcast/downcast on operator instruction, never silently.
+        dtype_map = {
             "float32": self._torch.float32,
             "float16": self._torch.float16,
             "bfloat16": self._torch.bfloat16,
-        }.get(self._dtype, self._torch.float32)
+        }
+        load_dtype: object = (
+            dtype_map[self._dtype] if self._dtype != "auto" else "auto"
+        )
         # OFFLINE-ONLY: a missing local file must be an error, never a hub
-        # fetch. Remote code execution is disabled.
+        # fetch. Remote code execution is disabled. low_cpu_mem_usage keeps
+        # the load peak to the mapped weights instead of a full dense copy.
+        model_load_kwargs: dict[str, object] = {
+            "local_files_only": True,
+            "trust_remote_code": False,
+            "dtype": load_dtype,
+            "low_cpu_mem_usage": True,
+        }
         tokenizer = self._transformers.AutoTokenizer.from_pretrained(
             str(resolved),
             local_files_only=True,
@@ -423,9 +547,7 @@ class TransformersEngine:
         )
         model = self._transformers.AutoModelForCausalLM.from_pretrained(
             str(resolved),
-            local_files_only=True,
-            trust_remote_code=False,
-            torch_dtype=torch_dtype,
+            **model_load_kwargs,
         )
         # transformers 5.x types ``.to()`` through a descriptor wrapper
         # mypy cannot reconcile with a device string; the runtime call is
@@ -433,6 +555,11 @@ class TransformersEngine:
         model_api: Any = model
         model_api.to(self._device)
         model_api.eval()
+        # Record the LOADED dtype honestly (evidence, not a claim): "auto"
+        # resolves to the checkpoint's native precision.
+        loaded_dtype = str(getattr(getattr(model, "config", None), "dtype", "")) or (
+            "auto-native" if self._dtype == "auto" else self._dtype
+        )
         # DIRECTIVE 010: record the model's TRUE positional capacity so a
         # prompt the model CANNOT process is refused honestly and fast (the
         # configured context window is an operator policy; the model's
@@ -446,16 +573,17 @@ class TransformersEngine:
         self._model = model
         self._artifact_hash = combined
         self._tokenizer_hash = tokenizer_hash
-        files, _hash, total = _hash_records(records)
         evidence = LoadedArtifactEvidence(
             engine_kind=self.kind,
             combined_sha256=combined,
-            file_count=len(records),
+            file_count=len(files),
             total_bytes=total,
             files=tuple(files),
             tokenizer_sha256=tokenizer_hash,
+            artifact_read_mode=READ_MODE_STREAMING,
         )
         self._loaded_evidence = evidence
+        self._loaded_dtype = loaded_dtype
         return evidence
 
     def token_count(self, text: str) -> int:
@@ -463,6 +591,51 @@ class TransformersEngine:
         if self._tokenizer is None:  # pragma: no cover - defensive
             raise ServingEngineError("engine has not loaded the artifact yet")
         return len(self._tokenizer.encode(text))  # type: ignore[attr-defined]
+
+    @property
+    def loaded_dtype(self) -> str:
+        """The precision the model was actually loaded in (evidence label)."""
+        return self._loaded_dtype
+
+    @property
+    def last_template_mode(self) -> str:
+        """The prompt-rendering mode of the most recent generation."""
+        return self._last_template_mode
+
+    def _render_prompt(self, prompt: str) -> tuple[str, str]:
+        """Render the prompt through the model's NATIVE chat template.
+
+        DIRECTIVE 011 correction: a chat-tuned model is prompted with its
+        OWN tokenizer chat template (``add_generation_prompt=True``) rather
+        than raw text; a tokenizer with NO chat template falls back to the
+        raw prompt unchanged (honestly recorded - nothing is fabricated).
+        Qwen3-style thinking mode is disabled for the operational answer
+        stream (direct streamed answers, matching the non-thinking policy
+        of the frozen baselines); a template that does not understand the
+        kwarg falls back to the plain template call.
+
+        Returns ``(rendered_prompt, template_mode)`` where template_mode is
+        "model-native-chat-template" or "raw-prompt-no-template".
+        """
+        tokenizer: Any = self._tokenizer
+        template = getattr(tokenizer, "chat_template", None)
+        if not template:
+            return prompt, "raw-prompt-no-template"
+        messages = [{"role": "user", "content": prompt}]
+        try:
+            rendered = tokenizer.apply_chat_template(
+                messages,
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=False,
+            )
+        except TypeError:
+            # The tokenizer's template does not accept the thinking kwarg
+            # (non-Qwen templates); render with the plain native call.
+            rendered = tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True
+            )
+        return str(rendered), "model-native-chat-template"
 
     # ------------------------------------------------------------------
     # Genuine streaming generation with effective cancellation.
@@ -493,13 +666,20 @@ class TransformersEngine:
         transformers_api: Any = self._transformers
         engine_model: Any = self._model
 
+        # DIRECTIVE 011: MODEL-NATIVE chat-template rendering. The prompt is
+        # rendered through the tokenizer's own chat template before any
+        # token is generated (recorded per-turn in the template mode).
+        rendered_prompt, template_mode = self._render_prompt(prompt)
+        self._last_template_mode = template_mode
+
         # DIRECTIVE 010: honest fast refusal for prompts the MODEL cannot
         # process. The operator's context window policy may allow a prompt
         # that exceeds the model's actual positional table; generating then
         # crashes in the worker BEFORE the first token - which used to hang
-        # the stream forever. Measure with the REAL tokenizer and refuse.
+        # the stream forever. Measure the RENDERED prompt with the REAL
+        # tokenizer (the template adds its own control tokens) and refuse.
         if self._max_positions is not None:
-            prompt_token_count = len(self._tokenizer.encode(prompt))  # type: ignore[attr-defined]
+            prompt_token_count = len(self._tokenizer.encode(rendered_prompt))  # type: ignore[attr-defined]
             if prompt_token_count > self._max_positions:
                 raise ServingEngineError(
                     f"prompt is ~{prompt_token_count} tokens but the loaded "
@@ -527,11 +707,17 @@ class TransformersEngine:
         # DIRECTIVE 010: BOUNDED streamer waits. timeout makes the streamer's
         # queue.get raise queue.Empty instead of blocking forever, so a
         # worker that dies before its first token can never wedge the stream.
+        # DIRECTIVE 011: SPECIAL-TOKEN REMOVAL - the streamer decodes with
+        # skip_special_tokens=True so template/control tokens (e.g.
+        # <|im_end|>) never leak into served output.
         streamer = transformers_api.TextIteratorStreamer(
-            self._tokenizer, skip_prompt=True, timeout=self._stream_timeout_seconds
+            self._tokenizer,
+            skip_prompt=True,
+            timeout=self._stream_timeout_seconds,
+            skip_special_tokens=True,
         )
         tokenizer: Any = self._tokenizer
-        tokenized = tokenizer(prompt, return_tensors="pt")
+        tokenized = tokenizer(rendered_prompt, return_tensors="pt")
         input_ids = tokenized["input_ids"].to(self._device)
         attention_mask = tokenized.get("attention_mask")
         gen_kwargs: dict[str, object] = {
@@ -599,6 +785,7 @@ class TransformersEngine:
         self._artifact_hash = ""
         self._tokenizer_hash = ""
         self._loaded_evidence = None
+        self._loaded_dtype = ""
 
 
 def build_engine(engine_kind: str, **kwargs: object) -> ServingEngineProtocol:
@@ -611,13 +798,15 @@ def build_engine(engine_kind: str, **kwargs: object) -> ServingEngineProtocol:
         return TransformersEngine(
             device=str(kwargs.get("device", "cpu")),
             context_window_tokens=int(str(kwargs.get("context_window_tokens", 4096))),
-            dtype=str(kwargs.get("dtype", "float32")),
+            dtype=str(kwargs.get("dtype", "auto")),
         )
     raise ServingEngineError(f"unknown engine kind: {engine_kind!r}")
 
 
 __all__ = [
     "ARTIFACT_HASH_ENGINE",
+    "READ_MODE_STREAMING",
+    "READ_MODE_WHOLE_FILE",
     "TRANSFORMERS_ENGINE",
     "ArtifactHashEngine",
     "LoadedArtifactEvidence",

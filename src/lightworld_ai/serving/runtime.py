@@ -552,6 +552,10 @@ class ModelServingRuntime:
             "engine_token_counter": getattr(
                 self._engine, "token_counter_kind", "unknown"
             ),
+            "engine_loaded_dtype": getattr(self._engine, "loaded_dtype", ""),
+            "engine_last_template_mode": getattr(
+                self._engine, "last_template_mode", ""
+            ),
         }
 
     # ------------------------------------------------------------------
@@ -584,6 +588,14 @@ class ModelServingRuntime:
             "file_count": evidence.file_count if evidence else 0,
             "total_bytes": evidence.total_bytes if evidence else 0,
             "loaded_at": evidence.loaded_at if evidence else None,
+            "artifact_read_mode": (
+                evidence.artifact_read_mode if evidence else "not-loaded"
+            ),
+            "loaded_dtype": (
+                getattr(self._engine, "loaded_dtype", "")
+                if evidence
+                else ""
+            ),
             "tokenizer_revision": self._tokenizer_revision,
             "tokenizer_sha256": (
                 engine_tokenizer_sha or self._tokenizer_sha256

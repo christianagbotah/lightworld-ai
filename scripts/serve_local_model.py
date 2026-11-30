@@ -27,7 +27,9 @@ Optional:
     LUMI_SERVING_MAX_TOKENS (default 256),
     LUMI_SERVING_TIMEOUT_SECONDS (default 60),
     LUMI_SERVING_MAX_ARTIFACT_BYTES (default 2 GiB),
-    LUMI_SERVING_CONTEXT_WINDOW (default 4096)
+    LUMI_SERVING_CONTEXT_WINDOW (default 4096),
+    LUMI_SERVING_DTYPE (default "auto" - the checkpoint's native
+                         precision; also float32/float16/bfloat16)
 
 The launcher REFUSES to start unless the on-disk artifact hash matches the
 expected manifest value (fail-closed; a model name is never proof).
@@ -86,6 +88,7 @@ def main() -> None:
         context_window_tokens=int(
             os.environ.get("LUMI_SERVING_CONTEXT_WINDOW", "4096")
         ),
+        dtype=os.environ.get("LUMI_SERVING_DTYPE", "auto"),
     )
     runtime = ModelServingRuntime(
         artifact_dir=artifact_dir,
