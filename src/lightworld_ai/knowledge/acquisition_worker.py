@@ -568,29 +568,30 @@ class AcquisitionWorker:
         now: datetime,
     ) -> AcquisitionOutcome:
         task.attempts_used += 1
-        base = dict(
-            source_id=task.source_id,
-            target_url=task.target_url,
-            attempts_used=task.attempts_used,
-        )
 
         # 1. Gates re-run at execution time (never trust submission).
         source = await session.get(SourceModel, task.source_id)
         if source is None:
             return AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status="refused",
                 detail=f"unknown source: {task.source_id}",
-                **base,
+                attempts_used=task.attempts_used,
             )
         try:
             validate_acquisition(source=source, target_url=task.target_url)
         except Exception as exc:  # terminal refusal
             return await self._record(
-                session, source, task,
+                session,
+                source,
+                task,
                 AcquisitionOutcome(
+                    source_id=task.source_id,
+                    target_url=task.target_url,
                     status="refused",
                     detail=f"acquisition gate refused: {exc}",
-                    **base,
+                    attempts_used=task.attempts_used,
                 ),
                 now,
             )
@@ -604,18 +605,18 @@ class AcquisitionWorker:
         try:
             fetched = fetch(task.target_url)
         except Exception as exc:
-            return await self._retry_or_fail(
-                session, source, task, exc, base, now
-            )
+            return await self._retry_or_fail(session, source, task, exc, now)
 
         # 3. Identical content: a no-op outcome (freshness unchanged).
         if str(source.ingested_sha256 or "") == fetched.sha256:
             outcome = AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status="unchanged",
                 detail="fetched content hash equals the ingested hash",
+                attempts_used=task.attempts_used,
                 fetched_sha256=fetched.sha256,
                 content_version=str(source.content_version),
-                **base,
             )
             session.add(
                 AuditEventModel(
@@ -637,12 +638,16 @@ class AcquisitionWorker:
             text = fetched.raw.decode("utf-8")
         except UnicodeDecodeError:
             return await self._record(
-                session, source, task,
+                session,
+                source,
+                task,
                 AcquisitionOutcome(
+                    source_id=task.source_id,
+                    target_url=task.target_url,
                     status="failed",
                     detail="fetched bytes are not valid UTF-8 text",
+                    attempts_used=task.attempts_used,
                     fetched_sha256=fetched.sha256,
-                    **base,
                 ),
                 now,
             )
@@ -659,48 +664,62 @@ class AcquisitionWorker:
             )
         except IngestionError as exc:
             return await self._record(
-                session, source, task,
+                session,
+                source,
+                task,
                 AcquisitionOutcome(
+                    source_id=task.source_id,
+                    target_url=task.target_url,
                     status="refused",
                     detail=f"ingestion refused: {exc}",
+                    attempts_used=task.attempts_used,
                     fetched_sha256=fetched.sha256,
-                    **base,
                 ),
                 now,
             )
         if result.quarantined:
             return await self._record(
-                session, source, task,
+                session,
+                source,
+                task,
                 AcquisitionOutcome(
+                    source_id=task.source_id,
+                    target_url=task.target_url,
                     status="quarantined",
                     detail="; ".join(result.quarantine_reasons),
+                    attempts_used=task.attempts_used,
                     fetched_sha256=fetched.sha256,
-                    **base,
                 ),
                 now,
             )
 
         # 5. Verify the persisted state is genuine.
-        source = await session.get(SourceModel, task.source_id)
+        refreshed = await session.get(SourceModel, task.source_id)
+        if refreshed is None:  # pragma: no cover - source existed above
+            raise AcquisitionWorkerError(
+                f"source vanished mid-acquisition: {task.source_id}"
+            )
         verification = await verify_ingestion(
             session,
-            source=source,
+            source=refreshed,
             expected_sha256=fetched.sha256,
             expected_chunks=result.chunk_count,
             run_started_at=now,
         )
         if not verification.ok:
             outcome = AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status="verification-failed",
                 detail=(
                     "persisted state does not verify against the "
                     f"acquisition: {verification.checks}"
                 ),
+                attempts_used=task.attempts_used,
                 fetched_sha256=fetched.sha256,
                 chunk_count=result.chunk_count,
                 content_version=result.content_version,
                 verification=verification,
-                **base,
             )
             session.add(
                 AuditEventModel(
@@ -721,15 +740,19 @@ class AcquisitionWorker:
         if verification.pending_human_review:
             detail += "; awaiting human content review before serving"
         return await self._record(
-            session, source, task,
+            session,
+            refreshed,
+            task,
             AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status=status,
                 detail=detail,
+                attempts_used=task.attempts_used,
                 fetched_sha256=fetched.sha256,
                 chunk_count=result.chunk_count,
                 content_version=result.content_version,
                 verification=verification,
-                **base,
             ),
             now,
         )
@@ -743,7 +766,6 @@ class AcquisitionWorker:
         source: SourceModel,
         task: AcquisitionTask,
         exc: Exception,
-        base: dict[str, object],
         now: datetime,
     ) -> AcquisitionOutcome:
         transient = isinstance(exc, TransientFetchError)
@@ -751,13 +773,15 @@ class AcquisitionWorker:
             backoff = self._retry_backoff * (2 ** (task.attempts_used - 1))
             task.last_error = str(exc)
             outcome = AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status="retry-scheduled",
                 detail=(
                     f"transient fetch failure (attempt "
                     f"{task.attempts_used}/{self._max_attempts}); retry in "
                     f"{backoff:.1f}s: {exc}"
                 ),
-                **base,  # type: ignore[arg-type]
+                attempts_used=task.attempts_used,
             )
             session.add(
                 AuditEventModel(
@@ -775,8 +799,12 @@ class AcquisitionWorker:
             await session.flush()
             return outcome
         return await self._record(
-            session, source, task,
+            session,
+            source,
+            task,
             AcquisitionOutcome(
+                source_id=task.source_id,
+                target_url=task.target_url,
                 status="failed",
                 detail=(
                     "fetch failed"
@@ -787,7 +815,7 @@ class AcquisitionWorker:
                     )
                     + f": {exc}"
                 ),
-                **base,  # type: ignore[arg-type]
+                attempts_used=task.attempts_used,
             ),
             now,
         )

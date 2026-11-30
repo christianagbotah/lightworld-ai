@@ -50,7 +50,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -572,11 +572,18 @@ async def qualification_gate(
         )
     scan = await contamination_scan(session, suite)
     if scan.contaminated:
+        summary = scan.summary()
+        dataset_matches = cast(
+            "list[dict[str, str]]", summary.get("dataset_matches", [])
+        )
+        leaks = cast(
+            "list[dict[str, str]]", summary.get("cross_visibility_leaks", [])
+        )
         reasons.append(
             "the held-out suite is contaminated: "
-            + json.dumps(scan.summary()["dataset_matches"][:5])
+            + json.dumps(dataset_matches[:5])
             + " / "
-            + json.dumps(scan.summary()["cross_visibility_leaks"][:5])
+            + json.dumps(leaks[:5])
         )
     pass_rate = (
         run.cases_passed / run.cases_total if run.cases_total > 0 else 0.0
