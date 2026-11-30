@@ -135,6 +135,19 @@ class SourceModel(Base):
     # DIRECTIVE 005 Task 3: sha256 of the raw payload of the last ACCEPTED
     # ingestion; identical re-submissions are detected against this value.
     ingested_sha256: Mapped[str] = mapped_column(String(64), default="")
+    # DIRECTIVE 009 Task 2: Ghana sector classification + the explicit
+    # licensing / commercial-use review determination. Fail-closed:
+    # commercial use is NOT permitted until a reviewer records the
+    # determination and rationale (public accessibility never implies
+    # licensing for model training).
+    sector: Mapped[str] = mapped_column(String(64), default="general")
+    commercial_use_permitted: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    commercial_use_rationale: Mapped[str] = mapped_column(
+        String(512), default=""
+    )
+    license_reviewed_by: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -188,6 +201,31 @@ class IngestionEventModel(Base):
     quarantine_reasons: Mapped[list] = mapped_column(JSON, default=list)
     ingested_by: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class KnowledgeContentReviewModel(Base):
+    """DIRECTIVE 009 Task 2: human review records for ingested content.
+
+    A review records a human decision for one source content version
+    (approved / rejected) with reviewer identity and notes. Real
+    (non-synthetic) content serves retrieval ONLY for content versions
+    carrying an APPROVED review; synthetic fixtures remain exempt
+    (explicitly labelled development data).
+    """
+
+    __tablename__ = "knowledge_content_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("sources.source_id")
+    )
+    content_version: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))  # approved/rejected
+    reviewer: Mapped[str] = mapped_column(String(255))
+    notes: Mapped[str] = mapped_column(String(1024), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
 
 
 class DatasetModel(Base):

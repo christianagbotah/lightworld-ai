@@ -383,3 +383,79 @@ critical gaps. All five addendum sections were implemented and verified:
 - [ ] Complete hosted Foundation CI (all jobs) on the branch.
 - [ ] Docker staging rehearsal on the branch.
 - [ ] Consolidate into main; refresh DR artifacts + worklog.
+
+## DIRECTIVE 009 — Ghanaian intelligence, genuine model adaptation, integrated AI services
+
+### Session verified state
+- Directive 008 independently verified on canonical main @ 3cd0865
+  (hosted Foundation CI + Docker staging rehearsal both green).
+- LUMI-BASELINE-003 (PR #14) MERGED to main (2e79b45): Qwen3-1.7B,
+  14/24 strict exact matches (58.33%), genuine CPU inference, verified
+  pinned Apache-2.0 snapshot, hosted run 46344189288; historical hashes
+  and preserved evaluation scripts untouched.
+- PR #15 (training runtime security corrections) MERGED to main
+  (99ef266) after green CI: all job operations authenticated, serialized
+  single-job admission, strong-secret requirements (E501 lint fix
+  a1e5582 was the only CI blocker).
+- LUMI-BASELINE-003 bound through the fail-closed ingest gate (external
+  execution record; never promotable; three-baseline chain verified).
+
+### Task 1 — Complete training integrity [COMPLETE]
+- [x] Immutable split bindings (submission + begin gates; tampered split
+  assignments refuse). tests/test_dataset_integrity_d009.py
+- [x] Duplicate/near-duplicate detection across train/eval boundaries
+  (word-set + shingle Jaccard >= 0.8; exact duplicates; fail-closed).
+- [x] Safe checkpoint serialization (safetensors + canonical JSON; no
+  torch.load(weights_only=False) anywhere; lossless int-keys/tuples/
+  RNG; uninterrupted-vs-resumed re-proven).
+  tests/test_safe_checkpoint_d009.py
+- [x] Checkpoints bound to exact job + manifest (write/restore/recovery
+  gates). 
+- [x] Reliable failed-state persistence (atomic writes; begin/step/
+  budget failures recorded). tests/test_training_integrity_d009.py
+- [x] Actual CPU/wall-clock/memory limits per step (+ GPU ceiling in the
+  genuine backend).
+- [x] Complete ML stack pinned + audited (requirements-ml.txt;
+  torch 2.15.0+cpu / transformers 5.24.1 / peft 0.22.0; ZERO pip-audit
+  advisories; CI audits with zero tolerance).
+  tests/test_ml_stack_d009.py
+- [x] Isolated single-job workers + controlled multi-worker scheduling
+  (one job per process, private workdir, bounded admission, durable
+  cross-process cancellation). tests/test_training_workers_d009.py
+- [x] Cancellation + recovery across process restarts (durable marker,
+  stale-running recovery, resume-from-verified-checkpoint).
+
+### Task 2 — Ghana National Knowledge Engine [CORE COMPLETE]
+- [x] Sector registry (education, agriculture, economics, business, law,
+  healthcare, engineering, taxation, public services).
+- [x] Source licensing + COMMERCIAL-USE review (fail-closed; training
+  requires the commercial-use determination; public accessibility is
+  never a license).
+- [x] Incremental indexing (unchanged chunks keep rows + embeddings).
+- [x] Human content review + fail-closed serving gate (synthetic
+  fixtures exempt; real content needs an APPROVED review).
+- [x] Dataset export for authorized training (all gates; splits bound
+  through the Task 1 integrity module; audited).
+- [x] Admin API: /sources/{id}/review, /sources/{id}/content-review(+/
+  content-reviews), /knowledge/export-training-dataset.
+  tests/test_knowledge_engine_d009.py + test_knowledge_admin_d009.py
+- [ ] Approved acquisition-worker execution loop (fetcher seam stays
+  refusing on this deployment — no external fetch approved).
+
+### Remaining directive work
+- [ ] Task 3 — LumiBench-GH expansion (public/private held-out split,
+  expert-reviewed questions, Ghanaian languages, math/logic, coding,
+  source-based accuracy, translation, safety/privacy, hallucination,
+  abstention; synthetic benchmarks never qualify commercial release).
+- [ ] Task 4 — genuine model-powered application (inference gateway for
+  the best independently qualified model; Lumi Chat/Code/Research/
+  Documents with verified tenant-document attachments; model-aware
+  routing, tool execution, grounding, budgeting, validation).
+- [ ] Task 5 — multimodal services review (verified local runtimes
+  only; unavailable capabilities stay disabled; nothing fabricated).
+- [ ] Task 6 — commercial readiness (Hubtel contract research, settlement
+  reconciliation, entitlements, usage accounting, admin, security; no
+  live payments without authorization).
+- [ ] Task 7 — release preparation (staging packages, monitoring,
+  backup/restore, rollback, UAT) + branch consolidation into main after
+  full green CI.

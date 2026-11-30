@@ -51,6 +51,9 @@ from lightworld_ai.research.training.execution import (  # noqa: E402
     TrainingExecutor,
     build_executor,
 )
+from lightworld_ai.research.training.integrity import (  # noqa: E402
+    splits_binding_sha256,
+)
 
 # Deterministic CPU math for the uninterrupted-vs-resumed comparison.
 torch.set_num_threads(1)
@@ -140,6 +143,7 @@ def _training_manifest(
     _item_manifest, dataset_hash = build_manifest(
         [str(i) for i in dataset["items"]]  # type: ignore[index]
     )
+    splits = dataset["splits"]  # type: ignore[index]
     weights_hash = str(
         hash_weight_files(artifact_dir)["combined_sha256"]
     )
@@ -151,6 +155,7 @@ def _training_manifest(
         "dataset_id": "genuine-dataset",
         "dataset_version": "v1",
         "dataset_artifact_sha256": dataset_hash,
+        "dataset_splits_sha256": splits_binding_sha256(splits),
         "adapter_name": "genuine-adapter",
         "learning_rate": 5e-4,
         "batch_size": 2,
@@ -413,6 +418,109 @@ class TestDatasetVerificationGates:
         with pytest.raises(TrainingExecutionError, match="partition"):
             await genuine_executor.run(job.job_id)
 
+    async def test_tampered_split_assignment_refused(
+        self, genuine_executor: TrainingExecutor, tiny_artifact: Path
+    ) -> None:
+        # DIRECTIVE 009 Task 1: the manifest binds the approved split
+        # assignment hash; swapping an evaluation item into the training
+        # split after manifest validation refuses execution.
+        dataset = _dataset_payload()
+        manifest = _training_manifest(
+            artifact_dir=tiny_artifact, dataset=dataset
+        )
+        shipped = manifest["extra_config"]["dataset"]
+        assert isinstance(shipped, dict)
+        # Move a test-split item into the training split after the
+        # manifest bound the approved assignment.
+        shipped["splits"]["train"] = list(  # type: ignore[index]
+            shipped["splits"]["train"]  # type: ignore[index]
+        )
+        shipped["splits"]["test"] = list(  # type: ignore[index]
+            shipped["splits"]["test"]  # type: ignore[index]
+        )
+        moved = shipped["splits"]["test"].pop(0)  # type: ignore[index]
+        shipped["splits"]["train"].append(moved)  # type: ignore[index]
+        shipped["splits"]["test"].append(  # type: ignore[index]
+            shipped["splits"]["train"].pop(0)  # type: ignore[index]
+        )
+        with pytest.raises(TrainingExecutionError, match="splits binding"):
+            job = genuine_executor.submit(
+                manifest=manifest,
+                manifest_sha256=_manifest_sha(manifest),
+                requested_by="operator@lightworld.local",
+            )
+            await genuine_executor.run(job.job_id)
+
+    async def test_missing_splits_binding_refused_at_submission(
+        self, genuine_executor: TrainingExecutor, tiny_artifact: Path
+    ) -> None:
+        manifest = _training_manifest(
+            artifact_dir=tiny_artifact, dataset=_dataset_payload()
+        )
+        del manifest["dataset_splits_sha256"]
+        with pytest.raises(
+            TrainingExecutionError, match="dataset splits binding hash"
+        ):
+            genuine_executor.submit(
+                manifest=manifest,
+                manifest_sha256=_manifest_sha(manifest),
+                requested_by="operator@lightworld.local",
+            )
+
+    async def test_cross_split_contamination_refused(
+        self, genuine_executor: TrainingExecutor, tiny_artifact: Path
+    ) -> None:
+        # DIRECTIVE 009 Task 1: a near-duplicate evaluation item that
+        # crosses the training boundary refuses execution.
+        dataset = _dataset_payload()
+        items = list(dataset["items"])  # type: ignore[index]
+        # A validation item lightly extended (one appended word) into the
+        # train split: near-duplicate crossing train/validation.
+        validation_ordinal = dataset["splits"]["validation"][0]  # type: ignore[index]
+        reworded = str(items[validation_ordinal]) + " now"
+        items.append(reworded)
+        dataset["items"] = items  # type: ignore[index]
+        dataset["splits"]["train"] = [  # type: ignore[index]
+            *dataset["splits"]["train"],  # type: ignore[index]
+            len(items) - 1,
+        ]
+        manifest = _training_manifest(
+            artifact_dir=tiny_artifact, dataset=dataset
+        )
+        with pytest.raises(TrainingExecutionError, match="contamination"):
+            job = genuine_executor.submit(
+                manifest=manifest,
+                manifest_sha256=_manifest_sha(manifest),
+                requested_by="operator@lightworld.local",
+            )
+            await genuine_executor.run(job.job_id)
+
+    async def test_exact_duplicate_crossing_boundaries_refused(
+        self, genuine_executor: TrainingExecutor, tiny_artifact: Path
+    ) -> None:
+        dataset = _dataset_payload()
+        items = list(dataset["items"])  # type: ignore[index]
+        # Exact duplicate of a test item placed in the training split.
+        test_ordinal = dataset["splits"]["test"][0]  # type: ignore[index]
+        items.append(str(items[test_ordinal]))
+        dataset["items"] = items  # type: ignore[index]
+        dataset["splits"]["train"] = [  # type: ignore[index]
+            *dataset["splits"]["train"],  # type: ignore[index]
+            len(items) - 1,
+        ]
+        manifest = _training_manifest(
+            artifact_dir=tiny_artifact, dataset=dataset
+        )
+        with pytest.raises(
+            TrainingExecutionError, match="exact-duplicate"
+        ):
+            job = genuine_executor.submit(
+                manifest=manifest,
+                manifest_sha256=_manifest_sha(manifest),
+                requested_by="operator@lightworld.local",
+            )
+            await genuine_executor.run(job.job_id)
+
 
 # ----------------------------------------------------------------------
 # LoRA vs QLoRA distinction + safetensors enforcement.
@@ -478,15 +586,35 @@ class TestCheckpointRecovery:
         job = await _run_to_completion(genuine_executor, job.job_id)
         backend: TorchPeftBackend = genuine_executor._backend  # type: ignore[assignment]
         payload = backend.checkpoint_payload(job.completed_steps)
-        import io
+        from lightworld_ai.research.training.safe_checkpoint import (
+            MAGIC,
+            deserialize_safe_checkpoint,
+        )
 
-        state = torch.load(io.BytesIO(payload), map_location="cpu", weights_only=False)
-        assert state["format"] == "torch-peft-checkpoint-v1"
+        assert payload[: len(MAGIC)] == MAGIC, "payload is the safe container"
+        state = deserialize_safe_checkpoint(payload)
+        assert state["format"] == "lightworld-safe-checkpoint-v1"
+        # Bound to the exact job + manifest (DIRECTIVE 009 Task 1).
+        assert state["job_id"] == job.job_id
+        assert state["manifest_sha256"] == job.manifest_sha256
         assert any("lora" in name.lower() for name in state["model_state"])
         assert state["optimizer_state"]
         assert state["scheduler_state"] is not None
         assert "torch" in state["rng_states"]
         assert "python" in state["rng_states"]
+        # No pickle anywhere in the payload: torch.load with
+        # weights_only=True rejects non-pickle bytes; the safe container
+        # must therefore FAIL to load (it is deliberately not a pickle).
+        try:
+            torch.load(
+                __import__("io").BytesIO(payload),
+                map_location="cpu",
+                weights_only=True,
+            )
+        except Exception:  # noqa: S110 - expected rejection
+            pass  # the safe container is deliberately not a pickle blob
+        else:
+            raise AssertionError("pickle payload must not load as a pickle")
 
     async def test_uninterrupted_vs_resumed_consistency(
         self, tmp_path: Path, tiny_artifact: Path

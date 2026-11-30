@@ -42,3 +42,61 @@ been executed.
    bound artifacts and evaluation runs exist.
 5. Paid GPU infrastructure is not activated by this repository. No GitHub
    minutes were purchased and no production runners were installed.
+
+## DIRECTIVE 009 Task 1 — dataset split binding + contamination detection
+
+`research/training/integrity.py` (new):
+
+* **Immutable split binding** — the approved train/validation/test
+  assignment is hashed canonically (per-split sorted ordinals, compact
+  sorted-keys JSON) into `dataset_splits_sha256`, recorded in the
+  validated training manifest and re-verified at BOTH the submission
+  gate (genuine backends require the field, well-formed) and at begin()
+  (the shipped payload must hash to the binding). The items-only
+  `dataset_artifact_sha256` could not detect a split swap; the binding
+  closes that hole: moving an evaluation item into training now refuses
+  execution (`splits binding mismatch`, fail-closed).
+* **Cross-boundary contamination detection** — duplicates
+  (sha256-identical) and near-duplicates (combined word-set + word-shingle
+  Jaccard >= 0.8, case/punctuation normalization included) crossing
+  train/validation/test boundaries are detected before any token is
+  trained on; execution refuses with the contamination records (kind,
+  both ordinals + splits, similarity, previews). Same-split repetition
+  is not contamination (no evaluation leakage).
+* `TrainingPlan` carries `dataset_splits_sha256` (optional at plan
+  drafting; required by the execution gates for genuine jobs).
+
+## DIRECTIVE 009 Task 1 — executor hardening, safe checkpoints, workers, ML stack
+
+* **Executor reliability** — job state persists ATOMICALLY (temp file +
+  fsync + os.replace); begin/step/resource-budget failures mark the job
+  `failed` with the exact reason and persist it BEFORE the exception
+  surfaces; a persisted `running` status at process start (previous
+  process died) becomes recoverable `interrupted` instead of a
+  permanently-stuck state.
+* **Durable cancellation** — `cancel()` writes a persistent
+  `cancel.requested` marker in addition to the in-process event; the run
+  loop honors EITHER at every step boundary (cross-process by
+  construction), consuming the marker when honored so a subsequent
+  resume proceeds; measured CPU-time / wall-clock / memory budgets are
+  enforced each step from real process usage.
+* **Safe checkpoints** (`safe_checkpoint.py`) — the pickle path
+  (`torch.save` + `torch.load(weights_only=False)`) is fully replaced by
+  a safetensors-blob + canonical-JSON container bound to the exact job
+  and manifest at write, restore AND recovery gates (cross-job and
+  cross-manifest restoration refused). Integer optimizer-state keys,
+  tuples (e.g. `betas`) and RNG states round-trip losslessly; the
+  uninterrupted-vs-resumed consistency proof still holds on the safe
+  format.
+* **Isolated workers + scheduling** (`worker.py`, `workers.py`) — every
+  job executes in its OWN process and private workdir; the scheduler
+  bounds concurrent workers (queue overflow), and ground truth is always
+  the persisted `state.json`, never in-process claims.
+* **Pinned + audited ML stack** (`requirements-ml.txt`) — torch 2.15.0,
+  transformers 5.24.1, peft 0.22.0, accelerate, tokenizers, safetensors,
+  numpy: the upgrade cleared all 46 pip-audit advisories the previous
+  pair carried (several had no fix in the old line); CI installs the
+  pinned file and runs `pip-audit` with ZERO tolerated advisories. The
+  genuine training/inference suites (29 tests) pass against this exact
+  stack, and two transformers-5 compatibility fixes (VLM class rename,
+  ASR pipeline typing) keep the media adapters compiling.

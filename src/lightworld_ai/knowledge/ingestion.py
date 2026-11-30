@@ -445,22 +445,14 @@ async def ingest_document(
             quarantine_reasons=reasons,
         )
 
-    # Replace the source's chunks atomically (version bump).
-    await session.execute(
-        SourceChunkModel.__table__.delete().where(  # type: ignore[attr-defined]
-            SourceChunkModel.source_id == source.source_id
-        )
+    # Incremental re-index (DIRECTIVE 009 Task 2): unchanged chunks keep
+    # their rows AND computed embeddings; only novel chunks are embedded
+    # and inserted, only vanished chunks are removed.
+    from lightworld_ai.knowledge.engine import apply_incremental_index
+
+    delta = await apply_incremental_index(
+        session, source=source, new_chunks=accepted_chunks, embedder=embedder, now=now
     )
-    for ordinal, chunk in enumerate(accepted_chunks):
-        session.add(
-            SourceChunkModel(
-                source_id=source.source_id,
-                ordinal=ordinal,
-                content=chunk,
-                embedding=embedder.embed(chunk),
-                created_at=now,
-            )
-        )
     new_version = _next_version_for(source.source_id, source.content_version, accepted_count)
     source.content_version = new_version
     source.refreshed_at = now
@@ -491,6 +483,12 @@ async def ingest_document(
                     "chunk_count": len(accepted_chunks),
                     "exact_duplicates": len(exact),
                     "near_duplicates": len(near),
+                    "incremental": {
+                        "kept": delta.unchanged,
+                        "added": len(delta.added),
+                        "removed": delta.removed,
+                        "preserved_embeddings": delta.preserved_embeddings,
+                    },
                     "operator": operator,
                 },
             )

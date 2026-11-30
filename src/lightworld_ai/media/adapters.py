@@ -359,11 +359,22 @@ class TransformersVisionAdapter(LocalOpenWeightMediaAdapter):
         processor = self._transformers.AutoProcessor.from_pretrained(
             self._binding["model_dir"]
         )
-        model = self._transformers.AutoModelForVision2Seq.from_pretrained(
-            self._binding["model_dir"]
-        )
+        # transformers 5.x renamed AutoModelForVision2Seq to
+        # AutoModelForImageTextToText; resolve whichever exists so the
+        # adapter works across both generations.
+        transformers_api: Any = self._transformers
+        vision_cls = getattr(
+            transformers_api, "AutoModelForImageTextToText", None
+        ) or getattr(transformers_api, "AutoModelForVision2Seq", None)
+        if vision_cls is None:
+            raise AdapterUnavailable(
+                "no vision-language model class in this transformers build"
+            )
+        model = vision_cls.from_pretrained(self._binding["model_dir"])
         inputs = processor(images=image, text=prompt, return_tensors="pt")
-        outputs = model.generate(**inputs, max_new_tokens=int(params.get("max_new_tokens", 128)))
+        outputs = model.generate(
+            **inputs, max_new_tokens=int(params.get("max_new_tokens", 128))
+        )
         text = processor.batch_decode(outputs, skip_special_tokens=True)[0]
         return {
             "text": text,
@@ -476,7 +487,13 @@ class WhisperAsrAdapter(LocalOpenWeightMediaAdapter):
             "automatic-speech-recognition",
             model=str(self._binding["model_dir"]),
         )
-        text = recognizer(audio_path)["text"]
+        result = recognizer(audio_path)
+        # transformers types pipeline output as a list; a single string
+        # input returns one dict at runtime (5.x typing mismatch).
+        if isinstance(result, list):
+            text = str(result[0].get("text", "")) if result else ""
+        else:
+            text = str(result.get("text", ""))
         return {
             "text": text,
             "engine": self.engine,

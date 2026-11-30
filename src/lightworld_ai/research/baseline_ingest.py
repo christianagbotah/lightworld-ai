@@ -2,16 +2,20 @@
 
 Integrates ChatGPT's GENUINE PRETRAINED MODEL EVALUATIONS into the CENTRAL
 model registry, following the same fail-closed discipline as the Lumi Lab
-contribution gate (``research.contrib``). Two hosted baselines are
-preserved (neither is qualified; both are negative qualification results
-recorded exactly as executed):
+contribution gate (``research.contrib``). Three hosted baselines are
+preserved (none is qualified; every result is recorded exactly as
+executed, including the negative qualification outcomes):
 
 * ``LUMI-BASELINE-001`` (PR #9, branch ``research/hosted-smollm-baseline``,
   hosted run 46319036595) - SmolLM2-135M-Instruct: 2/24 strict exact
   matches (8.33%), qualification FAILED;
 * ``LUMI-BASELINE-002`` (PR #11, branch ``research/qwen3-small-baseline``,
   hosted run 46329044465) - Qwen3-0.6B: 5/24 strict exact matches
-  (20.83%), qualification FAILED.
+  (20.83%), qualification FAILED;
+* ``LUMI-BASELINE-003`` (PR #14, branch ``research/qwen3-1p7b-baseline``,
+  hosted run 46344189288) - Qwen3-1.7B: 14/24 strict exact matches
+  (58.33%, genuine CPU inference on the verified pinned snapshot);
+  strongest hosted comparator to date, still NOT production qualified.
 
 For every baseline the evidence under ``docs/research/evidence/<TAG>/``
 is verified against the IN-REPO hash chain before anything is persisted:
@@ -72,6 +76,9 @@ BASELINE_EVIDENCE_TAG = "LUMI-BASELINE-001"
 QWEN_BASELINE_MODEL_ID = "qwen3-0-6b"
 QWEN_BASELINE_BENCHMARK = "lumi-baseline-002"
 QWEN_BASELINE_EVIDENCE_TAG = "LUMI-BASELINE-002"
+QWEN17_BASELINE_MODEL_ID = "qwen3-1-7b"
+QWEN17_BASELINE_BENCHMARK = "lumi-baseline-003"
+QWEN17_BASELINE_EVIDENCE_TAG = "LUMI-BASELINE-003"
 
 
 @dataclass(frozen=True)
@@ -164,7 +171,41 @@ QWEN_BASELINE = BaselineSpec(
     ),
 )
 
-ALL_BASELINES = (SMOLLM_BASELINE, QWEN_BASELINE)
+QWEN17_BASELINE = BaselineSpec(
+    tag=QWEN17_BASELINE_EVIDENCE_TAG,
+    evidence_dir=_EVIDENCE_ROOT / "LUMI-BASELINE-003",
+    fetch_script=_LUMI_LAB / "fetch_qwen_1p7b.py",
+    model_id=QWEN17_BASELINE_MODEL_ID,
+    model_name="Qwen3-1.7B (Qwen, Apache-2.0)",
+    family="Qwen3",
+    license_reference="Apache-2.0 (Qwen upstream)",
+    parameters_count=1_700_000_000,
+    benchmark=QWEN17_BASELINE_BENCHMARK,
+    external_run_ref="hosted CPU run 46344189288",
+    external_environment=(
+        "standard public GitHub-hosted CPU runner "
+        "(run 46344189288, ubuntu-24.04)"
+    ),
+    ingested_from="research/qwen3-1p7b-baseline (PR #14)",
+    qualification_note=(
+        "FAILED - 14/24 strict exact matches on the public synthetic "
+        "baseline (hosted CPU run 46344189288); experiment executed "
+        "successfully on genuine CPU inference with verified pretrained "
+        "weight artifacts, model NOT qualified (best comparator to "
+        "date, still below the qualification bar)"
+    ),
+    notes=(
+        "LUMI-BASELINE-003 comparison run: Qwen3-1.7B (revision "
+        "70d244cc, pinned Apache-2.0 snapshot with verified file "
+        "digests) achieved 14/24 strict exact matches (58.33%) on "
+        "genuine CPU inference; recorded exactly as executed. Strongest "
+        "hosted comparator to date on the frozen suite (SmolLM2-135M: "
+        "2/24; Qwen3-0.6B: 5/24) but STILL NOT qualified for production. "
+        "No weights committed or archived; no training; no paid compute."
+    ),
+)
+
+ALL_BASELINES = (SMOLLM_BASELINE, QWEN_BASELINE, QWEN17_BASELINE)
 
 
 def spec_for_evidence_dir(evidence_dir: Path) -> BaselineSpec:
@@ -181,6 +222,7 @@ def spec_for_evidence_dir(evidence_dir: Path) -> BaselineSpec:
 _UPSTREAM_TO_SPEC = {
     "HuggingFaceTB/SmolLM2-135M-Instruct": SMOLLM_BASELINE,
     "Qwen/Qwen3-0.6B": QWEN_BASELINE,
+    "Qwen/Qwen3-1.7B": QWEN17_BASELINE,
 }
 
 
@@ -553,6 +595,10 @@ __all__ = [
     "BASELINE_MODEL_ID",
     "BASELINE_MODEL_NAME",
     "BASELINE_PROVIDER",
+    "QWEN17_BASELINE",
+    "QWEN17_BASELINE_BENCHMARK",
+    "QWEN17_BASELINE_EVIDENCE_TAG",
+    "QWEN17_BASELINE_MODEL_ID",
     "QWEN_BASELINE",
     "QWEN_BASELINE_BENCHMARK",
     "QWEN_BASELINE_EVIDENCE_TAG",
