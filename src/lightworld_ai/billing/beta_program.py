@@ -87,7 +87,12 @@ async def create_invite(
 async def revoke_invite(
     session: AsyncSession, *, invite_id: str, actor: str
 ) -> BetaInviteModel:
-    invite = await session.get(BetaInviteModel, invite_id)
+    invite = (
+        await session.execute(
+            select(BetaInviteModel).where(BetaInviteModel.id == invite_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
     if invite is None:
         raise BetaProgramError("invite not found")
     if invite.revoked_at is not None:
@@ -132,6 +137,7 @@ async def redeem_invite(
     invite = (
         await session.execute(
             select(BetaInviteModel).where(BetaInviteModel.code == code.strip())
+            .with_for_update().execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
     if invite is None:
