@@ -1,6 +1,6 @@
 # Controlled-beta deployment package (DIRECTIVE 011 Task 6)
 
-This directory is the RELEASE PACKAGE for an actual isolated beta
+This directory is a candidate deployment package for an actual isolated beta
 environment. It complements (never replaces) the staging rehearsal in
 `../staging_journey/` and the production gates in
 `docs/PRODUCTION_READINESS.md`.
@@ -33,3 +33,5 @@ environment. It complements (never replaces) the staging rehearsal in
 6. **Capacity gate** - `RESOURCE_BUDGETS.md` must be signed off with
    measured numbers before any deployment; the shared VPS is excluded
    until its model-serving capacity is actually measured.
+
+**Blocking:** no signed host capacity review, access-control verification, model-serving configuration or complete beta-overlay rehearsal yet. Not a deploy authorization.

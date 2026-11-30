@@ -11,13 +11,18 @@ mechanisms.
    (fullchain.pem + privkey.pem, operator-owned).
 2. Env file at `/etc/lightworld/beta/beta.env` with: LIGHTWORLD_
    PG_PASSWORD, LIGHTWORLD_JWT_SECRET, LIGHTWORLD_CORS_ORIGINS (the
-   beta URL), LIGHTWORLD_PG_PASSWORD for the beta database. NEVER
+   beta URL), LIGHTWORLD_BETA_PUBLIC_ORIGIN (exact HTTPS origin), and a
+   separate beta database password. NEVER
    committed.
 3. `deploy/beta/RESOURCE_BUDGETS.md` gate satisfied: a signed
    CAPACITY_REVIEW.md with measured host numbers exists HERE.
 4. A restore rehearsal passed on this host (the staging rehearsal's
    restore check is the template).
-5. Model artifact provisioned via `scripts/provision_model_artifact.py`
+5. Admission enforcement and a reviewed model-powered runtime configuration
+   are still blocking. The invitation API is not an application access
+   gate by itself. This overlay uses staging settings and must not be
+   exposed publicly until private access control is verified.
+6. Model artifact provisioned via `scripts/provision_model_artifact.py`
    with its sha256 recorded; serving profile chosen from measured
    numbers (DIRECTIVE 011 Task 2 evidence).
 
@@ -25,10 +30,18 @@ mechanisms.
 
 ```bash
 # from a verified checkout at the release tag/commit
-docker compose -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+# use an explicit distinct Compose project for all beta operations
+# verify/backup the database first; this is NOT a production release command
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+    --env-file /etc/lightworld/beta/beta.env config --quiet
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+    --env-file /etc/lightworld/beta/beta.env up -d postgres
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+    --env-file /etc/lightworld/beta/beta.env run --rm api alembic upgrade head
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
     --env-file /etc/lightworld/beta/beta.env up -d --build
 # verify health through the PROXY (TLS), not direct ports
-curl -fsS https://<beta-host>/api/v1/healthz
+curl -fsS https://<beta-host>/api/v1/health
 # verify unauthenticated traffic to the API directly is refused:
 #   beta publishes ONLY 80/443 through nginx
 ```
@@ -59,7 +72,7 @@ thresholds live with the beta operator, not in this repository.
 
 ```bash
 # 1. stop traffic
-docker compose -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
     --env-file /etc/lightworld/beta/beta.env stop api web
 # 2. restore the last verified database backup if the release changed
 #    schema or data semantics (migrations run forward-only; a rollback
@@ -68,7 +81,7 @@ scripts/restore.sh <manifest>   # when schema/data changed
 # 3. deploy the PREVIOUS verified release (tag/commit + image digests
 #    recorded in the beta log at its rollout)
 git -C <checkout> checkout <previous-release-ref>
-docker compose -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
     --env-file /etc/lightworld/beta/beta.env up -d --build api web
 # 4. verify health + one real chat turn + one document upload end-to-end
 ```
