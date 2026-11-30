@@ -869,3 +869,6 @@ Constant rules unchanged: no paid GPU services, no live payments, no
 unauthorized datasets, no fabricated capabilities, no unverified
 production deployments. Production deployment remains blocked by the
 release gates (docs/PRODUCTION_READINESS.md).
+
+### Independent research: LUMI-BASELINE-004
+Retrieved completed hosted run 46356733165, Qwen3-4B BF16 CPU. Independently recomputed evidence and score: 21/24 strict exact matches (87.5%), zero missing, mean generation 35.440s on this runner, peak process RSS 8.022 GiB. Preserved original executed runner, snapshot and raw predictions in docs/research/evidence/LUMI-BASELINE-004. Added central registry spec and result hash pin; synthetic external evidence never production qualified. No historical evidence modified. Research PR #16 awaiting full hosted verification of the integration.
