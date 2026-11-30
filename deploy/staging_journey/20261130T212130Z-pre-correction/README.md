@@ -16,11 +16,11 @@ Host: 4 GiB RAM sandbox, no swap, pinned ML stack
 
 The pre-correction runtime FAILED BEFORE any capability step could run:
 
-1. `journey-run.log` - the journey script itself: the serving runtime never
+1. `journey-run.txt` - the journey script itself: the serving runtime never
    became ready within its 240 s budget (the process died during launch),
    so the journey terminated at `serving-runtime-launch` with zero
    capability steps executed.
-2. `serving-runtime-crash.log` - the direct reproduction of the launch
+2. `serving-runtime-crash.txt` - the direct reproduction of the launch
    failure with the full stderr, which contains the two root defects:
    - `[transformers] `torch_dtype` is deprecated! Use `dtype` instead!`
      - the engine loaded weights through the DEPRECATED `torch_dtype`

@@ -1,0 +1,15 @@
+starting staged model-powered journey ...
+  [OK] artifact-preflight (1.157s)
+Traceback (most recent call last):
+  File "/home/z/my-project/repos/lightworld-ai/scripts/staging_journey.py", line 769, in <module>
+    main()
+  File "/home/z/my-project/repos/lightworld-ai/scripts/staging_journey.py", line 760, in main
+    evidence = run_journey(args)
+               ^^^^^^^^^^^^^^^^^
+  File "/home/z/my-project/repos/lightworld-ai/scripts/staging_journey.py", line 322, in run_journey
+    _wait_for(f"http://127.0.0.1:{serving_port}/ready", args.serving_timeout, step)
+  File "/home/z/my-project/repos/lightworld-ai/scripts/staging_journey.py", line 147, in _wait_for
+    step.fail(f"not ready within {timeout}s ({url}): {last}")
+  File "/home/z/my-project/repos/lightworld-ai/scripts/staging_journey.py", line 109, in fail
+    raise JourneyError(f"{self.name}: {message}")
+JourneyError: serving-runtime-launch: not ready within 240.0s (http://127.0.0.1:33319/ready): ConnectError: [Errno 111] Connection refused
