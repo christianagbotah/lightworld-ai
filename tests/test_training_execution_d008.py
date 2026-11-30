@@ -529,3 +529,52 @@ class TestTrainingRuntimeService:
                 },
             )
             assert authorized.status_code == 200
+
+
+    async def test_all_job_operations_require_runtime_authentication(self, tmp_path: Path) -> None:
+        from httpx import ASGITransport, AsyncClient
+
+        from lightworld_ai.research.training.service import create_training_app
+
+        app = create_training_app(
+            workdir=str(tmp_path), shared_secret="fixture-runtime-secret",
+        )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            for method, path in (
+                ("GET", "/jobs/not-found"),
+                ("POST", "/jobs/not-found/cancel"),
+                ("POST", "/jobs/not-found/resume"),
+            ):
+                assert (await client.request(method, path)).status_code == 401
+                result = await client.request(
+                    method, path, headers={"X-Training-Runtime-Secret": "fixture-runtime-secret"}
+                )
+                assert result.status_code in (404, 409)
+
+    async def test_single_backend_rejects_overlapping_jobs(self, tmp_path: Path) -> None:
+        from httpx import ASGITransport, AsyncClient
+
+        from lightworld_ai.research.training.service import create_training_app
+
+        app = create_training_app(workdir=str(tmp_path), step_delay=0.03)
+        manifest = _manifest()
+        body = {
+            "manifest": manifest, "manifest_sha256": _manifest_sha(manifest),
+            "requested_by": "operator@lightworld.local",
+        }
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            first, second = await asyncio.gather(
+                client.post("/jobs", json=body), client.post("/jobs", json=body)
+            )
+            assert sorted([first.status_code, second.status_code]) == [200, 409]
+            for _ in range(100):
+                if not app.state.training_busy:
+                    break
+                await asyncio.sleep(0.02)
+            assert not app.state.training_busy
+
+    def test_genuine_http_runtime_requires_secret(self, tmp_path: Path) -> None:
+        from lightworld_ai.research.training.service import create_training_app
+
+        with pytest.raises(TrainingExecutionError, match="strong shared secret"):
+            create_training_app(backend_kind=TORCH_PEFT, workdir=str(tmp_path))
