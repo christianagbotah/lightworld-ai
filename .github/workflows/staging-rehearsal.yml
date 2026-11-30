@@ -20,6 +20,7 @@ on:
     branches:
       - main
       - feat/d007-integrated-capabilities
+      - feat/d008-genuine-ai-capabilities
 
 permissions:
   contents: read
