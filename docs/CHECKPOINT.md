@@ -735,3 +735,61 @@ PR #14 (research/qwen3-1p7b-baseline, LUMI-BASELINE-003) and PR #15
 
 Next: merge PR #15 after green CI; then Task 1 (training integrity) and
 the remaining DIRECTIVE 009 tasks.
+
+## DIRECTIVE 009 checkpoint (2026-11-30) — Task 1 complete, Task 2 core complete
+
+Task 1 — COMPLETE training integrity (all nine requirements, each with
+dedicated regression tests):
+
+1. Immutable dataset split binding (`dataset_splits_sha256` verified at
+   submission AND begin; split swaps refuse with `splits binding
+   mismatch`).
+2. Duplicate + near-duplicate detection crossing training/evaluation
+   boundaries (word-set + shingle Jaccard >= 0.8; contamination records
+   refuse execution).
+3. Safe checkpoint serialization: safetensors + canonical-JSON
+   container replaces torch.save / torch.load(weights_only=False);
+   int-key optimizer states, tuples and RNG states round-trip losslessly;
+   uninterrupted-vs-resumed consistency re-proven on the safe format.
+4. Checkpoint artifacts bound to exact job + manifest at write, restore
+   AND the recovery gate (cross-job/cross-manifest restoration refused).
+5. Failed training states persist reliably (atomic temp+fsync+replace
+   writes; begin/step/resource failures record status + reason first).
+6. Measured CPU-time, wall-clock and memory budgets enforced each step;
+   GPU-memory ceiling in the genuine backend.
+7. Complete ML stack pinned (requirements-ml.txt) and audited in CI with
+   ZERO pip-audit advisories: upgraded to torch 2.15.0+cpu /
+   transformers 5.24.1 / peft 0.22.0 (the prior pair carried 46); two
+   transformers-5 compatibility fixes; all genuine suites re-verified.
+8. Isolated single-job workers (`worker.py`) + controlled multi-worker
+   scheduling (`workers.py`): one job per process, private workdir,
+   bounded admission with queueing, ground truth from persisted state.
+9. Durable cancellation + recovery across process restarts: persistent
+   `cancel.requested` marker honored by any process sharing the workdir,
+   consumed when honored; stale `running` states become recoverable
+   `interrupted` at executor start.
+
+Task 2 — Ghana National Knowledge Engine core (branch commits):
+
+* sector registry (education/agriculture/economics/business/law/
+  healthcare/engineering/taxation/public-services);
+* licensing + COMMERCIAL-USE review (fail-closed: commercial use never
+  inferred from public accessibility; training permission requires the
+  commercial-use determination with rationale);
+* INCREMENTAL indexing (unchanged chunks keep their rows AND computed
+  embeddings; only added/removed chunks touch the index);
+* human content review (fail-closed serving gate: real content serves
+  only with an APPROVED review; synthetic fixtures stay exempt);
+* authorized training-dataset export with the split assignment bound
+  through the Task 1 integrity module (all gates enforced + audited);
+* admin API: source review, content review (+history), export endpoints.
+
+Local verification: 835 unit tests green (739 -> 835 across the session);
+ruff + mypy clean. CI fix in flight: the genuine-ai install now pulls
+torch from the CPU wheel index and the pin file from PyPI (the single
+index can only host torch).
+
+Remaining DIRECTIVE 009 work: acquisition-worker execution, LumiBench-GH
+expansion (Task 3), model-powered application integration (Task 4),
+multimodal review (Task 5), commercial readiness (Task 6), release
+preparation (Task 7), branch consolidation into main after green CI.
