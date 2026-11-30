@@ -205,6 +205,9 @@ class TrainingJob:
     evaluation: dict[str, object] = field(default_factory=dict)
     adapter_export: dict[str, object] = field(default_factory=dict)
     failure_reason: str = ""
+    # Set when a step HUNG and the worker process must force-exit even
+    # though the stuck worker thread cannot be cancelled.
+    force_exit: bool = False
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
 
@@ -222,6 +225,7 @@ class TrainingJob:
             "evaluation": self.evaluation,
             "adapter_export": self.adapter_export,
             "failure_reason": self.failure_reason,
+            "force_exit": self.force_exit,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -1236,6 +1240,20 @@ class TrainingExecutor:
                 or 0
             )
         )
+        # DIRECTIVE 009 correction: a HUNG step must not indefinitely
+        # bypass the per-step checks (cancel marker, budgets, deadline).
+        # max_step_seconds is a wall-clock ceiling enforced around EVERY
+        # single step: a step that does not return within it fails the
+        # job closed (persisted state + force_exit so the worker process
+        # dies even though the stuck thread cannot be cancelled).
+        max_step_seconds = float(
+            str(
+                resource_limits.get(
+                    "max_step_seconds", manifest.get("max_step_seconds", 0)
+                )
+                or 0
+            )
+        )
         max_gpu_hours = float(str(resource_limits.get("max_gpu_hours", 0) or 0))
         if max_steps <= 0:
             job.status = "failed"
@@ -1303,9 +1321,29 @@ class TrainingExecutor:
                     self._persist(job)
                     raise
                 try:
-                    outcome = await asyncio.to_thread(
-                        self._backend.run_step, step
+                    if max_step_seconds > 0:
+                        outcome = await asyncio.wait_for(
+                            asyncio.to_thread(self._backend.run_step, step),
+                            timeout=max_step_seconds,
+                        )
+                    else:
+                        outcome = await asyncio.to_thread(
+                            self._backend.run_step, step
+                        )
+                except TimeoutError:
+                    # A hung step can NEVER reach the next per-step check;
+                    # fail closed and demand a process-level exit (the
+                    # stuck worker thread is not cancellable).
+                    self._write_checkpoint_quiet(job, step)
+                    job.status = "failed"
+                    job.failure_reason = (
+                        f"hung step {step}: exceeded max_step_seconds "
+                        f"{max_step_seconds:.2f}s without returning; training "
+                        "aborts (fail-closed)"
                     )
+                    job.force_exit = True
+                    self._persist(job)
+                    return job
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:

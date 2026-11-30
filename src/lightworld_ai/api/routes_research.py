@@ -1090,3 +1090,166 @@ async def execute_training(
             "checkpoint artifacts and metrics; no training claim is made here."
         ),
     }
+
+
+# ----------------------------------------------------------------------
+# DIRECTIVE 009 Task 3: comprehensive benchmark management.
+# ----------------------------------------------------------------------
+class SuiteRegisterRequest(BaseModel):
+    """Register an immutable, content-hashed suite version.
+
+    Held-out registration requires an explicit justification (notes).
+    """
+
+    suite_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
+    version: str = Field(min_length=1, max_length=64)
+    visibility: str = Field(pattern="^(public-dev|private-held-out)$")
+    item_ids: list[str] = Field(min_length=1)
+    notes: str = Field(default="", max_length=2000)
+
+
+class ContaminationScanRequest(BaseModel):
+    suite_id: str = Field(min_length=3, max_length=64)
+    version: str = Field(min_length=1, max_length=64)
+
+
+class QualificationRequest(BaseModel):
+    """Decide a model's benchmark qualification from held-out evidence.
+
+    The gate is fail-closed: synthetic-only evidence can never qualify
+    a model for commercial release.
+    """
+
+    model_id: str = Field(min_length=3, max_length=64)
+    eval_run_id: str = Field(min_length=8, max_length=64)
+    suite_id: str = Field(min_length=3, max_length=64)
+    suite_version: str = Field(min_length=1, max_length=64)
+    pass_rate_threshold: float = Field(default=0.8, ge=0.0, le=1.0)
+
+
+@router.post("/benchmark/suites", status_code=status.HTTP_201_CREATED)
+async def register_benchmark_suite_route(
+    body: SuiteRegisterRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Register a versioned benchmark suite (public-dev or held-out)."""
+    from lightworld_ai.research.lumibench.management import (
+        BenchmarkManagementError,
+        register_suite,
+        suite_public_summary,
+    )
+
+    try:
+        record = await register_suite(
+            session,
+            suite_id=body.suite_id,
+            version=body.version,
+            visibility=body.visibility,
+            item_ids=list(body.item_ids),
+            created_by=admin.email,
+            notes=body.notes,
+        )
+    except BenchmarkManagementError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return suite_public_summary(record)
+
+
+@router.get("/benchmark/suites")
+async def list_benchmark_suites_route(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """List suite versions.
+
+    Held-out versions expose METADATA ONLY (never item composition -
+    the public/held-out separation is genuine at the API boundary).
+    """
+    from lightworld_ai.models import BenchmarkSuiteModel
+    from lightworld_ai.research.lumibench.management import suite_public_summary
+
+    rows = (
+        await session.execute(
+            select(BenchmarkSuiteModel).order_by(
+                BenchmarkSuiteModel.suite_id, BenchmarkSuiteModel.id
+            )
+        )
+    ).scalars()
+    return [suite_public_summary(row) for row in rows]
+
+
+@router.post("/benchmark/contamination-scan")
+async def benchmark_contamination_scan_route(
+    body: ContaminationScanRequest,
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Scan a suite version for contamination (exact dataset matches,
+    cross-visibility leaks, near-duplicate overlaps)."""
+    from lightworld_ai.research.lumibench.management import (
+        BenchmarkManagementError,
+        contamination_scan,
+        get_suite,
+    )
+
+    try:
+        suite = await get_suite(
+            session, suite_id=body.suite_id, version=body.version
+        )
+        report = await contamination_scan(session, suite)
+    except BenchmarkManagementError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    await session.commit()
+    return report.summary()
+
+
+@router.post("/benchmark/qualification")
+async def benchmark_qualification_route(
+    body: QualificationRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Decide a model's benchmark qualification (fail-closed gates).
+
+    Synthetic-only evidence can NEVER qualify a model for commercial
+    release; the decision records the full evidence chain.
+    """
+    from lightworld_ai.research.lumibench.management import (
+        BenchmarkManagementError,
+        get_suite,
+        qualification_gate,
+    )
+
+    model = await session.get(ModelRecordModel, body.model_id)
+    if model is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"unknown model: {body.model_id}")
+    run = await session.get(EvalRunModel, body.eval_run_id)
+    if run is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail=f"unknown eval run: {body.eval_run_id}"
+        )
+    try:
+        suite = await get_suite(
+            session, suite_id=body.suite_id, version=body.suite_version
+        )
+        decision = await qualification_gate(
+            session,
+            model=model,
+            run=run,
+            suite=suite,
+            decided_by=admin.email,
+            pass_rate_threshold=body.pass_rate_threshold,
+        )
+    except BenchmarkManagementError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    await session.commit()
+    return {
+        "decision": decision.decision,
+        "reason": decision.reason,
+        "evidence": decision.evidence,
+        "model_id": decision.model_id,
+        "model_version": decision.model_version,
+        "model_artifact_sha256": decision.model_artifact_sha256,
+        "decided_by": decision.decided_by,
+    }

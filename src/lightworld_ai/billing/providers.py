@@ -175,12 +175,102 @@ class HubtelSandboxProvider(PaymentProvider):
         )
 
 
+class HubtelProductionProvider(PaymentProvider):
+    """The genuine Hubtel PRODUCTION interface (never default, doubly gated).
+
+    Constructed only when the operator sets ``payment_provider=hubtel-production``
+    WITH full production credentials, the explicit ``hubtel_production_enabled``
+    flag AND a separately configured webhook secret (settlement can only be
+    confirmed through an HMAC-verified webhook). The checkout call targets
+    Hubtel's documented production endpoint. Even with this provider wired,
+    paid production checkouts additionally require the RECORDED, approved
+    contract-verification review (billing/compliance.py) - the subscribe path
+    enforces that gate fail-closed.
+    """
+
+    name = "hubtel-production"
+    PRODUCTION_BASE = "https://paybox.hubtel.com"
+
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        webhook_secret: str,
+        callback_url: str = "",
+        timeout: float = 30.0,
+    ) -> None:
+        if not client_id or not client_secret:
+            raise ValueError(
+                "hubtel-production requires production client credentials"
+            )
+        if not webhook_secret:
+            raise ValueError(
+                "hubtel-production requires a webhook secret; settlement "
+                "confirmation is only ever accepted through an HMAC-verified "
+                "webhook, so an unverified configuration is refused"
+            )
+        self._client_id = client_id
+        self._client_secret = client_secret
+        self._webhook_secret = webhook_secret
+        self._callback_url = callback_url
+        self._timeout = timeout
+
+    def create_checkout(
+        self, *, amount_ghs: float, plan_code: str, customer_email: str
+    ) -> CheckoutResult:
+        import httpx
+
+        payload = {
+            "description": f"Lightworld AI {plan_code} plan",
+            "callbackUrl": self._callback_url or "https://localhost/callback",
+            "targetOrPayeeInfo": {
+                "msisdn": "0240000000",
+                "merchantName": "Lightworld AI",
+                "amount": round(amount_ghs, 2),
+            },
+            "customerInfo": {
+                "name": customer_email,
+                "email": customer_email,
+            },
+        }
+        response = httpx.post(
+            f"{self.PRODUCTION_BASE}/api/v1/checkout/initiate",
+            json=payload,
+            auth=(self._client_id, self._client_secret),
+            timeout=self._timeout,
+        )
+        response.raise_for_status()
+        data = response.json()
+        token = str(data.get("token") or data.get("checkoutToken") or "")
+        if not token:
+            raise ValueError("hubtel production returned no checkout token")
+        return CheckoutResult(
+            reference=token,
+            redirect_url=f"{self.PRODUCTION_BASE}/web-checkout/{token}",
+            sandbox=False,
+            provider=self.name,
+        )
+
+    def verify_webhook(
+        self, *, raw_body: bytes, signature: str
+    ) -> WebhookVerification:
+        digest = hmac.new(
+            self._webhook_secret.encode(), raw_body, hashlib.sha256
+        ).hexdigest()
+        if hmac.compare_digest(digest, signature or ""):
+            return WebhookVerification(valid=True, reason="")
+        return WebhookVerification(valid=False, reason="HMAC signature mismatch")
+
+
 def build_payment_provider(settings) -> PaymentProvider:  # type: ignore[no-untyped-def]
     """Fail-closed payment provider construction.
 
     Default and only always-available provider: the offline sandbox. The
     Hubtel SANDBOX provider requires complete credentials plus the explicit
-    enable flag; anything partially configured is refused.
+    enable flag; the Hubtel PRODUCTION provider additionally requires the
+    webhook secret and its own explicit enable flag (and paid production
+    checkouts still require the recorded, approved contract-verification
+    review). Anything partially configured is refused.
     """
     provider = getattr(settings, "payment_provider", "offline-sandbox")
     if provider == "offline-sandbox":
@@ -203,6 +293,38 @@ def build_payment_provider(settings) -> PaymentProvider:  # type: ignore[no-unty
         callback = getattr(settings, "hubtel_sandbox_callback_url", None) or ""
         return HubtelSandboxProvider(
             client_id, client_secret, callback_url=callback
+        )
+    if provider == "hubtel-production":
+        client_id = getattr(settings, "hubtel_production_client_id", None) or ""
+        client_secret = getattr(
+            settings, "hubtel_production_client_secret", None
+        ) or ""
+        webhook_secret = getattr(
+            settings, "hubtel_production_webhook_secret", None
+        ) or ""
+        enabled = bool(getattr(settings, "hubtel_production_enabled", False))
+        if not enabled:
+            raise ValueError(
+                "payment_provider=hubtel-production is disabled until "
+                "LIGHTWORLD_HUBTEL_PRODUCTION_ENABLED=true is set by an "
+                "operator with production credentials AND the approved "
+                "contract-verification review recorded"
+            )
+        if not client_id or not client_secret:
+            raise ValueError(
+                "payment_provider=hubtel-production requires "
+                "hubtel_production_client_id and "
+                "hubtel_production_client_secret"
+            )
+        if not webhook_secret:
+            raise ValueError(
+                "payment_provider=hubtel-production requires "
+                "hubtel_production_webhook_secret (settlement is only ever "
+                "confirmed through an HMAC-verified webhook)"
+            )
+        callback = getattr(settings, "hubtel_production_callback_url", None) or ""
+        return HubtelProductionProvider(
+            client_id, client_secret, webhook_secret, callback_url=callback
         )
     raise ValueError(f"unknown payment provider: {provider}")
 

@@ -815,3 +815,57 @@ Task 4 (genuine model-powered application); Task 5 (multimodal review);
 Task 6 (commercial readiness); Task 7 (release preparation). No live
 payments, no paid GPU services, no unapproved datasets, no fabricated
 training claims, no unverified production deployment - unchanged.
+
+## DIRECTIVE 009 CONTINUATION session (2026-11-30) — main @ 8eec215
+
+ChatGPT's independent verification confirmed: canonical main at 16df023,
+Foundation CI + Docker staging rehearsal green, PRs #14/#15 merged.
+PR #17 (index-preservation corrections) was reviewed in full and merged
+after CI success (1811218), then hardened with the ordered engineering
+corrections the directive required: near-duplicate revisions are ingested
+never discarded, content approvals bind to immutable hashes + versions
+(migration 0015), and hung training steps can no longer bypass per-step
+checks (max_step_seconds watchdog + force_exit, scheduler SIGKILL with
+durable budget_exceeded markers, file-based log drainage, restart-proof
+worker directory isolation).
+
+The remaining DIRECTIVE 009 tasks were then COMPLETED, each increment
+committed and hosted-verified before the next:
+
+* Task 2 COMPLETE — acquisition worker loop (execution-time gate re-runs,
+  transient-only bounded retries, SafeNetworkFetcher connect-time SSRF
+  re-validation, freshness monitoring + admin API, ingestion verification,
+  expanded sector registry).
+* Task 3 COMPLETE — LumiBench-GH benchmark management (suite versioning
+  public-dev/private-held-out, author-reviewer independence, contamination
+  detection, privacy-preserving held-out evaluation, genuine qualification
+  gates; migration 0016).
+* Task 4 COMPLETE — model-powered applications (tenant-authorized
+  document attachments with verified content as provider evidence; derived
+  capability routing; provider-backed document QA with citation-guard
+  verdicts).
+* Task 5 COMPLETE — text-to-video adapter + Ghanaian-language speech seam
+  (fail-closed declared-coverage validation; nothing fabricated).
+* Task 6 COMPLETE — Hubtel contract verification workflow gating production
+  paid checkouts (migration 0017; HubtelProductionProvider doubly gated).
+* Task 7 COMPLETE — executable resource sizing + comprehensive UAT driver
+  and runbooks.
+
+Hosted CI: every session commit (3387db8, 0c2c75c, 52e0d1a, e188b46,
+12ce997, ad2053b, b42c678) is green on backend/frontend/genuine-ai/
+docker-rehearsal (the one backend failure on 0c2c75c was mypy strict —
+fixed in e188b46 before the following increment). Local verification at
+close: 911 unit tests, mypy clean (126 files), ruff clean, migrations
+0015-0017 applied end-to-end from scratch.
+
+Independent research observed WITHOUT modification: PR #16 (Qwen3-4B
+BF16 CPU baseline) completed all checks green — 21/24 (87.5%) on the
+frozen 24-case suite. The PR remains open for ChatGPT's evidence
+integration; no experiment was duplicated or modified; all previous
+experimental evidence preserved (PR #9 2/24, PR #11 5/24, PR #14 14/24,
+PR #16 21/24 observed).
+
+Constant rules unchanged: no paid GPU services, no live payments, no
+unauthorized datasets, no fabricated capabilities, no unverified
+production deployments. Production deployment remains blocked by the
+release gates (docs/PRODUCTION_READINESS.md).

@@ -59,13 +59,14 @@ class TestKnowledgeReviewEndpoints:
         assert payload["commercial_use_permitted"] is True
         assert payload["status"] == "approved"
 
-        # Unknown sector refuses.
+        # Unknown sector refuses (the expanded registry covers the
+        # previously requested industries: mining is now VALID).
         bad_sector = await client.post(
             "/api/v1/admin/sources/ghana-review-test/review",
             json={
                 "approved_uses": ["retrieval"],
                 "license_reference": "CC-BY-4.0",
-                "sector": "mining",
+                "sector": "not-a-sector",
             },
             headers=platform_admin_headers,
         )
@@ -171,3 +172,78 @@ class TestKnowledgeReviewEndpoints:
             headers=auth_headers,
         )
         assert refused.status_code == 403
+
+
+class TestAcquisitionRefreshEndpoints:
+    async def test_due_and_refresh_report_honestly_without_fetcher(
+        self, client, platform_admin_headers
+    ) -> None:  # type: ignore[no-untyped-def]
+        """The acquisition worker endpoints: freshness-driven scheduling
+        plus one honest beat (the DEFAULT fetcher refuses - no external
+        fetching capability is active on this deployment)."""
+        registered = await client.post(
+            "/api/v1/admin/sources",
+            json={
+                "source_id": "ghana-acq-test",
+                "title": "Ghana Acquisition Test Source",
+                "publisher": "publisher",
+                "url": "https://ghana-acq-test.example.invalid/doc",
+                "license_reference": "pending-review",
+                "proposed_uses": ["retrieval"],
+            },
+            headers=platform_admin_headers,
+        )
+        assert registered.status_code == 201
+        await client.post(
+            "/api/v1/admin/sources/ghana-acq-test/review",
+            json={
+                "approved_uses": ["retrieval"],
+                "license_reference": "CC-BY-4.0",
+                "sector": "telecoms",
+            },
+            headers=platform_admin_headers,
+        )
+        # Never refreshed: the source is DUE.
+        due = await client.get(
+            "/api/v1/admin/acquisition/due",
+            headers=platform_admin_headers,
+        )
+        assert due.status_code == 200
+        due_payload = due.json()
+        assert any(
+            item["source_id"] == "ghana-acq-test"
+            and item["freshness"] == "never refreshed"
+            and item["sector"] == "telecoms"
+            for item in due_payload
+        )
+
+        # One worker beat: the refusing fetcher fails the fetch
+        # TERMINALLY (honest reporting; nothing was fetched).
+        refresh = await client.post(
+            "/api/v1/admin/acquisition/refresh",
+            headers=platform_admin_headers,
+        )
+        assert refresh.status_code == 200, refresh.text
+        run = refresh.json()
+        assert run["scheduled"] >= 1
+        outcome = next(
+            o for o in run["outcomes"] if o["source_id"] == "ghana-acq-test"
+        )
+        assert outcome["status"] == "failed"
+        assert "no approved acquisition fetcher is wired" in outcome["detail"]
+        assert outcome["attempts_used"] == 1
+        assert outcome["pending_human_review"] is False
+
+    async def test_tenant_principal_cannot_run_acquisition(
+        self, client, auth_headers
+    ) -> None:  # type: ignore[no-untyped-def]
+        refused = await client.post(
+            "/api/v1/admin/acquisition/refresh",
+            headers=auth_headers,
+        )
+        assert refused.status_code == 403
+        refused_due = await client.get(
+            "/api/v1/admin/acquisition/due",
+            headers=auth_headers,
+        )
+        assert refused_due.status_code == 403

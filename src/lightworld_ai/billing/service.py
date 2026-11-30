@@ -257,13 +257,31 @@ async def subscribe(
 
     if plan.price_ghs_month > 0:
         if environment == "production":
-            # PR #5 commercial guard retained verbatim: no paid activation
-            # flow is reachable in production until the Hubtel integration
-            # contract is verified and credentials authorized.
-            raise ValueError(
-                "Paid subscriptions are unavailable until payment settlement "
-                "is verified by the operator."
+            # DIRECTIVE 009 Task 6: production paid checkouts require the
+            # RECORDED, approved Hubtel contract-verification review
+            # (fail-closed; see billing/compliance.py). The PR #5
+            # commercial guard is retained as the outer belt: no paid
+            # activation is reachable in production until the review is
+            # recorded AND approved, and even then only through a real
+            # (non-sandbox) provider.
+            from lightworld_ai.billing.compliance import (
+                ComplianceError,
+                production_payments_allowed,
             )
+
+            if not await production_payments_allowed(session):
+                raise ComplianceError(
+                    "Paid subscriptions are unavailable in production until "
+                    "the Hubtel contract-verification review is recorded "
+                    "and approved by the operator (see "
+                    "billing/compliance.py; every unverified item keeps the "
+                    "gate closed)."
+                )
+            if payment_provider.name == "offline-sandbox":
+                raise ComplianceError(
+                    "Production paid checkouts require a real payment "
+                    "provider, not the offline sandbox ledger."
+                )
         checkout = payment_provider.create_checkout(
             amount_ghs=plan.price_ghs_month,
             plan_code=plan.code,

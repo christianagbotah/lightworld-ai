@@ -262,6 +262,55 @@ async def chat(
     retriever = HybridRetriever(embedder=request.app.state.embedding_provider)
     chunks, _candidate_count = await retriever.retrieve(session, body.message)
 
+    # DIRECTIVE 009 Task 4: TENANT-AUTHORIZED document attachments.
+    # Real document ids are resolved against the requesting tenant's OWN
+    # document library (cross-tenant or unknown ids fail closed); the
+    # documents' VERIFIED content becomes additional provider evidence
+    # for the turn, and the effective attachment kinds are DERIVED from
+    # the real documents instead of trusting client-supplied labels.
+    from lightworld_ai.documents.qa import document_chunk, document_kinds
+    from lightworld_ai.documents.service import tenant_document
+
+    attachment_documents = []
+    if body.attachment_document_ids:
+        for document_id in body.attachment_document_ids:
+            doc_row = await tenant_document(session, user.tenant_id, document_id)
+            if doc_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=(
+                        f"attachment document not found or not authorized "
+                        f"for this tenant: {document_id}"
+                    ),
+                )
+            if doc_row.status != "ready":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"attachment document {document_id} is not ready "
+                        f"(status={doc_row.status})"
+                    ),
+                )
+            if not (doc_row.protected_text or "").strip():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"attachment document {document_id} has no verified "
+                        "text content"
+                    ),
+                )
+            attachment_documents.append(doc_row)
+        # The documents' verified chunks join the turn's evidence context.
+        chunks = [document_chunk(row) for row in attachment_documents] + chunks
+
+    attachment_kinds = list(body.attachment_kinds or [])
+    if attachment_documents:
+        # Real kinds derived from VERIFIED documents take precedence over
+        # client labels (labels only add kinds, never replace).
+        for kind in document_kinds(attachment_documents):
+            if kind not in attachment_kinds:
+                attachment_kinds.append(kind)
+
     # DIRECTIVE 006 Task 5: language routing (request field overrides the
     # stored preference). The plan carries the honest instruction - for a
     # corpus-pending Ghanaian language the instruction explicitly refuses
@@ -302,7 +351,7 @@ async def chat(
         capability_router = build_router(request.app.state)
         request.app.state.capability_router = capability_router
     routing_decision = capability_router.route(
-        body.message, attachment_kinds=body.attachment_kinds
+        body.message, attachment_kinds=attachment_kinds
     )
     tool_event_stream = None
     if routing_decision.delegated_to_tool:
@@ -346,7 +395,17 @@ async def chat(
         try:
             # DIRECTIVE 008 Task 2: surface the routing decision as an
             # early informational frame (capability, handler, tool).
-            yield _sse("route", routing_decision.to_dict())
+            route_frame = routing_decision.to_dict()
+            if attachment_documents:
+                # DIRECTIVE 009 Task 4: the frame records the REAL
+                # tenant-authorized document attachments (ids, verified
+                # kinds and content budgets) - never client labels alone.
+                route_frame["attachments"] = {
+                    "document_ids": [row.id for row in attachment_documents],
+                    "verified_kinds": document_kinds(attachment_documents),
+                    "context_chunks": len(attachment_documents),
+                }
+            yield _sse("route", route_frame)
             done_event: DoneEvent | None = None
             buffered_citations: list[CitationEvent] = []
             event_source = (

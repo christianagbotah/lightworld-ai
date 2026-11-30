@@ -14,11 +14,15 @@ bodies can never supply it.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.api.deps import AuthContext, get_db, require_platform_admin, require_tenant_admin
 from lightworld_ai.api.schemas import (
+    AcquisitionDuePublic,
+    AcquisitionOutcomePublic,
+    AcquisitionRefreshRunResponse,
     ContentReviewPublic,
     ContentReviewRequest,
     IngestDocumentRequest,
@@ -32,6 +36,7 @@ from lightworld_ai.api.schemas import (
     TrainingDatasetExportRequest,
     UserPublic,
 )
+from lightworld_ai.knowledge.acquisition_worker import AcquisitionWorkerError
 from lightworld_ai.knowledge.ingestion import (
     IngestionError,
     freshness_label,
@@ -210,6 +215,7 @@ async def admin_review_content(
         id=record.id,
         source_id=record.source_id,
         content_version=record.content_version,
+        content_sha256=record.content_sha256 or "",
         decision=record.decision,
         reviewer=record.reviewer,
         notes=record.notes or "",
@@ -247,6 +253,7 @@ async def admin_list_content_reviews(
             id=row.id,
             source_id=row.source_id,
             content_version=row.content_version,
+            content_sha256=row.content_sha256 or "",
             decision=row.decision,
             reviewer=row.reviewer,
             notes=row.notes or "",
@@ -351,6 +358,99 @@ async def admin_ingest_document(
         skipped=outcome.skipped,
         freshness=freshness_label(source.refreshed_at),
     )
+
+
+@router.post(
+    "/acquisition/refresh",
+    response_model=AcquisitionRefreshRunResponse,
+)
+async def admin_acquisition_refresh_run(
+    request: Request,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> AcquisitionRefreshRunResponse:
+    """DIRECTIVE 009 Task 2 completion: run one acquisition-worker beat.
+
+    Schedules refresh tasks for every approved, retrieval-permitted
+    source whose freshness label is ``stale`` or ``never refreshed``
+    (optionally ``aging`` via ``?include_aging=true``), then executes
+    ONE deterministic beat of the reviewed acquisition pipeline
+    (gates -> safe fetch -> hash -> parse -> ingest -> verify). The
+    worker NEVER auto-approves content: real sources still await the
+    hash-bound human review before serving. Fetching uses the
+    deployment's wired fetcher - the DEFAULT fetcher refuses (no
+    external fetching capability is active), reported honestly.
+    """
+    from lightworld_ai.knowledge.acquisition_worker import AcquisitionWorker
+
+    include_aging = request.query_params.get("include_aging", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    fetcher = getattr(request.app.state, "acquisition_fetcher", None)
+    worker = AcquisitionWorker(fetcher=fetcher)
+    try:
+        tasks = await worker.enqueue_due_refreshes(
+            session, include_aging=include_aging
+        )
+        outcomes = await worker.run_once(session)
+    except AcquisitionWorkerError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    return AcquisitionRefreshRunResponse(
+        scheduled=len(tasks),
+        outcomes=[
+            AcquisitionOutcomePublic(
+                source_id=outcome.source_id,
+                target_url=outcome.target_url,
+                status=outcome.status,
+                detail=outcome.detail,
+                attempts_used=outcome.attempts_used,
+                fetched_sha256=outcome.fetched_sha256,
+                chunk_count=outcome.chunk_count,
+                content_version=outcome.content_version,
+                verification_ok=bool(
+                    outcome.verification and outcome.verification.ok
+                ),
+                verification_checks=dict(
+                    outcome.verification.checks if outcome.verification else {}
+                ),
+                serving_allowed=bool(
+                    outcome.verification and outcome.verification.serving_allowed
+                ),
+                pending_human_review=bool(
+                    outcome.verification and outcome.verification.pending_human_review
+                ),
+            )
+            for outcome in outcomes
+        ],
+    )
+
+
+@router.get(
+    "/acquisition/due",
+    response_model=list[AcquisitionDuePublic],
+)
+async def admin_acquisition_due_refreshes(
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[AcquisitionDuePublic]:
+    """Freshness monitoring: sources currently due for a refresh."""
+    from lightworld_ai.knowledge.acquisition_worker import AcquisitionWorker
+
+    worker = AcquisitionWorker()
+    due = await worker.due_refreshes(session)
+    return [
+        AcquisitionDuePublic(
+            source_id=source.source_id,
+            title=source.title,
+            url=source.url,
+            sector=source.sector or "general",
+            freshness=label,
+        )
+        for source, label in due
+    ]
 
 
 @router.get("/ingestion/events", response_model=list[IngestionEventPublic])
@@ -709,3 +809,87 @@ async def admin_reconcile_documents(
     )
     await session.commit()
     return summary
+
+
+# ----------------------------------------------------------------------
+# DIRECTIVE 009 Task 6: Hubtel production contract verification.
+# ----------------------------------------------------------------------
+class HubtelReadinessRequest(BaseModel):
+    """Record one commercial-readiness review (platform admin only).
+
+    Approval requires every checklist item to be explicitly True; an
+    approved request with gaps is converted to a refusal naming them.
+    """
+
+    contract_reference: str = Field(min_length=3, max_length=255)
+    decision: str = Field(pattern="^(approved|refused)$")
+    merchant_account_verified: bool = False
+    settlement_account_verified: bool = False
+    webhook_secret_configured: bool = False
+    webhook_signature_verified: bool = False
+    rates_and_fees_reviewed: bool = False
+    support_and_dispute_contacts_confirmed: bool = False
+    data_processing_terms_reviewed: bool = False
+    notes: str = Field(default="", max_length=1024)
+
+
+@router.post("/billing/hubtel/readiness", status_code=status.HTTP_201_CREATED)
+async def admin_record_hubtel_readiness(
+    body: HubtelReadinessRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Record the Hubtel contract-verification review decision.
+
+    The reviewer identity is the authenticated platform-admin principal,
+    never the request body. Production paid checkouts stay closed until
+    the LATEST decision is an approval.
+    """
+    from lightworld_ai.billing.compliance import (
+        ComplianceError,
+        HubtelReadinessInput,
+        readiness_state,
+        record_hubtel_readiness,
+    )
+
+    try:
+        payload = HubtelReadinessInput(
+            contract_reference=body.contract_reference,
+            decision=body.decision,
+            merchant_account_verified=body.merchant_account_verified,
+            settlement_account_verified=body.settlement_account_verified,
+            webhook_secret_configured=body.webhook_secret_configured,
+            webhook_signature_verified=body.webhook_signature_verified,
+            rates_and_fees_reviewed=body.rates_and_fees_reviewed,
+            support_and_dispute_contacts_confirmed=(
+                body.support_and_dispute_contacts_confirmed
+            ),
+            data_processing_terms_reviewed=body.data_processing_terms_reviewed,
+            notes=body.notes,
+        )
+        record = await record_hubtel_readiness(
+            session, reviewed_by=admin.email, payload=payload
+        )
+    except ComplianceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    state = await readiness_state(session)
+    return {
+        "id": record.id,
+        "decision": record.decision,
+        "contract_reference": record.contract_reference,
+        "reviewed_by": record.reviewed_by,
+        "notes": record.notes,
+        "production_payments_allowed": state["production_payments_allowed"],
+    }
+
+
+@router.get("/billing/hubtel/readiness")
+async def admin_get_hubtel_readiness(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """The current commercial-readiness gate state (administrative)."""
+    from lightworld_ai.billing.compliance import readiness_state
+
+    return await readiness_state(session)

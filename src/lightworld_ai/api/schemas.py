@@ -91,6 +91,16 @@ class ChatRequest(BaseModel):
     attachment_kinds: list[str] | None = Field(
         default=None, max_length=16
     )
+    # DIRECTIVE 009 Task 4: TENANT-AUTHORIZED document attachments - real
+    # document ids from the requesting tenant's document library. Each id
+    # is resolved and authorized against the tenant's OWN documents
+    # (cross-tenant references fail closed); the documents' VERIFIED
+    # content becomes the turn's provider evidence context, and the
+    # effective attachment kinds are DERIVED from the real documents
+    # rather than trusted from client labels.
+    attachment_document_ids: list[str] | None = Field(
+        default=None, max_length=16
+    )
 
 
 class PlatformAdminProvisionRequest(BaseModel):
@@ -149,6 +159,7 @@ class ContentReviewPublic(BaseModel):
     id: int
     source_id: str
     content_version: str
+    content_sha256: str = ""
     decision: str
     reviewer: str
     notes: str
@@ -169,6 +180,38 @@ class SourceRegisterRequest(BaseModel):
     url: str = Field(max_length=1024)
     license_reference: str = Field(min_length=3, max_length=255)
     proposed_uses: list[str] = Field(min_length=1)
+
+
+class AcquisitionRefreshRunResponse(BaseModel):
+    """DIRECTIVE 009 Task 2 completion: one acquisition-worker beat."""
+
+    scheduled: int
+    outcomes: list[AcquisitionOutcomePublic]
+
+
+class AcquisitionOutcomePublic(BaseModel):
+    source_id: str
+    target_url: str
+    status: str
+    detail: str = ""
+    attempts_used: int = 0
+    fetched_sha256: str = ""
+    chunk_count: int = 0
+    content_version: str = ""
+    verification_ok: bool = False
+    verification_checks: dict[str, bool] = {}
+    serving_allowed: bool = False
+    pending_human_review: bool = False
+
+
+class AcquisitionDuePublic(BaseModel):
+    """A source whose freshness label makes it due for refresh."""
+
+    source_id: str
+    title: str
+    url: str
+    sector: str
+    freshness: str
 
 
 class IngestDocumentRequest(BaseModel):

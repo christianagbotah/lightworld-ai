@@ -94,6 +94,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if result.status == "failed":
         print(f"worker: job failed: {result.failure_reason}", file=sys.stderr)
+        if getattr(result, "force_exit", False):
+            # A HUNG step left an unstoppable worker thread behind
+            # (asyncio.to_thread futures cannot be cancelled). The failed
+            # state is already persisted on disk; force the process exit
+            # so the scheduler reaps a dead worker, never a zombie.
+            sys.stderr.flush()
+            sys.stdout.flush()
+            os._exit(1)  # deliberate: failed state already durable on disk
         return 1
     # completed or interrupted: controlled outcomes.
     return 0

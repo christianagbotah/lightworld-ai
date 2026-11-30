@@ -404,14 +404,20 @@ class QuestionRequest(BaseModel):
 async def document_question(
     document_id: str,
     body: QuestionRequest,
+    request: Request,
     user: AuthContext = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
-    """Deterministic keyword lookup over the extracted text.
+    """Document question answering over verified tenant content.
 
-    The model-QA interface is implemented but UNAVAILABLE (no provider is
-    wired): the response says so explicitly and returns deterministic
-    keyword matches instead of fabricating a generated answer.
+    DIRECTIVE 009 Task 4: the deployment's wired inference runtime (the
+    chat provider - deterministic in development, the verified local
+    open-weight serving in production configuration) answers WITH the
+    document's verified text as evidence context; the citation guard
+    validates grounding and citations against exactly that document.
+    The deterministic keyword lookup remains in the response as
+    labelled supporting evidence. When no provider is wired the QA
+    result is honestly unavailable instead of fabricated.
     """
     row = _ready_document(
         await tenant_document(session, user.tenant_id, document_id), document_id
@@ -422,9 +428,32 @@ async def document_question(
             detail="no extractable text for this document kind",
         )
     text = analysis_module.unwrap_protected(row.protected_text)
+    lookup = analysis_module.keyword_lookup(body.question, text)
+
+    from lightworld_ai.documents.qa import answer_document_question, document_chunk
+
+    provider = getattr(request.app.state, "chat_provider", None)
+    if provider is None:
+        return {
+            "document_id": row.id,
+            **lookup,
+            "model_qa": {
+                "available": False,
+                "reason": "no inference provider is wired on this deployment",
+            },
+        }
+    qa = await answer_document_question(
+        provider,
+        question=body.question,
+        chunks=[document_chunk(row)],
+    )
     return {
         "document_id": row.id,
-        **analysis_module.keyword_lookup(body.question, text),
+        "keyword_lookup": {
+            "matches": lookup["matches"],
+            "question_terms": lookup["question_terms"],
+        },
+        "model_qa": qa,
     }
 
 

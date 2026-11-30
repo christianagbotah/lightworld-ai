@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -220,6 +221,12 @@ class KnowledgeContentReviewModel(Base):
         String(64), ForeignKey("sources.source_id")
     )
     content_version: Mapped[str] = mapped_column(String(64))
+    # DIRECTIVE 009 correction: approvals bind to the IMMUTABLE content
+    # hash of the reviewed snapshot (plus the version above). A review
+    # recorded against different content never serves: an empty string
+    # is the legacy/never-ingested binding, which only serves content
+    # that was never ingested (fail-closed otherwise).
+    content_sha256: Mapped[str] = mapped_column(String(64), default="")
     decision: Mapped[str] = mapped_column(String(16))  # approved/rejected
     reviewer: Mapped[str] = mapped_column(String(255))
     notes: Mapped[str] = mapped_column(String(1024), default="")
@@ -375,6 +382,10 @@ class BenchmarkItemModel(Base):
     otherwise), so nothing in the registry can masquerade as expert-validated
     Ghanaian content. Reviewer identity is recorded from the reviewing
     platform administrator.
+
+    DIRECTIVE 009 Task 3: ``author`` records the item's submitter so the
+    INDEPENDENT-review rule is enforceable (an author can never review
+    their own item).
     """
 
     __tablename__ = "benchmark_items"
@@ -386,6 +397,7 @@ class BenchmarkItemModel(Base):
     expected: Mapped[dict] = mapped_column(JSON, default=dict)
     origin: Mapped[str] = mapped_column(String(16), default="synthetic")
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    author: Mapped[str] = mapped_column(String(255), default="")
     reviewer: Mapped[str] = mapped_column(String(255), default="")
     status: Mapped[str] = mapped_column(String(16), default="draft")
     version: Mapped[str] = mapped_column(String(16), default="1")
@@ -393,6 +405,93 @@ class BenchmarkItemModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class BenchmarkSuiteModel(Base):
+    """DIRECTIVE 009 Task 3: versioned benchmark suite management.
+
+    A suite version is an immutable, content-hashed composition of ACTIVE
+    registry items with explicit VISIBILITY: ``public-dev`` suites back
+    the public development benchmark; ``private-held-out`` suites back
+    held-out evaluations whose item content is never exposed through any
+    public surface (only aggregate metrics). Suite versions are
+    append-only: the content hash binds the exact item set.
+    """
+
+    __tablename__ = "benchmark_suites"
+    __table_args__ = (
+        UniqueConstraint("suite_id", "version", name="uq_suite_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    suite_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[str] = mapped_column(String(64))
+    visibility: Mapped[str] = mapped_column(String(16))  # public-dev|private-held-out
+    item_ids: Mapped[list] = mapped_column(JSON, default=list)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BenchmarkQualificationModel(Base):
+    """DIRECTIVE 009 Task 3: genuine qualification-gate decisions.
+
+    Every decision records the exact model binding (id, version, immutable
+    artifact hash), the held-out evidence run, the contamination state of
+    the held-out suite version and the fail-closed verdict. SYNTHETIC-only
+    evidence can NEVER produce an approved decision (fail-closed by
+    construction).
+    """
+
+    __tablename__ = "benchmark_qualifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    model_id: Mapped[str] = mapped_column(String(64), index=True)
+    model_version: Mapped[str] = mapped_column(String(64))
+    model_artifact_sha256: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))  # approved|refused
+    reason: Mapped[str] = mapped_column(Text, default="")
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class HubtelReadinessModel(Base):
+    """DIRECTIVE 009 Task 6: Hubtel production contract-verification reviews.
+
+    One row per commercial-readiness review decision (append-only): the
+    Hubtel contract reference, the verified merchant/settlement accounts,
+    the configured webhook secret + verified signature, the reviewed
+    rates and fees, the confirmed support and dispute contacts and the
+    reviewed data-processing terms. Production paid checkouts are gated
+    on the LATEST decision being an approval (a later refusal
+    re-closes payments immediately); with no review recorded the gate
+    stays closed - production payments are never enabled by default.
+    """
+
+    __tablename__ = "hubtel_readiness_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    contract_reference: Mapped[str] = mapped_column(String(255))
+    decision: Mapped[str] = mapped_column(String(16))  # approved/refused
+    merchant_account_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    settlement_account_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    webhook_secret_configured: Mapped[bool] = mapped_column(Boolean, default=False)
+    webhook_signature_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    rates_and_fees_reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    support_and_dispute_contacts_confirmed: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    data_processing_terms_reviewed: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    reviewed_by: Mapped[str] = mapped_column(String(255), default="")
+    notes: Mapped[str] = mapped_column(String(1024), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
     )
 
 

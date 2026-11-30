@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -67,6 +68,21 @@ GHANA_SECTORS: dict[str, str] = {
     "engineering": "Infrastructure, construction, utilities, standards",
     "taxation": "Tax administration, tax law, filing guidance",
     "public-services": "Public services, administrative services, identity",
+    # DIRECTIVE 009 Task 2 completion: the registry covers EVERY
+    # previously requested Ghanaian industry and public service
+    # (backlog coverage list): finance, logistics/customs,
+    # construction, mining, culture, religion, tourism, employment,
+    # real estate and telecoms alongside the originals.
+    "finance": "Banking, insurance, pensions, capital markets, payments",
+    "logistics": "Ports, customs, freight, warehousing, transit trade",
+    "construction": "Building, contracting, housing development, standards",
+    "mining": "Minerals, gold, bauxite, manganese, mining regulation",
+    "culture": "Arts, heritage, festivals, creative industries",
+    "religion": "Faith communities, religious bodies, practices",
+    "tourism": "Hospitality, travel, visitor attractions, tourism policy",
+    "employment": "Labour market, jobs, wages, workplace regulation",
+    "real-estate": "Land, title registration, property, conveyancing",
+    "telecoms": "Communications, spectrum, digital infrastructure, ICT",
     "general": "General reference not classified into a sector",
 }
 
@@ -195,20 +211,19 @@ def compute_index_delta(
     no counterpart are REMOVED. Document order is preserved by ordinal
     reassignment in :func:`apply_incremental_index`.
     """
-    existing_hashes: dict[str, int] = {}
+    existing_hashes: dict[str, deque[int]] = defaultdict(deque)
     for ordinal, content in enumerate(existing):
-        existing_hashes.setdefault(_chunk_hash(content), ordinal)
+        existing_hashes[_chunk_hash(content)].append(ordinal)
     kept: list[int] = []
     added: list[int] = []
-    matched_existing: set[int] = set()
     for ordinal, content in enumerate(new_chunks):
-        digest = _chunk_hash(content)
-        if digest in existing_hashes:
+        matches = existing_hashes[_chunk_hash(content)]
+        if matches:
+            matches.popleft()
             kept.append(ordinal)
-            matched_existing.add(existing_hashes[digest])
         else:
             added.append(ordinal)
-    removed = len(existing) - len(matched_existing)
+    removed = sum(len(matches) for matches in existing_hashes.values())
     return IndexDelta(
         kept=tuple(kept),
         added=tuple(added),
@@ -248,40 +263,30 @@ async def apply_incremental_index(
         .scalars()
         .all()
     )
-    existing_contents = [row.content for row in rows]
-    delta = compute_index_delta(existing_contents, new_chunks)
-    # Hash -> row (first occurrence wins, matching compute_index_delta).
-    row_by_hash: dict[str, SourceChunkModel] = {}
+    rows = sorted(rows, key=lambda row: (row.ordinal, row.id))
+    delta = compute_index_delta([row.content for row in rows], new_chunks)
+    by_hash: dict[str, deque[SourceChunkModel]] = defaultdict(deque)
     for row in rows:
-        row_by_hash.setdefault(_chunk_hash(row.content), row)
+        by_hash[_chunk_hash(row.content)].append(row)
 
-    kept_rows: list[SourceChunkModel] = []
-    to_embed: list[str] = []
-    for content in new_chunks:
-        found: SourceChunkModel | None = row_by_hash.get(_chunk_hash(content))
-        if found is not None:
-            kept_rows.append(found)
+    for ordinal, content in enumerate(new_chunks):
+        matches = by_hash[_chunk_hash(content)]
+        if matches:
+            row = matches.popleft()
+            row.ordinal = ordinal
         else:
-            to_embed.append(content)
-    # Delete rows not retained, then renumber kept rows and insert new.
-    retained_ids = {row.id for row in kept_rows}
-    for row in rows:
-        if row.id not in retained_ids:
-            await session.delete(row)
-    for ordinal, row in enumerate(kept_rows):
-        row.ordinal = ordinal
-        session.add(row)
-    base = len(kept_rows)
-    for offset, content in enumerate(to_embed):
-        session.add(
-            SourceChunkModel(
-                source_id=source.source_id,
-                ordinal=base + offset,
-                content=content,
-                embedding=embedder.embed(content),
-                created_at=now,
+            session.add(
+                SourceChunkModel(
+                    source_id=source.source_id,
+                    ordinal=ordinal,
+                    content=content,
+                    embedding=embedder.embed(content),
+                    created_at=now,
+                )
             )
-        )
+    for matches in by_hash.values():
+        for row in matches:
+            await session.delete(row)
     await session.flush()
     return delta
 
@@ -306,16 +311,33 @@ async def review_content_version(
     notes: str = "",
     audit: bool = True,
 ) -> KnowledgeContentReviewModel:
-    """Record a HUMAN review decision for one ingested content version."""
+    """Record a HUMAN review decision for one ingested content version.
+
+    DIRECTIVE 009 correction: the approval binds to the source's
+    CURRENT content version AND the IMMUTABLE content hash of the
+    currently ingested snapshot (``source.ingested_sha256``). Reviews
+    for a version that is not the source's current version are
+    refused (fail-closed): operators review what is actually indexed,
+    never hypothetical future content. Because the hash is immutable,
+    a recorded approval can never silently carry over to content that
+    changed after the review.
+    """
     if decision not in _REVIEW_DECISIONS:
         raise KnowledgeEngineError(
             f"content review decision must be one of {_REVIEW_DECISIONS}"
         )
     if not reviewer.strip():
         raise KnowledgeEngineError("content review requires a reviewer identity")
+    if str(content_version) != str(source.content_version):
+        raise KnowledgeEngineError(
+            "content review refused: reviews bind to the source's "
+            f"CURRENT content version ({source.content_version!r}); "
+            f"cannot review version {content_version!r}"
+        )
     record = KnowledgeContentReviewModel(
         source_id=source.source_id,
         content_version=str(content_version),
+        content_sha256=str(source.ingested_sha256 or ""),
         decision=decision,
         reviewer=reviewer.strip(),
         notes=str(notes).strip()[:1024],
@@ -329,6 +351,7 @@ async def review_content_version(
                 detail={
                     "source_id": source.source_id,
                     "content_version": str(content_version),
+                    "content_sha256": str(source.ingested_sha256 or ""),
                     "decision": decision,
                 },
             )
@@ -345,7 +368,11 @@ async def content_serving_allowed(
     Synthetic fixture sources are exempt (explicitly labelled
     development data). Real sources serve ONLY their CURRENT content
     version when that version carries at least one APPROVED human
-    review (and no later REJECTED review).
+    review AND the review's immutable content hash matches the hash
+    of the content that is ACTUALLY ingested right now. A review
+    recorded against different content (a stale approval, a legacy
+    unbound row, or a version string that was re-used after content
+    changed) never authorizes serving - fail-closed.
     """
     if source.synthetic:
         return True
@@ -366,7 +393,12 @@ async def content_serving_allowed(
     )
     if not reviews:
         return False
-    return reviews[0].decision == "approved"
+    latest = reviews[0]
+    if latest.decision != "approved":
+        return False
+    # Hash binding: the approval covers the reviewed snapshot ONLY.
+    current_hash = str(source.ingested_sha256 or "")
+    return str(latest.content_sha256 or "") == current_hash
 
 
 # ----------------------------------------------------------------------
