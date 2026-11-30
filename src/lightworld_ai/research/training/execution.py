@@ -54,6 +54,14 @@ from lightworld_ai.research.training.integrity import (
     DatasetIntegrityError,
     verify_dataset_integrity,
 )
+from lightworld_ai.research.training.safe_checkpoint import (
+    FORMAT as SAFE_CHECKPOINT_FORMAT,
+)
+from lightworld_ai.research.training.safe_checkpoint import (
+    SafeCheckpointError,
+    deserialize_safe_checkpoint,
+    serialize_safe_checkpoint,
+)
 
 DETERMINISTIC_REFERENCE = "deterministic-reference"
 TORCH_PEFT = "torch-peft"
@@ -689,32 +697,50 @@ class TorchPeftBackend:
         )
 
     # ------------------------------------------------------------------
-    # Checkpointing: adapter tensors + optimizer + scheduler + RNG.
+    # Checkpointing: SAFE serialization + exact job/manifest binding
+    # (DIRECTIVE 009 Task 1). No torch.save / torch.load(weights_only=
+    # False) anywhere: tensors move through safetensors, the rest through
+    # canonical JSON, and the container binds job_id + manifest_sha256.
     # ------------------------------------------------------------------
     def checkpoint_payload(self, step: int) -> bytes:
-        """Serialize the COMPLETE resumable training state.
+        """Serialize the COMPLETE resumable state, pickle-free.
 
-        Adapter (model) tensors, optimizer state, scheduler state, RNG
-        states (torch + python + numpy when present) and the data-order
-        cursor - everything an interrupted run needs to continue with
-        uninterrupted-run consistency.
+        Adapter (model) tensors, optimizer state (tensor + scalar
+        leaves), scheduler state, RNG states (torch + python + numpy
+        when present) and the data-order cursor - everything an
+        interrupted run needs - serialized through the SAFE container,
+        bound to this exact job and manifest.
         """
-        if self._model is None:  # pragma: no cover
+        if self._model is None or self._job is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
-        import io
 
         rng_states: dict[str, object] = {
             "torch": self._torch.get_rng_state(),
-            "python": random.getstate(),
+            "python": {
+                "version": random.getstate()[0],
+                "internal": list(random.getstate()[1]),
+                "gauss_next": random.getstate()[2],
+            },
         }
         try:  # pragma: no cover - numpy optional
             import numpy
 
-            rng_states["numpy"] = numpy.random.get_state()
+            bit_generator, key, pos, has_gauss, cached = (
+                numpy.random.get_state()
+            )
+            rng_states["numpy"] = {
+                "bit_generator": str(bit_generator),
+                "key": list(key),  # type: ignore[arg-type]
+                "pos": int(pos),
+                "has_gauss": int(has_gauss),
+                "cached_gaussian": float(cached),
+            }
         except ImportError:
             pass
         state = {
-            "format": "torch-peft-checkpoint-v1",
+            "format": SAFE_CHECKPOINT_FORMAT,
+            "job_id": self._job.job_id,
+            "manifest_sha256": self._job.manifest_sha256,
             "step": int(step),
             "peft_method": self._peft_method,
             "model_state": {
@@ -722,66 +748,98 @@ class TorchPeftBackend:
                 for name, tensor in self._model.state_dict().items()
             },
             "optimizer_state": self._optimizer.state_dict(),
-            "scheduler_state": self._scheduler.state_dict()
-            if self._scheduler is not None
-            else None,
+            "scheduler_state": (
+                self._scheduler.state_dict()
+                if self._scheduler is not None
+                else None
+            ),
             "rng_states": rng_states,
             "epoch": self._epoch,
             "cursor": self._cursor,
             "order": list(self._order),
             "tokens_seen": self._tokens_seen,
         }
-        buffer = io.BytesIO()
-        self._torch.save(state, buffer)
-        return buffer.getvalue()
+        try:
+            return serialize_safe_checkpoint(state)  # type: ignore[arg-type]
+        except SafeCheckpointError as exc:
+            raise TrainingExecutionError(
+                f"safe checkpoint serialization refused: {exc}"
+            ) from exc
 
     def restore_checkpoint(self, payload: bytes) -> None:
-        """RESTORE the actual checkpoint state during recovery.
+        """RESTORE the actual checkpoint state during recovery (pickle-free).
 
-        The executor verifies the checkpoint's sha256 BEFORE calling
-        this, so the payload is content-addressed. Adapter tensors,
-        optimizer, scheduler and RNG states are all restored so a
-        resumed run continues the interrupted run exactly.
+        The executor verifies the checkpoint's sha256 BEFORE calling this,
+        so the payload is content-addressed; here the SAFE container is
+        parsed (safetensors + JSON, no torch.load) and the payload must
+        bind to THIS job and manifest before anything is loaded. Adapter
+        tensors, optimizer, scheduler and RNG states are all restored so
+        a resumed run continues the interrupted run exactly.
         """
-        if self._model is None:  # pragma: no cover
+        if self._model is None or self._job is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
-        import io
-
         try:
-            state = self._torch.load(
-                io.BytesIO(payload), map_location="cpu", weights_only=False
-            )
-        except Exception as exc:  # pragma: no cover - corrupt payload
+            state = deserialize_safe_checkpoint(payload)
+        except SafeCheckpointError as exc:
             raise TrainingExecutionError(
-                f"checkpoint payload could not be deserialized: {exc}; "
+                f"checkpoint payload failed safe deserialization: {exc}; "
                 "recovery refused (fail-closed)"
             ) from exc
-        if not isinstance(state, dict) or str(state.get("format", "")) != (
-            "torch-peft-checkpoint-v1"
-        ):
+        if str(state.get("job_id", "")) != self._job.job_id:
             raise TrainingExecutionError(
-                "checkpoint payload is not a torch-peft checkpoint; "
+                "checkpoint payload is bound to a different job; recovery "
+                "refused (fail-closed)"
+            )
+        if str(state.get("manifest_sha256", "")) != self._job.manifest_sha256:
+            raise TrainingExecutionError(
+                "checkpoint payload is bound to a different manifest; "
                 "recovery refused (fail-closed)"
             )
         self._model.load_state_dict(state["model_state"])
         self._optimizer.load_state_dict(state["optimizer_state"])
         if state.get("scheduler_state") is not None:
+            assert self._scheduler is not None
             self._scheduler.load_state_dict(state["scheduler_state"])
         rng_states = state.get("rng_states", {})
-        if "torch" in rng_states:
-            self._torch.set_rng_state(rng_states["torch"])
-        if "python" in rng_states:
-            random.setstate(tuple(rng_states["python"]))  # type: ignore[arg-type]
-        try:  # pragma: no cover - numpy optional
-            import numpy
+        if isinstance(rng_states, dict):
+            if "torch" in rng_states:
+                self._torch.set_rng_state(rng_states["torch"])
+            python_state = rng_states.get("python")
+            if isinstance(python_state, dict):
+                random.setstate(  # type: ignore[arg-type]
+                    (
+                        int(python_state["version"]),
+                        tuple(int(v) for v in python_state["internal"]),
+                        python_state["gauss_next"],
+                    )
+                )
+            numpy_state = rng_states.get("numpy")
+            if isinstance(numpy_state, dict):
+                try:  # pragma: no cover - numpy optional
+                    import numpy
 
-            if "numpy" in rng_states:
-                numpy.random.set_state(rng_states["numpy"])
-        except ImportError:
-            pass
+                    numpy.random.set_state(
+                        (
+                            str(numpy_state["bit_generator"]),
+                            numpy.asarray(
+                                numpy_state["key"], dtype=numpy.uint32
+                            ),
+                            int(numpy_state["pos"]),
+                            int(numpy_state["has_gauss"]),
+                            float(numpy_state["cached_gaussian"]),
+                        )
+                    )
+                except ImportError:  # pragma: no cover
+                    raise TrainingExecutionError(
+                        "checkpoint carries numpy RNG state but numpy is "
+                        "unavailable; recovery refused (fail-closed)"
+                    ) from None
         self._epoch = int(str(state.get("epoch", 0)))
         self._cursor = int(str(state.get("cursor", 0)))
-        self._order = [int(i) for i in state.get("order", [])]
+        order_value = state.get("order", [])
+        self._order = [
+            int(i) for i in (order_value if isinstance(order_value, list) else [])
+        ]
         self._tokens_seen = int(str(state.get("tokens_seen", 0)))
         self._model.train()
 
@@ -1163,12 +1221,31 @@ class TrainingExecutor:
             raise TrainingExecutionError(
                 f"recovery refused - checkpoint verification failed: {reason}"
             )
+        payload = Path(artifact_path).read_bytes()
+        # DIRECTIVE 009 Task 1: the checkpoint artifact must bind to THIS
+        # exact job and THIS exact manifest (safetensors/JSON container
+        # header; the deterministic reference payload is verified through
+        # the same gate). Cross-job or cross-manifest restoration refuses.
+        from lightworld_ai.research.training.safe_checkpoint import (
+            verify_checkpoint_binding,
+        )
+
+        try:
+            verify_checkpoint_binding(
+                payload,
+                job_id=job.job_id,
+                manifest_sha256=job.manifest_sha256,
+            )
+        except SafeCheckpointError as exc:
+            raise TrainingExecutionError(
+                f"recovery refused - checkpoint binding: {exc}"
+            ) from exc
         # The verified checkpoint payload is DEFERRED to run(): the fresh
         # backend must BEGIN first (model/optimizer construction), then the
         # actual state (adapter tensors + optimizer + scheduler + RNG) is
         # restored into it; backends without restorable state (the
         # deterministic reference) simply continue by seed.
-        self._pending_restore = Path(artifact_path).read_bytes()
+        self._pending_restore = payload
         job.completed_steps = int(str(latest["step"]))
         job.status = "running"
         job.failure_reason = ""

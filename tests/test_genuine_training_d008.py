@@ -586,15 +586,35 @@ class TestCheckpointRecovery:
         job = await _run_to_completion(genuine_executor, job.job_id)
         backend: TorchPeftBackend = genuine_executor._backend  # type: ignore[assignment]
         payload = backend.checkpoint_payload(job.completed_steps)
-        import io
+        from lightworld_ai.research.training.safe_checkpoint import (
+            MAGIC,
+            deserialize_safe_checkpoint,
+        )
 
-        state = torch.load(io.BytesIO(payload), map_location="cpu", weights_only=False)
-        assert state["format"] == "torch-peft-checkpoint-v1"
+        assert payload[: len(MAGIC)] == MAGIC, "payload is the safe container"
+        state = deserialize_safe_checkpoint(payload)
+        assert state["format"] == "lightworld-safe-checkpoint-v1"
+        # Bound to the exact job + manifest (DIRECTIVE 009 Task 1).
+        assert state["job_id"] == job.job_id
+        assert state["manifest_sha256"] == job.manifest_sha256
         assert any("lora" in name.lower() for name in state["model_state"])
         assert state["optimizer_state"]
         assert state["scheduler_state"] is not None
         assert "torch" in state["rng_states"]
         assert "python" in state["rng_states"]
+        # No pickle anywhere in the payload: torch.load with
+        # weights_only=True rejects non-pickle bytes; the safe container
+        # must therefore FAIL to load (it is deliberately not a pickle).
+        try:
+            torch.load(
+                __import__("io").BytesIO(payload),
+                map_location="cpu",
+                weights_only=True,
+            )
+        except Exception:  # noqa: S110 - expected rejection
+            pass  # the safe container is deliberately not a pickle blob
+        else:
+            raise AssertionError("pickle payload must not load as a pickle")
 
     async def test_uninterrupted_vs_resumed_consistency(
         self, tmp_path: Path, tiny_artifact: Path
