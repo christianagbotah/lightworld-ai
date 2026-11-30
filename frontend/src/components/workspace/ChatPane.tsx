@@ -3,6 +3,7 @@
 import { BrandMark } from '@/components/BrandMark';
 import { IconButton } from '@/components/ui/IconButton';
 import type { ChatController } from '@/hooks/useChat';
+import { CapabilitySelector } from './CapabilitySelector';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
 
@@ -12,6 +13,7 @@ export interface ChatPaneProps {
   starters: readonly string[];
   hasConversations: boolean;
   sourcesPanelVisible: boolean;
+  token: string | null;
   onOpenSidebar: () => void;
   onToggleSources: () => void;
   onCitationFocus: (sourceId: string) => void;
@@ -24,6 +26,7 @@ export function ChatPane({
   starters,
   hasConversations,
   sourcesPanelVisible,
+  token,
   onOpenSidebar,
   onToggleSources,
   onCitationFocus,
@@ -36,6 +39,7 @@ export function ChatPane({
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink sm:text-base" title={title}>
           {title}
         </h1>
+        <CapabilitySelector token={token} route={chat.route} />
         <IconButton
           label={sourcesPanelVisible ? 'Hide sources panel' : 'Show sources panel'}
           icon="database"

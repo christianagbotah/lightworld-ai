@@ -29,6 +29,10 @@ export interface Message {
   /** True for persisted interrupted-stream marker messages: partial
    * unvalidated drafts recorded when a stream was cut off mid-flight. */
   interrupted?: boolean;
+  /** Attachments uploaded for this turn through the document pipeline
+   * (client-side metadata; the files persist in the tenant document
+   * library with full provenance - DIRECTIVE 008 Task 6). */
+  attachments?: AttachmentMeta[];
 }
 
 export interface SessionSummary {
@@ -213,4 +217,52 @@ export interface WorkspaceDescriptor {
   tagline: string;
   availability: WorkspaceAvailability;
   availability_label: string;
+}
+
+/* ---------- DIRECTIVE 008 Task 6: attachments + capability surface ---------- */
+
+/** One attachment uploaded through the document pipeline for a chat turn. */
+export interface AttachmentMeta {
+  document_id: string;
+  filename: string;
+  /** Lower-case file kind (pdf, xlsx, ...) used for capability routing. */
+  kind: string;
+  status: string;
+}
+
+/** The honest capability matrix from GET /routing/capabilities. */
+export interface CapabilityEntry {
+  label: string;
+  available: boolean;
+  handler: string;
+  refusal_reason?: string;
+}
+
+export interface ModelEntry {
+  model_id: string;
+  name: string;
+  family: string;
+  status: string;
+  weights_source: string;
+  license_reference: string;
+  qualification: string;
+}
+
+export interface CapabilitySurface {
+  capabilities: Record<string, CapabilityEntry>;
+  models: ModelEntry[];
+  serving: { provider: string; note: string };
+}
+
+/** The document-library record returned by the upload pipeline. */
+export interface UploadedDocument {
+  document_id: string;
+  filename: string;
+  kind: string;
+  size_bytes: number;
+  sha256: string;
+  status: string;
+  quarantine_reason: string;
+  scan_performed: boolean;
+  scan_clean: boolean | null;
 }

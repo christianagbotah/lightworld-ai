@@ -502,3 +502,64 @@ class TestChatRoutingIntegration:
         assert done["provider"] == "deterministic-v1"
         assert done["grounded"] is True
         assert done["citations"]
+
+
+class TestCapabilitiesEndpoint:
+    """DIRECTIVE 008 Task 6 addendum: the honest selector surface."""
+
+    async def test_capabilities_endpoint_returns_matrix_and_models(
+        self, client, auth_headers, app  # type: ignore[no-untyped-def]
+    ) -> None:
+        from lightworld_ai.research.baseline_ingest import (
+            QWEN_BASELINE,
+            SMOLLM_BASELINE,
+            ingest_hosted_baseline_result,
+        )
+
+        response = await client.get(
+            "/api/v1/routing/capabilities", headers=auth_headers
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        capabilities = payload["capabilities"]
+        assert set(capabilities) == {
+            "general-conversation",
+            "mathematical-reasoning",
+            "code-generation",
+            "document-analysis",
+            "evidence-research",
+            "ghanaian-translation",
+            "structured-data-analysis",
+        }
+        assert capabilities["general-conversation"]["available"] is True
+        assert capabilities["code-generation"]["available"] is False
+        assert capabilities["ghanaian-translation"]["refusal_reason"]
+        serving = payload["serving"]
+        assert serving["provider"] == "deterministic-grounded"
+        assert "No neural model" in serving["note"] or "no neural" in serving["note"].lower()
+
+        # Registered models surface with their honest qualification notes
+        # when the baselines have been ingested into this app's registry.
+        factory = app.state.session_factory
+        async with factory() as session:
+            await ingest_hosted_baseline_result(
+                session, actor="research-ops@lightworld.local", spec=SMOLLM_BASELINE
+            )
+            await ingest_hosted_baseline_result(
+                session, actor="research-ops@lightworld.local", spec=QWEN_BASELINE
+            )
+            await session.commit()
+        response = await client.get(
+            "/api/v1/routing/capabilities", headers=auth_headers
+        )
+        models = response.json()["models"]
+        by_id = {m["model_id"]: m for m in models}
+        assert "smollm2-135m-instruct" in by_id
+        assert "qwen3-0-6b" in by_id
+        assert "FAILED" in by_id["smollm2-135m-instruct"]["qualification"]
+        assert "FAILED" in by_id["qwen3-0-6b"]["qualification"]
+
+    async def test_capabilities_endpoint_requires_auth(self, client  # type: ignore[no-untyped-def]
+    ) -> None:
+        response = await client.get("/api/v1/routing/capabilities")
+        assert response.status_code in (401, 403)

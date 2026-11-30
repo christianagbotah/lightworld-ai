@@ -301,7 +301,9 @@ async def chat(
     if capability_router is None:
         capability_router = build_router(request.app.state)
         request.app.state.capability_router = capability_router
-    routing_decision = capability_router.route(body.message)
+    routing_decision = capability_router.route(
+        body.message, attachment_kinds=body.attachment_kinds
+    )
     tool_event_stream = None
     if routing_decision.delegated_to_tool:
         tool_event_stream = capability_router.calculation_stream(routing_decision)

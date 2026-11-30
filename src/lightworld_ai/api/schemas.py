@@ -83,6 +83,14 @@ class ChatRequest(BaseModel):
     # stored preference, then English). Unknown codes are recorded, never
     # guessed.
     language: str | None = Field(default=None, min_length=2, max_length=16)
+    # DIRECTIVE 008 Task 6: the FILE KINDS attached to this turn (pdf,
+    # xlsx, ...) - the attachments themselves live in the tenant document
+    # library (upload pipeline with scan + provenance). The kinds upgrade
+    # the capability routing (document / spreadsheet capabilities) without
+    # any file content entering the chat stream.
+    attachment_kinds: list[str] | None = Field(
+        default=None, max_length=16
+    )
 
 
 class PlatformAdminProvisionRequest(BaseModel):

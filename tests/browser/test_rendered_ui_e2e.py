@@ -165,30 +165,34 @@ def rendered_stack() -> AsyncIterator[tuple[str, str]]:
                 proc.kill()
 
 
+async def _new_page(frontend_url: str):  # type: ignore[no-untyped-def]
+    from playwright.async_api import async_playwright
+
+    launcher = await async_playwright().start()
+    browser = await launcher.chromium.launch()
+    context = await browser.new_context()
+    page = await context.new_page()
+    await page.goto(frontend_url)
+    return launcher, browser, context, page
+
+
+def _email(prefix: str) -> str:
+    return f"ui-e2e-{prefix}-{int(time.time() * 1000) % 1000000}@example.com"
+
+
 class TestRenderedNextjsUi:
-    async def _new_page(self, frontend_url: str):  # type: ignore[no-untyped-def]
-        from playwright.async_api import async_playwright
-
-        launcher = await async_playwright().start()
-        browser = await launcher.chromium.launch()
-        context = await browser.new_context()
-        page = await context.new_page()
-        await page.goto(frontend_url)
-        return launcher, browser, context, page
-
-    @staticmethod
-    def _email(prefix: str) -> str:
-        return f"ui-e2e-{prefix}-{int(time.time() * 1000) % 1000000}@example.com"
+    _new_page = staticmethod(_new_page)
+    _email = staticmethod(_email)
 
     async def test_register_rendered_form_lands_in_workspace(
         self, rendered_stack: tuple[str, str]
     ) -> None:
         frontend_url, _backend = rendered_stack
-        launcher, browser, context, page = await self._new_page(frontend_url)
+        launcher, browser, context, page = await _new_page(frontend_url)
         try:
             await page.goto(f"{frontend_url}/register")
             await page.fill("#register-name", "Rendered UI E2E")
-            await page.fill("#register-email", self._email("register"))
+            await page.fill("#register-email", _email("register"))
             await page.fill("#register-password", "correct-horse-battery-staple")
             await page.click("button[type=submit]")
 
@@ -207,9 +211,9 @@ class TestRenderedNextjsUi:
         self, rendered_stack: tuple[str, str]
     ) -> None:
         frontend_url, backend_url = rendered_stack
-        email = self._email("login")
+        email = _email("login")
         password = "correct-horse-battery-staple"
-        launcher, browser, context, page = await self._new_page(frontend_url)
+        launcher, browser, context, page = await _new_page(frontend_url)
         try:
             # Create the account through the backend API (registration itself
             # is covered by the rendered registration test).
@@ -249,10 +253,10 @@ class TestRenderedNextjsUi:
         self, rendered_stack: tuple[str, str]
     ) -> None:
         frontend_url, _backend = rendered_stack
-        launcher, browser, context, page = await self._new_page(frontend_url)
+        launcher, browser, context, page = await _new_page(frontend_url)
         try:
             # Register through the rendered form.
-            email = self._email("stream")
+            email = _email("stream")
             await page.goto(f"{frontend_url}/register")
             await page.fill("#register-name", "Rendered Stream")
             await page.fill("#register-email", email)
@@ -304,9 +308,9 @@ class TestRenderedNextjsUi:
         self, rendered_stack: tuple[str, str]
     ) -> None:
         frontend_url, _backend = rendered_stack
-        launcher, browser, context, page = await self._new_page(frontend_url)
+        launcher, browser, context, page = await _new_page(frontend_url)
         try:
-            email = self._email("abstain")
+            email = _email("abstain")
             await page.goto(f"{frontend_url}/register")
             await page.fill("#register-name", "Rendered Abstain")
             await page.fill("#register-email", email)
@@ -330,9 +334,9 @@ class TestRenderedNextjsUi:
         self, rendered_stack: tuple[str, str]
     ) -> None:
         frontend_url, _backend = rendered_stack
-        launcher, browser, context, page = await self._new_page(frontend_url)
+        launcher, browser, context, page = await _new_page(frontend_url)
         try:
-            email = self._email("interrupt")
+            email = _email("interrupt")
             await page.goto(f"{frontend_url}/register")
             await page.fill("#register-name", "Rendered Interrupt")
             await page.fill("#register-email", email)
@@ -382,6 +386,174 @@ class TestRenderedNextjsUi:
             assert citations_in_partial == 0, (
                 "interrupted partial must not present citation cards"
             )
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+
+class TestDirective008ProfessionalUi:
+    _new_page = staticmethod(_new_page)
+    _email = staticmethod(_email)
+
+    """DIRECTIVE 008 Task 6 browser regressions (rendered production UI).
+
+    Covers the professional-experience increments: markdown/table/code
+    rendering in messages, conversation search, in-chat file attachments
+    uploaded through the REAL document pipeline, and the honest capability
+    + model selector (routing chip shows the live decision).
+    """
+
+    async def _register_and_enter(self, page, frontend_url: str, email: str) -> None:  # type: ignore[no-untyped-def]
+        await page.goto(f"{frontend_url}/register")
+        await page.fill("#register-name", "D008 UI")
+        await page.fill("#register-email", email)
+        await page.fill("#register-password", "correct-horse-battery-staple")
+        await page.click("button[type=submit]")
+        await page.wait_for_selector("text=Akwaaba", timeout=15000)
+        await page.click("text=Start chatting")
+        await page.wait_for_selector("#composer-input", timeout=15000)
+
+    async def test_markdown_renders_in_user_message(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await _new_page(frontend_url)
+        try:
+            await self._register_and_enter(page, frontend_url, _email("md"))
+            markdown_message = (
+                "Table check\n\n"
+                "| Region | Yield |\n"
+                "| --- | --- |\n"
+                "| Ashanti | high |\n\n"
+                "**bold** and `inline code`\n\n"
+                "```python\nprint('ok')\n```"
+            )
+            await page.fill("#composer-input", markdown_message)
+            await page.press("#composer-input", "Enter")
+            # The USER bubble renders the markdown (safe renderer): a real
+            # table and a real code block appear in the transcript.
+            await page.wait_for_selector('[data-testid="markdown-table"]', timeout=15000)
+            await page.wait_for_selector('[data-testid="code-copy-button"]', timeout=15000)
+            await page.wait_for_selector("text=bold", timeout=15000)
+            # The table carries the region header cell.
+            await page.wait_for_selector(
+                '[data-testid="markdown-table"] >> text=Region', timeout=15000
+            )
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_conversation_search_filters_history(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await _new_page(frontend_url)
+        try:
+            email = _email("search")
+            await self._register_and_enter(page, frontend_url, email)
+
+            # Two conversations with distinguishable first messages.
+            await page.fill("#composer-input", "cocoa throughput fixture")
+            await page.press("#composer-input", "Enter")
+            await page.wait_for_selector("text=grounded in sources", timeout=30000)
+            await page.click('button:has-text("New chat")')
+            await page.wait_for_selector("#composer-input", timeout=15000)
+            await page.fill("#composer-input", "storage depot question")
+            await page.press("#composer-input", "Enter")
+            await page.wait_for_selector("text=not grounded", timeout=30000)
+
+            # Search: one of the two titles matches "cocoa".
+            await page.fill("#conversation-search", "cocoa")
+            await page.wait_for_selector('[data-testid="conversation-search-count"]', timeout=15000)
+            count_text = await page.text_content('[data-testid="conversation-search-count"]')
+            assert count_text is not None and count_text.startswith("1 of 2"), count_text
+            # Clearing the query restores both.
+            await page.fill("#conversation-search", "")
+            await page.wait_for_timeout(200)
+            rows = await page.locator('nav[aria-label="Conversation history"] button').count()
+            assert rows >= 2, f"expected both conversations visible, got {rows}"
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_attachment_uploads_through_document_pipeline(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await _new_page(frontend_url)
+        try:
+            import tempfile
+
+            email = _email("attach")
+            await self._register_and_enter(page, frontend_url, email)
+
+            with tempfile.NamedTemporaryFile(
+                suffix=".csv", mode="w", delete=False
+            ) as handle:
+                handle.write("region,yield\nAshanti,1200\n")
+                attachment_path = handle.name
+
+            await page.set_input_files("#composer-attachment-input", attachment_path)
+            # The chip confirms the REAL pipeline stored the document.
+            await page.wait_for_selector("text=in library", timeout=20000)
+            # Send the message with the attachment riding along.
+            await page.fill("#composer-input", "what does the attached sheet say")
+            await page.press("#composer-input", "Enter")
+            await page.wait_for_selector('[data-testid="message-attachment"]', timeout=20000)
+            await page.wait_for_selector(
+                '[data-testid="message-attachment"] >> text=.csv', timeout=15000
+            )
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+    async def test_capability_panel_is_honest_and_routes_are_visible(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        launcher, browser, context, page = await _new_page(frontend_url)
+        try:
+            email = _email("caps")
+            await self._register_and_enter(page, frontend_url, email)
+
+            # The capability selector opens the honest matrix.
+            await page.click('[data-testid="capability-selector-button"]')
+            await page.wait_for_selector('[data-testid="capability-panel"]', timeout=15000)
+            await page.wait_for_selector("text=Platform capabilities", timeout=15000)
+            # Unavailable capabilities say so honestly.
+            await page.wait_for_selector(
+                '[data-testid="capability-panel"] >> text=no code-capable model provider',
+                timeout=15000,
+            )
+            await page.wait_for_selector(
+                '[data-testid="capability-panel"] >> text=no translation engine',
+                timeout=15000,
+            )
+            # The serving note never claims a neural model.
+            await page.wait_for_selector(
+                '[data-testid="capability-panel"] >> text=/deterministic/i',
+                timeout=15000,
+            )
+            await page.keyboard.press("Escape")
+
+            # A pure-arithmetic message routes to the verified calculator
+            # and the routing chip in the header shows it.
+            await page.fill("#composer-input", "2 + 3 * 4")
+            await page.press("#composer-input", "Enter")
+            await page.wait_for_selector(
+                '[data-testid="capability-selector-button"] >> text=Mathematical reasoning',
+                timeout=30000,
+            )
+            await page.wait_for_selector(
+                '[data-testid="capability-selector-button"] >> text=/verified-calculator/i',
+                timeout=15000,
+            )
+            # The verified tool answer itself renders.
+            await page.wait_for_selector("text=14", timeout=30000)
         finally:
             await context.close()
             await browser.close()

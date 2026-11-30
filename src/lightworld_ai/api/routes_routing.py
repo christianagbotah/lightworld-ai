@@ -1,6 +1,10 @@
 """Capability-routing API (DIRECTIVE 008 Task 2).
 
-Two authenticated endpoints in front of the capability router:
+Authenticated endpoints in front of the capability router:
+
+* ``GET /routing/capabilities`` - the honest capability matrix plus the
+  registered model surface (user-facing selector data for the Task 6
+  UI; no capability or model is ever fabricated as available);
 
 * ``POST /routing/analyze`` - classify a message and report the routing
   decision (capability, handler, availability, confidence, signals, and
@@ -18,8 +22,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from lightworld_ai.api.deps import AuthContext, get_current_user
+from lightworld_ai.api.deps import AuthContext, get_current_user, get_db
+from lightworld_ai.models import ModelRecordModel
 from lightworld_ai.routing.calculations import (
     CalculationError,
     calculate,
@@ -61,6 +68,54 @@ async def analyze(
     return {
         "decision": decision.to_dict(),
         "capabilities": capability_router.status(),
+    }
+
+
+@router.get("/capabilities")
+async def capabilities(
+    request: Request,
+    user: AuthContext = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """The honest capability matrix plus the registered model surface.
+
+    The user-facing selector surface for the DIRECTIVE 008 Task 6 UI:
+    * capabilities: the seven platform capabilities with availability
+      and the honest refusal reason when unavailable;
+    * models: the REGISTERED models with their qualification status -
+      no model is claimed "serving" (none is approved for production);
+      the two hosted baselines are recorded exactly as their negative
+      qualification results state.
+    """
+    capability_router = _router_for(request)
+    rows = (
+        await session.execute(
+            select(ModelRecordModel).order_by(ModelRecordModel.model_id)
+        )
+    ).scalars()
+    models = [
+        {
+            "model_id": row.model_id,
+            "name": row.name,
+            "family": row.family,
+            "status": row.status,
+            "weights_source": row.weights_source,
+            "license_reference": row.license_reference,
+            "qualification": (row.parameters or {}).get("qualification", ""),
+        }
+        for row in rows
+    ]
+    return {
+        "capabilities": capability_router.status(),
+        "models": models,
+        "serving": {
+            "provider": "deterministic-grounded",
+            "note": (
+                "Answers are grounded through the deterministic offline "
+                "provider; no neural model is approved for production "
+                "serving yet."
+            ),
+        },
     }
 
 
