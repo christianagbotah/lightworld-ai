@@ -746,128 +746,47 @@ evidence integrated after hosted CI success on 84b82af). PR #18
   + resource limits (distributed rate limits, quotas, serving budgets),
   backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
 
-### Task 7 — Commercial infrastructure [OPEN]
-### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
 
-- [x] Research register of commercially permitted resources for the five
-  priority languages (src/lightworld_ai/languages/resources.py):
-  Common Voice Twi = CC0 (commercially permitted, 996 clips recorded);
-  FLORES+ = CC BY-SA 4.0 share-alike, EVALUATION-ONLY per its card;
-  GhanaNLP corpora = CC BY-NC 4.0 (non-commercial only); KASA-42 and
-  mGhana-ST = license UNVERIFIED (nothing may be used). Coverage report
-  is honest: only Twi has a permitted resource today.
-- [x] Measurable evaluations implemented
-  (src/lightworld_ai/languages/capability_eval.py):
-  tokenizer fertility + unknown-word rate against a genuine local
-  tokenizer; chrF + exact-match translation scoring; genuine WER/CER
-  (verified on classic examples); multiple-choice comprehension scoring;
-  TTS round-trip contract (requires BOTH real providers; honest
-  unavailable otherwise).
-- [x] NO fabrication: Ga/Fante/Dagbani translation references are
-  REFUSED until native-speaker-authored references exist; every result
-  records reference_origin and native_review_claimed=False; speech
-  status reports unavailability with reasons.
-- [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
-  Common Voice Twi ingestion remains gated by the acquisition workflow.
+### Task 7 — Commercial infrastructure [COMPLETE] (this increment)
 
-### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
-
-- [x] OCR round-trip against INDEPENDENT fixtures
-  (media/multimodal_verification.py): known texts rendered at
-  print-quality resolution and read through tesseract 5.5.0; similarity
-  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
-  honestly (failures are failures).
-- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
-  structurally (RIFF header, frame rate, duration) and energetically
-  (non-silence RMS) - independent expectations, not self-claims. CI
-  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
-- [x] Capability report keeps speech-recognition, vision-inference,
-  image-generation and video-generation UNAVAILABLE with explicit
-  reasons (no wired ASR provider; no verified vision weights; no
-  functional image/video model on available compute). The WER/CER
-  harness + Common Voice Twi (CC0) are recorded as the ready path for
-  ASR once a provider is verified.
-- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
-  verification, engine-absence refusals, report honesty.
-
-### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
-
-- [x] User feedback + incident reporting (THE beta-readiness gap):
-  POST /api/v1/feedback (feedback | incident; categories
-  bug/feature/general/billing/language/performance; incident severities
-  low/normal/high/critical; feature requests can NEVER be incidents);
-  users see only their own submissions; platform-admin triage view
-  (/feedback/tenant) sees all tenants; status transitions
-  (open/acknowledged/resolved/declined) with audited admin responses;
-  every submission and mutation is audited; anonymous submission refused
-  (401). Model UserFeedbackModel + migration 0018_d010_feedback
-  (PostgreSQL integration suite re-verified).
-- [x] Already-verified beta surfaces re-checked: secure registration/
-  login (JWT+argon2, enumeration-proof recovery), model-powered
-  workspace, subscription/usage management (settlement-gated),
-  administrator controls (strict platform/tenant separation), monitoring
-  + resource limits (distributed rate limits, quotas, serving budgets),
-  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
-
-### Task 7 — Commercial infrastructure [OPEN]
-### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
-
-- [x] OCR round-trip against INDEPENDENT fixtures
-  (media/multimodal_verification.py): known texts rendered at
-  print-quality resolution and read through tesseract 5.5.0; similarity
-  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
-  honestly (failures are failures).
-- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
-  structurally (RIFF header, frame rate, duration) and energetically
-  (non-silence RMS) - independent expectations, not self-claims. CI
-  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
-- [x] Capability report keeps speech-recognition, vision-inference,
-  image-generation and video-generation UNAVAILABLE with explicit
-  reasons (no wired ASR provider; no verified vision weights; no
-  functional image/video model on available compute). The WER/CER
-  harness + Common Voice Twi (CC0) are recorded as the ready path for
-  ASR once a provider is verified.
-- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
-  verification, engine-absence refusals, report honesty.
-
-### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
-
-- [x] User feedback + incident reporting (THE beta-readiness gap):
-  POST /api/v1/feedback (feedback | incident; categories
-  bug/feature/general/billing/language/performance; incident severities
-  low/normal/high/critical; feature requests can NEVER be incidents);
-  users see only their own submissions; platform-admin triage view
-  (/feedback/tenant) sees all tenants; status transitions
-  (open/acknowledged/resolved/declined) with audited admin responses;
-  every submission and mutation is audited; anonymous submission refused
-  (401). Model UserFeedbackModel + migration 0018_d010_feedback
-  (PostgreSQL integration suite re-verified).
-- [x] Already-verified beta surfaces re-checked: secure registration/
-  login (JWT+argon2, enumeration-proof recovery), model-powered
-  workspace, subscription/usage management (settlement-gated),
-  administrator controls (strict platform/tenant separation), monitoring
-  + resource limits (distributed rate limits, quotas, serving budgets),
-  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
-
-### Task 7 — Commercial infrastructure [OPEN]
-### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
-
-- [x] User feedback + incident reporting (THE beta-readiness gap):
-  POST /api/v1/feedback (feedback | incident; categories
-  bug/feature/general/billing/language/performance; incident severities
-  low/normal/high/critical; feature requests can NEVER be incidents);
-  users see only their own submissions; platform-admin triage view
-  (/feedback/tenant) sees all tenants; status transitions
-  (open/acknowledged/resolved/declined) with audited admin responses;
-  every submission and mutation is audited; anonymous submission refused
-  (401). Model UserFeedbackModel + migration 0018_d010_feedback
-  (PostgreSQL integration suite re-verified).
-- [x] Already-verified beta surfaces re-checked: secure registration/
-  login (JWT+argon2, enumeration-proof recovery), model-powered
-  workspace, subscription/usage management (settlement-gated),
-  administrator controls (strict platform/tenant separation), monitoring
-  + resource limits (distributed rate limits, quotas, serving budgets),
-  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
-
-### Task 7 — Commercial infrastructure [OPEN]
-### Task 7 — Commercial infrastructure [OPEN]
+- [x] Invoice engine (src/lightworld_ai/billing/invoices.py + models
+  InvoiceModel/InvoiceLineModel + migration 0019_d010_commercial):
+  draft -> issued -> paid and draft|issued -> void, every mutation
+  audited; INV-YYYYMM-NNNNN numbering (unique-constrained, sequential
+  per billing month); Decimal money math (2dp, half-up).
+- [x] ONE path to paid: the generic transition machinery refuses paid
+  outright; only mark_paid() can set it and it requires a linked
+  payment transaction that is same-tenant, confirmed AND
+  settlement_verified (the DIRECTIVE 006 entitlement gate), and not
+  already bound to another non-void invoice (no double-charging).
+- [x] No double billing of usage: metered lines record source
+  usage-event ids; generation excludes events attached to any non-void
+  invoice; voiding RELEASES events (corrected re-issue possible);
+  issued/paid keep them locked. Metered unit prices come from the
+  reviewed catalog (chat_message = 0.0 GHS: chat is included in plan
+  quotas; the line documents volume without double-billing).
+- [x] No invented tax: tax_rate_bps (0..3000, schema-bounded) is
+  explicit input with a recorded tax_label naming its origin; a
+  non-zero rate without a label is refused; labelled rates compute
+  exactly (199.00 @ 150bps -> 2.99 / 201.99 verified in tests).
+- [x] Controlled-beta program (billing/beta_program.py +
+  BetaInviteModel/BetaParticipationModel): platform-admin minted
+  cohort-scoped invite codes (BETA- + 128-bit secret) with redemption
+  caps, expiry and revocation enforced at redeem time; redemption
+  requires EXACT acceptance of the pinned terms version
+  (BETA_TERMS_VERSION = beta-terms-2026-11-30-v1, docs/BETA_TERMS.md -
+  mismatch refused, no silent consent upgrade); one participation per
+  user (unique); leaving recorded, never erased; audits reference the
+  invite ID, NEVER the code value.
+- [x] Routes (api/routes_commercial.py, prefix /api/v1/commercial):
+  tenant-scoped invoice reads (cross-tenant -> 404), platform-admin-only
+  generate/issue/paid/void; beta admin surface (invites/revoke/
+  participants) and user surface (redeem/status/leave). Wired into the
+  app; smoke-tested.
+- [x] docs/COMMERCIAL_INFRASTRUCTURE.md records the honesty rules and
+  the deliberate out-of-scope boundaries (no live payments, no
+  hardcoded statutory rates, no simulated legal-entity invoicing).
+- [x] Verification at commit time: tests/test_commercial_d010.py (9
+  tests) green; full local suite 989 passed; ruff + mypy (135 files)
+  clean; tests/integration green on real PostgreSQL (migration chain
+  0001 -> 0019 upgrade head + full journey + reversibility).

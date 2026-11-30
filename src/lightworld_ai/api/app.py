@@ -19,6 +19,7 @@ from lightworld_ai.api import (
     routes_billing,
     routes_chat,
     routes_code,
+    routes_commercial,
     routes_documents,
     routes_feedback,
     routes_health,
@@ -206,6 +207,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_agents.router, prefix=API_PREFIX)
     # DIRECTIVE 008 Task 2: capability routing in front of the chat stack.
     app.include_router(routes_feedback.router, prefix=API_PREFIX)
+    app.include_router(routes_commercial.router, prefix=API_PREFIX)
     app.include_router(routes_routing.router, prefix=API_PREFIX)
     # DIRECTIVE 008 Task 3: advanced retrieval + acquisition endpoints.
     app.include_router(routes_knowledge.router, prefix=API_PREFIX)
