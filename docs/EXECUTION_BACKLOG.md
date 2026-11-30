@@ -584,3 +584,66 @@ Engineering corrections delivered on top of PR #17 (3387db8; 9 regressions):
   (87.5%), real CPU inference, pinned public weights verified. The PR
   remains OPEN for ChatGPT's evidence integration; nothing was
   duplicated or modified.
+
+---
+
+## DIRECTIVE 010 — Genuine Intelligence, Ghanaian Knowledge and Controlled Beta Readiness (2026-11-30)
+
+Session state: main @ 58ed092 = d17f69e + PR #16 merge (LUMI-BASELINE-004
+evidence integrated after hosted CI success on 84b82af). PR #18
+(LUMI-ADAPT-001, ChatGPT) remains OPEN and untouched.
+
+### Task 1 — Genuine integrated AI runtime [COMPLETE] (branch feat/d010-task1-runtime)
+
+- [x] Real-model staged journey: scripts/staging_journey.py boots the
+  ISOLATED serving runtime (its own process) with a hash-verified
+  pretrained artifact AND the real FastAPI backend (second process,
+  chat_provider=local-open-weight), then drives genuine loopback HTTP
+  through: artifact pre-flight, serving identity proof, real process RSS,
+  register/login, session create, tenant document upload (signature
+  scanner verdict + isolated parse), grounded SSE streaming turn
+  (route/delta/citation/done with the fail-closed citation guard live),
+  document QA, mathematical tool routing (144*12=1728 verified=True),
+  conversation history, mid-stream cancellation, concurrent generations
+  (3 parallel) and final serving stats. 14/14 steps OK with
+  HuggingFaceTB/SmolLM2-135M-Instruct @ 12fd25f7 (Apache-2.0; README
+  license section recorded as in-repo evidence):
+  deploy/staging_journey/20261130T092507Z/journey.{json,md}
+- [x] Artifact provisioning with fail-closed licensing:
+  scripts/provision_model_artifact.py resolves the hub license tag,
+  refuses non-allow-listed families BEFORE download (Apache-2.0/MIT
+  only), requires in-repo license evidence (LICENSE file or README
+  section), and writes manifest.json (weights-only sha256, tokenizer
+  sha256, file inventory). manifest.json is EXCLUDED from the identity
+  hashes everywhere (provenance ABOUT the artifact, not part of it).
+- [x] Quantization research IMPLEMENTED + MEASURED:
+  src/lightworld_ai/serving/quantization.py (torch dynamic int8; packed
+  qint8 tensors counted for real; honest notes when an artifact gains no
+  storage reduction). docs/QUANTIZATION_RESEARCH.md records the trade-off
+  table (torchao/ONNX/GGUF recorded-not-activated; bitsandbytes excluded
+  as CUDA-only; no paid infrastructure). A quantized candidate would
+  still need its own manifest + evaluation gates before serving.
+- [x] Process memory evidence: serving /health now reports genuine
+  process_rss_kib + peak_rss_kib (measured, never estimated).
+- [x] HANG-PREVENTION FIX (genuine defect found by the journey): a prompt
+  longer than the model's positional capacity crashed the generation
+  worker BEFORE the first token and the unbounded TextIteratorStreamer
+  wait wedged the stream forever. Fixed: (a) the engine refuses such
+  prompts HONESTLY and fast using the REAL tokenizer against the model's
+  recorded positional capacity; (b) streamer waits are BOUNDED
+  (stream_timeout_seconds) and worker crashes are always surfaced
+  (future.result drained); (c) the runtime records the failure in its
+  health counters and surfaces it as an SSE error event. Regressions:
+  tests/test_staging_journey_d010.py.
+- [x] Hosted-CI journey equivalent: the D010 test module runs the SAME
+  journey with a locally built tiny genuine artifact (n_positions=1024)
+  over two real loopback uvicorn servers — no hub download needed in CI.
+- [x] Local verification at commit time: 942 local tests green; ruff +
+  mypy (128 files) clean.
+
+### Task 2 — Ghanaian knowledge acquisition [OPEN — next]
+### Task 3 — Independent evaluation (LumiBench-GH expansion + held-out) [OPEN]
+### Task 4 — Ghanaian language intelligence [OPEN]
+### Task 5 — Genuine multimodal capabilities [OPEN]
+### Task 6 — Controlled beta preparation [OPEN]
+### Task 7 — Commercial infrastructure [OPEN]

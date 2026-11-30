@@ -56,7 +56,14 @@ def hash_single_file(path: Path) -> tuple[str, int]:
 
 
 def _hash_artifact_set(root: Path, allowed_suffixes: set[str]) -> dict[str, object]:
-    """Deterministic combined hash over the artifact files under root."""
+    """Deterministic combined hash over the artifact files under root.
+
+    DIRECTIVE 010: the provisioning tool's operator metadata
+    (``manifest.json``) is EXCLUDED everywhere - it is provenance ABOUT
+    the artifact, not part of the model identity. (It is not a weight
+    suffix anyway; the exclusion keeps the tokenizer set stable across
+    provisioning and later re-verification.)
+    """
     resolved = root.resolve()
     if not resolved.is_dir():
         raise ArtifactVerificationError(f"artifact directory not found: {root}")
@@ -65,6 +72,8 @@ def _hash_artifact_set(root: Path, allowed_suffixes: set[str]) -> dict[str, obje
         if path.is_symlink():
             raise ArtifactVerificationError("artifact symlinks are not permitted")
         if not path.is_file():
+            continue
+        if path.name.lower() == "manifest.json":
             continue
         if path.suffix.lower() not in allowed_suffixes:
             continue

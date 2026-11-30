@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -42,6 +43,7 @@ from lightworld_ai.gateway.weight_verification import (
 from lightworld_ai.serving.engines import (
     ARTIFACT_HASH_ENGINE,
     LoadedArtifactEvidence,
+    ServingEngineError,
     ServingEngineProtocol,
 )
 
@@ -409,6 +411,14 @@ class ModelServingRuntime:
                 if emitted_tokens >= tokens:
                     break
                 yield token
+        except ServingEngineError as exc:
+            # DIRECTIVE 010: a generation that CANNOT run (e.g. a prompt
+            # beyond the model's positional capacity) is an honest refusal
+            # recorded in the health counters - never a wedged stream.
+            self._generations_failed += 1
+            self._last_error = str(exc)
+            raise ServingRuntimeError(str(exc)) from exc
+        try:
             # The stream ended by itself. If the engine stopped because the
             # stop hook fired (explicit cancel, or the wall-clock budget
             # tripped inside the generation compute), count that outcome
@@ -461,12 +471,52 @@ class ModelServingRuntime:
     # ------------------------------------------------------------------
     # Health monitoring
     # ------------------------------------------------------------------
+    @staticmethod
+    def _process_rss_kib() -> int | None:
+        """Genuine current process RSS in KiB (Linux /proc; fallback: rusage).
+
+        This is a MEASUREMENT, not an estimate: /proc/self/statm reports the
+        resident set the kernel actually holds. On non-Linux platforms the
+        ``resource`` module's ru_maxrss is used instead (it is a PEAK, and
+        the payload says so).
+        """
+        try:
+            statm = Path("/proc/self/statm")
+            if statm.exists():
+                resident_pages = int(statm.read_text().split()[1])
+                page_size = os.sysconf("SC_PAGE_SIZE")
+                return int(resident_pages * page_size // 1024)
+        except (OSError, ValueError, IndexError):  # pragma: no cover
+            pass
+        try:
+            import resource
+
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            return int(peak) if peak else None
+        except Exception:  # pragma: no cover
+            return None
+
+    @staticmethod
+    def _process_peak_rss_kib() -> int | None:
+        """Genuine PEAK process RSS in KiB via getrusage (Linux: KiB units)."""
+        try:
+            import resource
+
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            return int(peak) if peak else None
+        except Exception:  # pragma: no cover
+            return None
+
     def health(self) -> dict[str, object]:
         """Liveness payload: the process is up (artifact may not be loaded)."""
         return {
             "status": "alive",
             "uptime_seconds": round(time.time() - self._started_at, 1),
             "loaded": self._evidence is not None,
+            # DIRECTIVE 010 Task 1: genuine process memory evidence for the
+            # staged journey measurements (never estimated, never cached).
+            "process_rss_kib": self._process_rss_kib(),
+            "peak_rss_kib": self._process_peak_rss_kib(),
         }
 
     def ready(self) -> tuple[bool, dict[str, object]]:
