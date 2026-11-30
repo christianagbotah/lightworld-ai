@@ -201,13 +201,46 @@ class TestIncrementalIndexing:
             await session.flush()
             rows = (
                 await session.execute(
-                    select(SourceChunkModel).where(SourceChunkModel.source_id == source.source_id)
+                    select(SourceChunkModel)
+                    .where(SourceChunkModel.source_id == source.source_id)
                     .order_by(SourceChunkModel.ordinal)
                 )
             ).scalars().all()
             assert [row.content for row in rows] == ["new", "alpha", "middle", "beta", "alpha"]
             assert delta.unchanged == 2
             assert len(delta.added) == 3
+
+    async def test_ingest_refresh_preserves_unchanged_passage(self, app) -> None:  # type: ignore[no-untyped-def]
+        from lightworld_ai.knowledge.ingestion import ingest_document
+
+        async with app.state.session_factory() as session:
+            source = await _make_source(session, "src-refresh")
+            source.status = "approved"
+            source.approved_uses = ["retrieval"]
+            first = "The fictional library maintains an inventory of reference books."
+            old = "The sample farm recorded twenty baskets of harvested vegetables."
+            new = "The experimental workshop assembled a prototype solar lantern."
+            embedder = HashingEmbedder()
+            for passages in ((first, old), (new, first)):
+                result = await ingest_document(
+                    session=session, source=source, kind="text",
+                    raw="\n\n".join(passages), embedder=embedder,
+                    operator="reviewer@example.com",
+                )
+                assert not result.quarantined
+                await session.commit()
+                rows = (
+                    await session.execute(
+                        select(SourceChunkModel)
+                        .where(SourceChunkModel.source_id == source.source_id)
+                        .order_by(SourceChunkModel.ordinal)
+                    )
+                ).scalars().all()
+                assert [row.content for row in rows] == list(passages)
+                if passages[0] == first:
+                    original_id = rows[0].id
+                else:
+                    assert rows[1].id == original_id
 
     def test_identical_documents_keep_everything(self) -> None:
         chunks = ["one", "two", "three"]
