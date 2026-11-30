@@ -42,6 +42,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install "pytest==9.0.2" "pytest-asyncio==1.3.0" "ruff==0.17.6" "mypy==2.4.1" "email-validator==2.3.0"
+      - name: Provision audited OCR engine (Tesseract binary + language data)
+        # DIRECTIVE 008 addendum A / issue #12: the ACTUAL tesseract engine
+        # binary and the English traineddata are provisioned explicitly and
+        # verified BEFORE the test suite runs - the genuine OCR execution
+        # test then reads real rendered text through the installed engine
+        # (separate from the dependency-absence gate tests).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          tesseract --version
+          tesseract --list-langs
+          tesseract --list-langs | grep -qx eng
       - name: Canonical dependency-free suite
         run: PYTHONPATH=src python -m unittest discover -s tests -p test_source_policy.py -v
       - name: Lint

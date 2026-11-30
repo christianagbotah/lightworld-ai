@@ -204,3 +204,87 @@ class TestCatalogEndpoint:
         # The researched catalog is linked from the note flow but the
         # capability matrix itself must not claim any provider.
         assert not any(entry["provider"] for entry in capabilities)
+
+
+class TestGenuineOcrExecution:
+    """DIRECTIVE 008 addendum A (issue #12): REAL OCR execution.
+
+    The tesseract engine binary + English language data are provisioned
+    by the host (explicit CI step / operator). This test renders genuine
+    text into a real image with Pillow and requires the OCR adapter to
+    READ it back through the installed tesseract engine - completely
+    separate from the dependency-absence gate tests above. Where the
+    engine is not provisioned (some development hosts), the test skips
+    with an explicit reason; hosted CI provisions the binary first so
+    the execution gate is exercised for real there.
+    """
+
+    @staticmethod
+    def _engine_status() -> tuple[bool, str]:
+        try:
+            import pytesseract
+        except ImportError:
+            return False, "pytesseract library not installed"
+        try:
+            pytesseract.get_tesseract_version()
+        except Exception as exc:  # pragma: no cover - host-specific
+            return False, f"tesseract engine binary absent ({exc})"
+        try:
+            languages = pytesseract.get_languages(config="")
+        except Exception as exc:  # pragma: no cover - host-specific
+            return False, f"language data unreadable ({exc})"
+        if "eng" not in (languages or []):
+            return False, "English (eng) traineddata not provisioned"
+        return True, "tesseract engine + eng language data available"
+
+    async def test_genuine_ocr_reads_real_rendered_text(self, tmp_path: Path) -> None:
+        pytest.importorskip("pytesseract")
+        available, reason = self._engine_status()
+        if not available:
+            pytest.skip(f"OCR engine not provisioned in this environment: {reason}")
+        from PIL import Image, ImageDraw, ImageFont
+
+        from lightworld_ai.media.adapters import TesseractOcrAdapter
+
+        # Operator-provisioned engine data dir (marker file makes the
+        # binding well-formed; the traineddata itself ships with the
+        # OS package).
+        engine_dir = tmp_path / "tesseract-engine"
+        engine_dir.mkdir()
+        (engine_dir / "provisioned.txt").write_text(
+            "tesseract engine + eng traineddata provisioned by the host\n"
+        )
+        adapter = TesseractOcrAdapter(model_dir=engine_dir)
+
+        # Render REAL text at print-quality resolution for genuine OCR.
+        image = Image.new("RGB", (1280, 320), "white")
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.load_default(96)
+        draw.text((48, 96), "LIGHTWORLD OCR 42", fill="black", font=font)
+        target = tmp_path / "genuine-target.png"
+        image.save(target)
+
+        result = await adapter.run(
+            "job-ocr-genuine", "ocr", {"image_path": str(target)}
+        )
+        text = str(result["text"]).upper()
+        assert "LIGHTWORLD" in text, result
+        assert "OCR" in text, result
+        assert "42" in text, result
+        assert result["engine"] == "tesseract"
+        assert result["binding"]["combined_sha256"]
+
+    async def test_genuine_ocr_reports_binding_provenance(self, tmp_path: Path) -> None:
+        pytest.importorskip("pytesseract")
+        available, reason = self._engine_status()
+        if not available:
+            pytest.skip(f"OCR engine not provisioned in this environment: {reason}")
+        from lightworld_ai.media.adapters import TesseractOcrAdapter
+
+        engine_dir = tmp_path / "tesseract-engine"
+        engine_dir.mkdir()
+        (engine_dir / "provisioned.txt").write_text("engine data marker\n")
+        adapter = TesseractOcrAdapter(model_dir=engine_dir)
+        binding = adapter.binding_payload()
+        assert binding["combined_sha256"]
+        assert binding["file_count"] == 1

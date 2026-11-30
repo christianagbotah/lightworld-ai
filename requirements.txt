@@ -21,3 +21,13 @@ python-docx==1.2.0
 # Also satisfies PYSEC-2026-87 (fixed in 6.1.0); verify with pip-audit.
 lxml==6.1.3
 openpyxl==3.1.5
+
+# DIRECTIVE 008 addendum A (issue #12): audited OCR dependencies. The
+# tesseract ENGINE BINARY + language data are provisioned by the host
+# (CI step / operator); pytesseract is the Apache-2.0 MIT-licensed CLI
+# wrapper and Pillow renders/reads the image bytes. Audited via
+# pip-audit in CI (same pin set everywhere: local, hosted, staging).
+# Pillow pinned to 13.0.0: 11.3.0 carried 5 known advisories
+# (CVE-2026-96640/96778/128066/128067, GHSA-78g4-xqwv-q3g8).
+pytesseract==0.3.13
+Pillow==13.0.0
