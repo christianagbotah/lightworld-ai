@@ -38,7 +38,9 @@ import asyncio
 import hashlib
 import json
 import math
+import os
 import random
+import resource
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -68,6 +70,11 @@ TORCH_PEFT = "torch-peft"
 
 JOB_STATE_VERSION = 1
 DEFAULT_CHECKPOINT_INTERVAL = 5
+# DIRECTIVE 009 Task 1: durable cancellation request marker. Written by
+# cancel(); honored by ANY process sharing the workdir at the next step
+# boundary (cross-process/restart cancellation); consumed when honored so
+# a subsequent resume proceeds.
+CANCEL_MARKER = "cancel.requested"
 
 
 class TrainingExecutionError(RuntimeError):
@@ -78,6 +85,98 @@ def _extra_config(manifest: dict[str, object]) -> dict[str, object]:
     """The manifest's extra_config as a typed dict (never None)."""
     config = manifest.get("extra_config")
     return config if isinstance(config, dict) else {}
+
+
+def _process_cpu_seconds() -> float:
+    """Process CPU seconds (user + system) for budget enforcement."""
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    return float(usage.ru_utime) + float(usage.ru_stime)
+
+
+def _current_rss_gb() -> float:
+    """Current resident set size in GiB (0.0 where unmeasurable).
+
+    Linux reads /proc/self/status VmRSS (kB); the portable fallback is
+    ru_maxrss (peak RSS; Linux reports kB) - conservative, since a
+    process that ever crossed the ceiling keeps failing the check.
+    """
+    try:
+        with open("/proc/self/status", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return float(line.split()[1]) / (1024 * 1024)
+    except OSError:
+        pass
+    try:
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        return float(usage.ru_maxrss) / (1024 * 1024)
+    except OSError:  # pragma: no cover - non-posix
+        return 0.0
+
+
+@dataclass(frozen=True)
+class ResourceBudget:
+    """DIRECTIVE 009 Task 1: ACTUAL CPU, wall-clock and memory limits.
+
+    Enforced from MEASURED process usage each step (steps are enforced by
+    the loop itself; GPU memory is enforced inside the torch backend
+    where torch is importable). Limits absent/zero are not enforced.
+    """
+
+    max_cpu_seconds: float = 0.0
+    max_wall_clock_seconds: float = 0.0
+    max_memory_gb: float = 0.0
+
+    @classmethod
+    def from_manifest(
+        cls, resource_limits: dict[str, object], manifest: dict[str, object]
+    ) -> ResourceBudget:
+        def limit(name: str, default: object = 0.0) -> float:
+            raw = resource_limits.get(
+                name, manifest.get(name, default)
+            )
+            try:
+                return float(str(raw)) if raw is not None else 0.0
+            except (TypeError, ValueError):
+                return 0.0
+
+        return cls(
+            max_cpu_seconds=limit("max_cpu_seconds"),
+            max_wall_clock_seconds=limit("max_wall_clock_seconds"),
+            max_memory_gb=limit("max_memory_gb"),
+        )
+
+    def enforce(
+        self,
+        *,
+        phase: str,
+        cpu_seconds_used: float,
+        wall_seconds_used: float,
+    ) -> None:
+        if self.max_cpu_seconds > 0 and cpu_seconds_used > self.max_cpu_seconds:
+            raise TrainingExecutionError(
+                f"cpu-time budget exceeded {phase}: "
+                f"{cpu_seconds_used:.2f}s > declared ceiling "
+                f"{self.max_cpu_seconds:.2f}s; training aborts (fail-closed)"
+            )
+        if (
+            self.max_wall_clock_seconds > 0
+            and wall_seconds_used > self.max_wall_clock_seconds
+        ):
+            raise TrainingExecutionError(
+                f"wall-clock budget exceeded {phase}: "
+                f"{wall_seconds_used:.2f}s > declared ceiling "
+                f"{self.max_wall_clock_seconds:.2f}s; training aborts "
+                "(fail-closed)"
+            )
+        if self.max_memory_gb > 0:
+            rss = _current_rss_gb()
+            if rss > self.max_memory_gb:
+                raise TrainingExecutionError(
+                    f"memory budget exceeded {phase}: RSS {rss:.2f} GiB > "
+                    f"declared ceiling {self.max_memory_gb:.2f} GiB; "
+                    "training aborts (fail-closed)"
+                )
 
 
 @dataclass(frozen=True)
@@ -935,13 +1034,32 @@ class TrainingExecutor:
         return directory
 
     def _persist(self, job: TrainingJob) -> None:
+        """Persist job state ATOMICALLY (DIRECTIVE 009 Task 1).
+
+        A crash mid-write must never leave a truncated state.json: the
+        state is written to a temp file, fsynced, then moved into place
+        with os.replace (atomic on POSIX).
+        """
         state = {
             "version": JOB_STATE_VERSION,
             "job": job.to_dict(),
             "manifest": job.manifest,
         }
         path = self._job_dir(job.job_id) / "state.json"
-        path.write_text(json.dumps(state, sort_keys=True, indent=2))
+        tmp_path = path.with_name("state.json.tmp")
+        try:
+            with tmp_path.open("w", encoding="utf-8") as handle:
+                json.dump(state, handle, sort_keys=True, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, path)
+        except BaseException:
+            # A failed persist must never leave temp litter behind.
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
 
     def _load_persisted_jobs(self) -> None:
         jobs_root = self._workdir / "jobs"
@@ -965,9 +1083,26 @@ class TrainingExecutor:
                     adapter_export=dict(raw.get("adapter_export", {})),
                     failure_reason=str(raw.get("failure_reason", "")),
                 )
+                # DIRECTIVE 009 Task 1: a persisted "running" status at
+                # executor CONSTRUCTION means the previous process died
+                # without recording anything - nothing is running in THIS
+                # process yet. Mark the job interrupted (recoverable from
+                # the last verified checkpoint) instead of leaving a
+                # permanently-stuck unresumable "running" state.
+                if job.status == "running":
+                    job.status = "interrupted"
+                    job.failure_reason = (
+                        "stale running state detected at executor start "
+                        "(previous process died or was restarted); "
+                        "recoverable from the last verified checkpoint"
+                    )
                 self._jobs[job.job_id] = job
             except (ValueError, OSError):
                 continue  # unreadable state is skipped (fail-closed resume)
+        # Rewrite only the stale-marked jobs (atomic persists).
+        for job in list(self._jobs.values()):
+            if job.failure_reason.startswith("stale running state"):
+                self._persist(job)
 
     # ------------------------------------------------------------------
     # Submission gates
@@ -1074,28 +1209,56 @@ class TrainingExecutor:
     # The execution loop
     # ------------------------------------------------------------------
     async def run(self, job_id: str) -> TrainingJob:
-        """Run the job to completion, interruption or failure."""
+        """Run the job to completion, interruption or failure.
+
+        DIRECTIVE 009 Task 1 hardening:
+          * FAILED states persist reliably - a begin() or step error
+            marks the job failed with the exact reason and ATOMIC state
+            persistence BEFORE the exception surfaces;
+          * cancellation honors BOTH the in-process event and the
+            PERSISTENT marker file (a cancel request from another
+            process sharing the workdir, or a request that outlived a
+            restart, is honored at the next step boundary and then
+            consumed so a later resume proceeds);
+          * measured CPU-time, wall-clock and memory budgets are
+            enforced each step in addition to the step budget.
+        """
         job = self.job(job_id)
         manifest = job.manifest
         limits = manifest.get("resource_limits")
-        resource: dict[str, object] = (
+        resource_limits: dict[str, object] = (
             dict(limits) if isinstance(limits, dict) else {}
         )
+        budget = ResourceBudget.from_manifest(resource_limits, manifest)
         max_steps = int(
-            str(resource.get("max_steps", manifest.get("max_steps", 0)) or 0)
+            str(
+                resource_limits.get("max_steps", manifest.get("max_steps", 0))
+                or 0
+            )
         )
-        max_gpu_hours = float(str(resource.get("max_gpu_hours", 0) or 0))
+        max_gpu_hours = float(str(resource_limits.get("max_gpu_hours", 0) or 0))
         if max_steps <= 0:
             job.status = "failed"
             job.failure_reason = "job manifest carries no positive step budget"
             self._persist(job)
             return job
         job.status = "running"
+        job.failure_reason = ""
         self._persist(job)
         cancel_event = asyncio.Event()
         self._cancel_events[job_id] = cancel_event
         workdir = self._job_dir(job_id)
-        self._backend.begin(job, workdir)
+        cpu_baseline = _process_cpu_seconds()
+        started_wall = time.monotonic()
+        try:
+            self._backend.begin(job, workdir)
+        except Exception as exc:
+            # Failed states persist reliably BEFORE the error surfaces.
+            job.status = "failed"
+            job.failure_reason = f"begin failed: {type(exc).__name__}: {exc}"
+            self._persist(job)
+            self._cancel_events.pop(job_id, None)
+            raise
         # Resume path: RESTORE the actual checkpoint state (adapter
         # tensors, optimizer, scheduler, RNG) into the freshly-constructed
         # backend BEFORE the first resumed step executes.
@@ -1104,12 +1267,14 @@ class TrainingExecutor:
             if callable(restore):
                 restore(self._pending_restore)
             self._pending_restore = None
-        started_wall = time.monotonic()
-        deadline = started_wall + max_gpu_hours * 3600 if max_gpu_hours else None
+        deadline = (
+            started_wall + max_gpu_hours * 3600 if max_gpu_hours else None
+        )
+        step = job.completed_steps
         try:
-            step = job.completed_steps
             while step < max_steps:
-                if cancel_event.is_set():
+                if self._cancel_requested(job_id, cancel_event):
+                    self._consume_cancel_marker(job_id)
                     self._write_checkpoint(job, step)
                     job.status = "interrupted"
                     self._persist(job)
@@ -1120,7 +1285,40 @@ class TrainingExecutor:
                     self._write_checkpoint(job, step)
                     self._persist(job)
                     return job
-                outcome = await asyncio.to_thread(self._backend.run_step, step)
+                try:
+                    budget.enforce(
+                        phase=f"at step {step}",
+                        cpu_seconds_used=_process_cpu_seconds() - cpu_baseline,
+                        wall_seconds_used=time.monotonic() - started_wall,
+                    )
+                except Exception as exc:
+                    # Resource-limit violations persist the failed state
+                    # reliably BEFORE the exception surfaces.
+                    self._write_checkpoint_quiet(job, step)
+                    job.status = "failed"
+                    job.failure_reason = (
+                        f"resource budget at step {step}: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    self._persist(job)
+                    raise
+                try:
+                    outcome = await asyncio.to_thread(
+                        self._backend.run_step, step
+                    )
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    # A failed training state must persist reliably
+                    # (status + reason + best-effort checkpoint) BEFORE
+                    # the exception surfaces to the caller.
+                    self._write_checkpoint_quiet(job, step)
+                    job.status = "failed"
+                    job.failure_reason = (
+                        f"step {step} failed: {type(exc).__name__}: {exc}"
+                    )
+                    self._persist(job)
+                    raise
                 job.completed_steps = step
                 job.step_records.append(
                     {
@@ -1148,6 +1346,34 @@ class TrainingExecutor:
             return job
         finally:
             self._cancel_events.pop(job_id, None)
+
+    def _cancel_marker_path(self, job_id: str) -> Path:
+        return self._workdir / "jobs" / job_id / CANCEL_MARKER
+
+    def _cancel_requested(
+        self, job_id: str, cancel_event: asyncio.Event
+    ) -> bool:
+        """Cancellation requested in-process OR durably on disk."""
+        if cancel_event.is_set():
+            return True
+        try:
+            return self._cancel_marker_path(job_id).is_file()
+        except OSError:  # pragma: no cover - defensive
+            return False
+
+    def _consume_cancel_marker(self, job_id: str) -> None:
+        """Honor-once: a consumed request never cancels the resume."""
+        try:
+            self._cancel_marker_path(job_id).unlink(missing_ok=True)
+        except OSError:  # pragma: no cover - defensive
+            pass
+
+    def _write_checkpoint_quiet(self, job: TrainingJob, step: int) -> None:
+        """Best-effort checkpoint for failed/interrupted states."""
+        try:
+            self._write_checkpoint(job, step)
+        except Exception:  # noqa: S110 - best-effort by contract
+            pass
 
     def _write_checkpoint(self, job: TrainingJob, step: int) -> None:
         payload = self._backend.checkpoint_payload(step)
@@ -1182,10 +1408,28 @@ class TrainingExecutor:
     # Cancellation and interruption recovery
     # ------------------------------------------------------------------
     def cancel(self, job_id: str) -> bool:
-        event = self._cancel_events.get(job_id)
-        if event is None:
+        """Request cancellation (durable across processes and restarts).
+
+        Sets the in-process event AND writes the persistent marker file,
+        so the request survives process boundaries: a running loop in
+        ANY process sharing this workdir honors it at the next step
+        boundary; a marker against a submitted/interrupted job cancels
+        the pending run or resume at its first step boundary. When
+        honored the marker is consumed (removed) so a subsequent resume
+        proceeds normally. Completed jobs have nothing left to cancel.
+        """
+        job = self._jobs.get(job_id)
+        if job is None or job.status == "completed":
             return False
-        event.set()
+        try:
+            self._cancel_marker_path(job_id).write_text(
+                str(int(time.time())), encoding="utf-8"
+            )
+        except OSError:  # pragma: no cover - defensive
+            pass  # in-process event still applies
+        event = self._cancel_events.get(job_id)
+        if event is not None:
+            event.set()
         return True
 
     async def resume(self, job_id: str) -> TrainingJob:
