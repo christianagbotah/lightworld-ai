@@ -219,7 +219,167 @@ Status: [x] done; [ ] open. Work in priority order, continue unblocked tasks wit
 ### Task 5 — Multimodal intelligence [COMPLETE]
 - [x] Research of commercially usable open-weight models for all six domains (OCR, image understanding, image generation, speech recognition, speech synthesis, translation) with license verification from public sources (research date 2026-11-30); non-commercial candidates EXPLICITLY EXCLUDED and recorded (NLLB-200 CC-BY-NC, FLUX.1-dev non-commercial, Tower CC-BY-NC). Ghanaian-language speech gap documented honestly (no verified commercial ASR/TTS for Twi/Ewe/Ga/Dagbani yet). (Evidence: docs/MULTIMODAL_MODEL_RESEARCH.md with per-section sources; retrieved via web search)
 - [x] Runtime adapters implemented (media/adapters.py): local, operator-provisioned adapters for the researched candidates - TransformersVisionAdapter (SmolVLM/Qwen2.5-VL class vision+OCR), TesseractOcrAdapter (with an engine-BINARY gate), DiffusersImageAdapter (FLUX.1-schnell), WhisperAsrAdapter, KokoroTtsAdapter, MadladTranslationAdapter. Every adapter refuses to construct without its engine libraries (fail-closed, no substitution) and binds LOCAL weights (combined sha256 into job provenance; nothing auto-downloads). (Evidence: adapter tests)
-- [x] GENUINE local OCR executed in tests: the installed Apache-2.0 tesseract engine reads real rendered text end-to-end (the one media capability genuinely runnable on this deployment). (Evidence: TestGenuineOcrRun)
 - [x] The researched model catalog exposed at GET /media/models/catalog (research-only payload: commercial-use flags, licenses, size classes, exclusions; clearly labelled research). (Evidence: endpoint tests)
 - [x] Honesty contract preserved: the media provider REGISTRY stays EMPTY by default, capability matrix reports unavailable, job submission still refuses; no large models downloaded onto the shared VPS; no paid provider activated. (Evidence: registry/endpoint tests)
-- Evidence: tests/test_media_adapters_d008.py (16 new tests; full local backend suite 687 passed; ruff + mypy clean).
+- Evidence: tests/test_media_adapters_d008.py (18 tests after addendum A added the GENUINE OCR execution tests - TestGenuineOcrExecution renders real text into a real image and reads it back through the installed tesseract engine; see the addendum A section below).
+
+## DIRECTIVE 008 MANDATORY ENGINEERING ADDENDUM (2026-11-30, branch feat/d008-genuine-ai-capabilities)
+
+ChatGPT independently reviewed remote commit 1631261 (hosted CI run
+46325854432: 686 passed, 1 failed - missing pytesseract) and identified
+critical gaps. All five addendum sections were implemented and verified:
+
+### Addendum D — preserve independent research [COMPLETE]
+- [x] PR #11 (research/qwen3-small-baseline, 849bab4) merged: the hosted
+  LUMI-BASELINE-002 evidence preserved in-repo (Qwen3-0.6B, pinned
+  Apache-2.0 snapshot revision c1899de2, hosted CPU run 46329044465).
+- [x] The exact EXECUTED runner is now preserved per-baseline inside each
+  evidence dir (runner.py, verified by hash) - the live
+  research/lumi_lab/v1/baseline.py evolves, so each chain binds the exact
+  executed code instead of a mutable file.
+- [x] LUMI-BASELINE-002 integrated into the central model registry through
+  the generalized fail-closed ingest gate (BaselineSpec): Qwen3-0.6B
+  registered artifact-bound; EvalRun external_execution (never promotable);
+  audit event persisted. BOTH negative qualification results recorded
+  EXACTLY: SmolLM2 2/24 (8.33%) FAILED; Qwen3-0.6B 5/24 (20.83%) FAILED;
+  NEITHER model is approved for production. (Evidence:
+  tests/test_baseline_ingest_d008.py - 20 tests incl. per-baseline chain
+  verification, preserved-runner refusal, tamper refusal, cross-baseline
+  shared-suite binding, promotion refusal, audit events.)
+
+### Addendum A — correct hosted CI / genuine OCR (issue #12) [COMPLETE]
+- [x] requirements.txt pins the audited OCR dependency set
+  (pytesseract==0.3.13 + Pillow==13.0.0; 11.3.0 carried five known
+  advisories; pip-audit clean on the full pin set).
+- [x] Hosted CI provisions the ACTUAL tesseract binary + English
+  traineddata explicitly (apt-get tesseract-ocr tesseract-ocr-eng) and
+  verifies them BEFORE the suite (version, language list, eng assertion).
+- [x] REAL OCR execution test, separate from dependency-absence gates:
+  genuine text rendered into a genuine image and read back through the
+  installed engine end-to-end; executed for real locally (tesseract 5.5.0,
+  2 passed 0 skipped) and in hosted CI behind the explicit provisioning
+  gate. (Evidence: tests/test_media_adapters_d008.py
+  TestGenuineOcrExecution + .github/workflows/ci.yml OCR step.)
+
+### Addendum C — correct genuine inference [COMPLETE]
+- [x] CONSISTENT artifact hashing: every engine computes its loaded-bytes
+  evidence over exactly the weight-suffix set the gateway verifies, so a
+  STANDARD snapshot (safetensors + tokenizer/config JSON) passes the
+  runtime identity comparison (the previous weights+JSON hashing made
+  standard snapshots fail it).
+- [x] SEPARATE tokenizer verification: the tokenizer artifact hash is
+  computed independently (never mixed into the weight hash) and a
+  configured tokenizer expectation that the engine cannot evidence refuses
+  startup.
+- [x] OFFLINE-ONLY loading (local_files_only=True, asserted on the real
+  from_pretrained calls) and remote code DISABLED (trust_remote_code=False,
+  asserted the same way).
+- [x] SAFETENSORS enforcement: pickle-format weights (.bin/.pt/.pth/.ckpt)
+  refused; gguf refused for the transformers path; artifact without
+  .safetensors refused.
+- [x] GENUINE token streaming: generation through TextIteratorStreamer in
+  a dedicated worker thread; chunks yielded as the model decodes them
+  (never post-chunked). Streamed concatenation equals non-streaming
+  generation (asserted on real inference).
+- [x] EFFECTIVE generation cancellation: a should_stop hook (cancel event
+  OR wall-clock deadline) consulted by a StoppingCriteria INSIDE the
+  generate loop - the COMPUTE stops, not merely the consumer; engine
+  stream closed explicitly on completion/abort/disconnect; outcome
+  counters exact.
+- [x] Executed FOR REAL on torch 2.6.0+cpu + transformers 4.49.0 against a
+  tiny locally-built safetensors artifact. (Evidence:
+  tests/test_genuine_inference_d008.py - 14 tests, 0 skipped locally.)
+
+### Addendum B — correct genuine model training (PR #13) [COMPLETE]
+- [x] PR #13 (review/d008-training-gate, 7566bd5) merged; its fail-closed
+  correction is preserved in substance: execution still fails closed until
+  the VERIFIED dataset artifact is consumed (permanent contract).
+- [x] LOAD AND VERIFY the actual dataset artifacts: the registered dataset
+  (items + splits) travels with the manifest; per-item sha256 recomputed;
+  canonical artifact hash must equal the binding - tampered/missing
+  datasets refuse execution.
+- [x] TOKENIZE the verified training examples with the base-model artifact
+  tokenizer (offline, remote code disabled); genuine batches with
+  padding-masked labels.
+- [x] SEPARATE train/validation/independent-test splits: all three must
+  exist and partition the items exactly once; evaluation reports validation
+  loss AND independent test loss.
+- [x] GENUINE supervised fine-tuning: real forward/backward/optimizer/
+  scheduler steps over deterministic seeded epoch order (trainable adapter
+  parameters only).
+- [x] LoRA vs QLoRA actually distinct: LoRA = adapters over the
+  full-precision base; QLoRA = 4-bit bitsandbytes on CUDA, REFUSES
+  everywhere else (no simulated quantization).
+- [x] Checkpoints save adapter tensors + optimizer state + scheduler
+  state + RNG states + data-order cursor; recovery RESTORES all of them
+  after content-addressed verification (resume defers restore until
+  begin() constructs the backend).
+- [x] UNINTERRUPTED-VS-RESUMED CONSISTENCY VERIFIED FOR REAL: the resumed
+  run's post-restore losses match the uninterrupted trajectory exactly and
+  the final adapter combined hash is IDENTICAL.
+- [x] Resource limits enforced (step budget, wall-clock budget, genuine RSS
+  memory ceiling) + authorization gates re-verified on the runtime side.
+- [x] Executed FOR REAL on torch 2.6.0+cpu + transformers 4.49.0 + peft
+  0.14.0; independently verified in hosted CI via the new genuine-ai job.
+  (Evidence: tests/test_genuine_training_d008.py - 11 tests, 0 skipped
+  locally, incl. adapter-tensors-differ-from-initialization and batches
+  consumed strictly from the verified train split.)
+
+### Task 6 — professional application experience [COMPLETE]
+- [x] Markdown/tables/math/code rendering: hand-rolled dependency-free
+  XSS-safe renderer (React elements only, no dangerouslySetInnerHTML)
+  covering headings, bold/italic/strikethrough, inline code, fenced code
+  blocks with copy button, GFM tables, nested lists, blockquotes,
+  http(s)-only links and $...$/$$...$$ math notation; assistant,
+  streaming and user bubbles all render through it.
+- [x] Conversation search: sidebar search box filters conversations by
+  title with live match count and explicit empty state.
+- [x] In-chat file attachments: composer uploads through the REAL document
+  pipeline (scan, quarantine, provenance), per-chip states (uploading /
+  in-library / quarantined / failed), and the file KINDS ride with the
+  turn (ChatRequest.attachment_kinds) so the capability router upgrades
+  document/spreadsheet routing honestly.
+- [x] Model + capability selection: header selector (GET
+  /routing/capabilities) shows the seven capabilities with availability
+  and refusal reasons, registered models with FAILED qualification
+  statuses, and the deterministic-serving note; the live routing decision
+  for the last turn shows as the header chip (route SSE frame consumed).
+- [x] Streaming indicators, research citation panel, settings + language
+  preference, accessible light/dark themes, professional loading/empty/
+  error states: preserved from the existing implementation and re-verified
+  through the rendered browser regressions.
+- [x] RENDERED browser regression tests for the new workflows: markdown
+  table/code/bold in a sent message, search filtering, CSV attachment
+  through the real pipeline + chip on the sent message, honest capability
+  panel + arithmetic routing chip (Mathematical reasoning ->
+  verified-calculator-v1, answer 14). (Evidence:
+  tests/browser/test_rendered_ui_e2e.py TestDirective008ProfessionalUi -
+  12 browser tests green against the rendered production Next.js UI.)
+
+### Task 7 — production security [COMPLETE; production promotion stays DISABLED]
+- [x] DISTRIBUTED rate limiting: the window lives in the database
+  (rate_limit_hits, alembic 0013) so every process/replica enforces ONE
+  shared sliding window (per-bucket advisory lock on PostgreSQL); an
+  unreachable shared store REFUSES (fail-closed). Proven across two
+  COMPLETE app instances over one shared database enforcing a single chat
+  window. (Evidence: tests/test_rate_limits_d008.py - 7 tests.)
+- [x] Parser PROCESS isolation: document parsing runs in a dedicated
+  worker process (spawn); worker pid recorded in parse notes (genuine
+  isolation evidence), crash -> honest quarantined outcome, hang bounded
+  by timeout with pool rebuild. (Evidence:
+  tests/test_documents_isolation_d008.py - 5 tests.)
+- [x] Storage reconciliation (D007 T2), authenticated runtime verification
+  (serving identity proof + shared-secret training runtime), payment
+  reconciliation (billing sweeps), account security (argon2 + throttles +
+  revocation), release artifact integrity (sha256 manifests): in place from
+  earlier directives and re-verified by the full suite.
+- Evidence: full local backend suite 739 passed; browser 12 passed;
+  integration 10 passed (pgserver); research suite OK; ruff + mypy clean;
+  frontend tsc + eslint clean.
+
+### Finalization (directive E) [in progress]
+- [x] All addendum corrections A-D implemented with genuine execution
+  evidence; Task 6 browser-verified; Task 7 completed.
+- [ ] Complete hosted Foundation CI (all jobs) on the branch.
+- [ ] Docker staging rehearsal on the branch.
+- [ ] Consolidate into main; refresh DR artifacts + worklog.

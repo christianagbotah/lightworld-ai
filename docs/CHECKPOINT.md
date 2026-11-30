@@ -644,3 +644,61 @@ stays empty; no downloads onto the shared VPS; no paid services. 16 new
 tests; 687 total local backend green; ruff + mypy clean.
 ### Independent research: LUMI-BASELINE-002
 Actual Qwen3-0.6B offline inference completed on standard hosted CPU run 46329044465. 5/24 strict exact matches (20.83%), 0 missing; mean 1.063s, median 1.044s, total generation 25.502s. Evidence in docs/research/evidence/LUMI-BASELINE-002. No production qualification or training.
+
+## DIRECTIVE 008 addendum checkpoint (2026-11-30) — A/B/C/D complete, Tasks 6-7 complete
+
+ChatGPT independently reviewed remote commit 1631261 (hosted CI run
+46325854432: 686 passed, 1 failed - missing pytesseract; issue #12) and
+issued the mandatory engineering addendum. All five sections are now
+implemented on feat/d008-genuine-ai-capabilities:
+
+- ADDENDUM D: PR #11 merged; the exact executed runners preserved
+  per-baseline inside the evidence dirs (verified by hash, immune to the
+  live runner evolving); LUMI-BASELINE-002 ingested through the
+  generalized fail-closed gate - Qwen3-0.6B 5/24 (20.83%) qualification
+  FAILED, recorded exactly; NEITHER SmolLM2 (2/24) NOR Qwen3-0.6B is
+  approved for production.
+- ADDENDUM A (issue #12): audited OCR pins (pytesseract 0.3.13, Pillow
+  13.0.0 - 11.3.0 carried five advisories), hosted CI provisions and
+  verifies the actual tesseract binary + eng traineddata explicitly, and
+  a REAL OCR execution test (render -> read back) runs behind that gate.
+- ADDENDUM C: consistent weight-only hashing (standard snapshots now pass
+  the identity comparison), separate tokenizer verification (hash + expect
+  + refuse), offline-only loading + disabled remote code (asserted on the
+  real from_pretrained calls), safetensors enforcement, GENUINE
+  TextIteratorStreamer streaming (equals non-streaming generation), and
+  effective cancellation via an in-loop StoppingCriteria. Executed for real
+  on CPU torch against a locally-built safetensors artifact.
+- ADDENDUM B (PR #13): the fail-closed correction is preserved in
+  substance (no verified dataset -> no execution, forever); the genuine
+  backend now consumes the VERIFIED dataset artifact (per-item sha256 +
+  binding hash), tokenizes the verified train examples, separates
+  train/validation/independent-test, runs REAL supervised fine-tuning
+  (forward/backward/optimizer/scheduler over deterministic seeded order),
+  distinguishes LoRA from actual QLoRA (4-bit bitsandbytes on CUDA only -
+  refuses otherwise), checkpoints adapter tensors + optimizer + scheduler
+  + RNG state, restores them on resume, and the UNINTERRUPTED-vs-RESUMED
+  consistency is verified for real (identical losses + identical final
+  adapter hash). A hosted CI job (genuine-ai) independently verifies the
+  genuine suites on standard public CPU infrastructure.
+- TASK 6: markdown/tables/math/code rendering (hand-rolled, XSS-safe),
+  conversation search, attachments through the REAL document pipeline with
+  routing kinds, honest capability+model selector with live routing chip -
+  all browser-verified against the rendered production UI (12 browser
+  tests green).
+- TASK 7: DISTRIBUTED rate limiting (database window shared across
+  processes/replicas, proven across two complete app instances; fail
+  closed on an unreachable store) + parser PROCESS isolation (worker pid
+  recorded, crash quarantines, hang bounded). The other five security
+  items were in place and are re-verified.
+
+Local verification: backend suite 739 passed (687 -> 739 across the
+addendum increments); browser 12 passed (rendered production UI);
+integration 10 passed (embedded PostgreSQL); independent research suite
+OK; ruff + mypy clean; frontend tsc + eslint clean.
+
+Remaining: complete hosted Foundation CI (including the genuine-ai job)
+and the Docker staging rehearsal on the branch, then consolidate into
+main and refresh the DR artifacts. No live payments, no paid GPU
+services, no unapproved datasets, no fabricated training claims, no
+unverified production deployment. Production promotion stays disabled.
