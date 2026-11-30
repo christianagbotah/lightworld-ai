@@ -232,7 +232,8 @@ export function Composer({ chat }: ComposerProps) {
         </div>
         <p id="composer-hint" className="mt-1.5 text-[11px] text-muted">
           Enter to send. Shift+Enter adds a new line. Answers stream in with citations. Attachments
-          upload to your document library and route document questions.
+          upload to your document library; chat routing is informed by file
+          type — attached content is not yet used for answers.
         </p>
       </div>
     </form>

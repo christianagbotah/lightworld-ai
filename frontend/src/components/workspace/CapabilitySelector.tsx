@@ -36,6 +36,16 @@ const CAPABILITY_ORDER = [
  * qualification (2/24 and 5/24) and no model is approved for production
  * serving - the honest serving note says exactly that.
  */
+/**
+ * Handlers that exist as genuine backend endpoints but are not yet
+ * reachable from the chat flow (DIRECTIVE 011 Task 7: explicit
+ * unavailability instead of green-dot over-promising).
+ */
+const API_ONLY_HANDLERS = new Set([
+  'documents-intelligence',
+  'documents-spreadsheet',
+]);
+
 export function CapabilitySelector({ token, route }: CapabilitySelectorProps) {
   const [open, setOpen] = useState(false);
   const [surface, setSurface] = useState<CapabilitySurface | null>(null);
@@ -143,7 +153,9 @@ export function CapabilitySelector({ token, route }: CapabilitySelectorProps) {
                       <p className="text-xs font-medium text-ink">{entry.label}</p>
                       <p className="text-[10px] text-muted">
                         {entry.available
-                          ? `handler: ${entry.handler}`
+                          ? API_ONLY_HANDLERS.has(entry.handler)
+                            ? `handler: ${entry.handler} (API only — not yet reachable from chat)`
+                            : `handler: ${entry.handler}`
                           : entry.refusal_reason ?? 'unavailable'}
                       </p>
                     </div>
