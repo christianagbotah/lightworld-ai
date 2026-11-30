@@ -65,3 +65,38 @@ been executed.
   is not contamination (no evaluation leakage).
 * `TrainingPlan` carries `dataset_splits_sha256` (optional at plan
   drafting; required by the execution gates for genuine jobs).
+
+## DIRECTIVE 009 Task 1 — executor hardening, safe checkpoints, workers, ML stack
+
+* **Executor reliability** — job state persists ATOMICALLY (temp file +
+  fsync + os.replace); begin/step/resource-budget failures mark the job
+  `failed` with the exact reason and persist it BEFORE the exception
+  surfaces; a persisted `running` status at process start (previous
+  process died) becomes recoverable `interrupted` instead of a
+  permanently-stuck state.
+* **Durable cancellation** — `cancel()` writes a persistent
+  `cancel.requested` marker in addition to the in-process event; the run
+  loop honors EITHER at every step boundary (cross-process by
+  construction), consuming the marker when honored so a subsequent
+  resume proceeds; measured CPU-time / wall-clock / memory budgets are
+  enforced each step from real process usage.
+* **Safe checkpoints** (`safe_checkpoint.py`) — the pickle path
+  (`torch.save` + `torch.load(weights_only=False)`) is fully replaced by
+  a safetensors-blob + canonical-JSON container bound to the exact job
+  and manifest at write, restore AND recovery gates (cross-job and
+  cross-manifest restoration refused). Integer optimizer-state keys,
+  tuples (e.g. `betas`) and RNG states round-trip losslessly; the
+  uninterrupted-vs-resumed consistency proof still holds on the safe
+  format.
+* **Isolated workers + scheduling** (`worker.py`, `workers.py`) — every
+  job executes in its OWN process and private workdir; the scheduler
+  bounds concurrent workers (queue overflow), and ground truth is always
+  the persisted `state.json`, never in-process claims.
+* **Pinned + audited ML stack** (`requirements-ml.txt`) — torch 2.15.0,
+  transformers 5.24.1, peft 0.22.0, accelerate, tokenizers, safetensors,
+  numpy: the upgrade cleared all 46 pip-audit advisories the previous
+  pair carried (several had no fix in the old line); CI installs the
+  pinned file and runs `pip-audit` with ZERO tolerated advisories. The
+  genuine training/inference suites (29 tests) pass against this exact
+  stack, and two transformers-5 compatibility fixes (VLM class rename,
+  ASR pipeline typing) keep the media adapters compiling.

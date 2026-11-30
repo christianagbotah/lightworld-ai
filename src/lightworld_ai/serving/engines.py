@@ -409,8 +409,12 @@ class TransformersEngine:
             trust_remote_code=False,
             torch_dtype=torch_dtype,
         )
-        model.to(self._device)
-        model.eval()
+        # transformers 5.x types ``.to()`` through a descriptor wrapper
+        # mypy cannot reconcile with a device string; the runtime call is
+        # unchanged (Model.to accepts device strings by contract).
+        model_api: Any = model
+        model_api.to(self._device)
+        model_api.eval()
         self._tokenizer = tokenizer
         self._model = model
         self._artifact_hash = combined

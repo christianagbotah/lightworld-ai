@@ -255,10 +255,17 @@ class TestLoadDiscipline:
     ) -> None:
         """The from_pretrained calls must carry local_files_only=True and
         trust_remote_code=False (asserted on the real library call)."""
+        # transformers 5.x replaces sys.modules["transformers"] with a
+        # fresh LazyModule during model construction (e.g. the artifact
+        # builder); the collection-time module binding above is then
+        # stale. Re-resolve the CANONICAL module object at test time so
+        # the spies patch the exact object the engine will import.
+        import transformers as transformers_api
+
         seen: list[dict[str, object]] = []
 
-        real_tokenizer_cls = transformers.AutoTokenizer
-        real_model_cls = transformers.AutoModelForCausalLM
+        real_tokenizer_cls = transformers_api.AutoTokenizer
+        real_model_cls = transformers_api.AutoModelForCausalLM
 
         class _SpyTokenizer:
             @classmethod
@@ -273,10 +280,10 @@ class TestLoadDiscipline:
                 return real_model_cls.from_pretrained(*args, **kwargs)  # type: ignore[arg-type]
 
         monkeypatch.setattr(
-            transformers, "AutoTokenizer", _SpyTokenizer
+            transformers_api, "AutoTokenizer", _SpyTokenizer
         )
         monkeypatch.setattr(
-            transformers, "AutoModelForCausalLM", _SpyModel
+            transformers_api, "AutoModelForCausalLM", _SpyModel
         )
         engine = TransformersEngine(context_window_tokens=64)
         engine.load(tiny_artifact)

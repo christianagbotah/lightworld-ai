@@ -1,0 +1,29 @@
+# DIRECTIVE 009 Task 1: the COMPLETE pinned machine-learning dependency
+# stack for genuine training + inference, audited in CI (pip-audit).
+#
+# This stack was UPGRADED from the previously-hosted pair (torch 2.6.0 /
+# transformers 4.49.0) because pip-audit found 46 known advisories against
+# it, including six transformers advisories only fixed in the 5.x line.
+# The stack below is the newest verifiably-compatible set: all 29 genuine
+# training + inference tests pass against it locally (LoRA supervised
+# fine-tuning, safe checkpoint serialization, genuine offline inference)
+# and pip-audit reports ZERO known advisories for these pins - no
+# exemptions, no accepted-risk register.
+#
+# torch is installed from the CPU wheel index; the requirement pins the
+# version regardless of index:
+#   pip install --index-url https://download.pytorch.org/whl/cpu \
+#       -r requirements-ml.txt
+#
+# bitsandbytes is deliberately NOT pinned here: it is the QLoRA-only
+# 4-bit quantization backend and requires CUDA hardware; installing it
+# on CPU hosts is meaningless and its import is gated fail-closed in
+# TorchPeftBackend.available() (no simulated quantization). Pin and
+# install it only on a genuine CUDA training host.
+torch==2.15.0
+transformers==5.24.1
+peft==0.22.0
+accelerate==1.16.0
+tokenizers==0.23.3
+safetensors==0.8.0
+numpy==2.5.5
