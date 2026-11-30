@@ -707,7 +707,27 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
   Common Voice Twi ingestion remains gated by the acquisition workflow.
 
-### Task 5 — Genuine multimodal capabilities [OPEN]
+### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
+
+- [x] OCR round-trip against INDEPENDENT fixtures
+  (media/multimodal_verification.py): known texts rendered at
+  print-quality resolution and read through tesseract 5.5.0; similarity
+  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
+  honestly (failures are failures).
+- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
+  structurally (RIFF header, frame rate, duration) and energetically
+  (non-silence RMS) - independent expectations, not self-claims. CI
+  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
+- [x] Capability report keeps speech-recognition, vision-inference,
+  image-generation and video-generation UNAVAILABLE with explicit
+  reasons (no wired ASR provider; no verified vision weights; no
+  functional image/video model on available compute). The WER/CER
+  harness + Common Voice Twi (CC0) are recorded as the ready path for
+  ASR once a provider is verified.
+- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
+  verification, engine-absence refusals, report honesty.
+
+### Task 6 — Controlled beta preparation [OPEN]
 ### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
 
 - [x] Research register of commercially permitted resources for the five
@@ -731,7 +751,47 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
   Common Voice Twi ingestion remains gated by the acquisition workflow.
 
-### Task 5 — Genuine multimodal capabilities [OPEN]
-### Task 5 — Genuine multimodal capabilities [OPEN]
+### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
+
+- [x] OCR round-trip against INDEPENDENT fixtures
+  (media/multimodal_verification.py): known texts rendered at
+  print-quality resolution and read through tesseract 5.5.0; similarity
+  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
+  honestly (failures are failures).
+- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
+  structurally (RIFF header, frame rate, duration) and energetically
+  (non-silence RMS) - independent expectations, not self-claims. CI
+  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
+- [x] Capability report keeps speech-recognition, vision-inference,
+  image-generation and video-generation UNAVAILABLE with explicit
+  reasons (no wired ASR provider; no verified vision weights; no
+  functional image/video model on available compute). The WER/CER
+  harness + Common Voice Twi (CC0) are recorded as the ready path for
+  ASR once a provider is verified.
+- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
+  verification, engine-absence refusals, report honesty.
+
+### Task 6 — Controlled beta preparation [OPEN]
+### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
+
+- [x] OCR round-trip against INDEPENDENT fixtures
+  (media/multimodal_verification.py): known texts rendered at
+  print-quality resolution and read through tesseract 5.5.0; similarity
+  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
+  honestly (failures are failures).
+- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
+  structurally (RIFF header, frame rate, duration) and energetically
+  (non-silence RMS) - independent expectations, not self-claims. CI
+  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
+- [x] Capability report keeps speech-recognition, vision-inference,
+  image-generation and video-generation UNAVAILABLE with explicit
+  reasons (no wired ASR provider; no verified vision weights; no
+  functional image/video model on available compute). The WER/CER
+  harness + Common Voice Twi (CC0) are recorded as the ready path for
+  ASR once a provider is verified.
+- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
+  verification, engine-absence refusals, report honesty.
+
+### Task 6 — Controlled beta preparation [OPEN]
 ### Task 6 — Controlled beta preparation [OPEN]
 ### Task 7 — Commercial infrastructure [OPEN]

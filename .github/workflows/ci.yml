@@ -50,10 +50,11 @@ jobs:
         # (separate from the dependency-absence gate tests).
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng espeak-ng
           tesseract --version
           tesseract --list-langs
           tesseract --list-langs | grep -qx eng
+          espeak-ng --version
       - name: Canonical dependency-free suite
         run: PYTHONPATH=src python -m unittest discover -s tests -p test_source_policy.py -v
       - name: Lint
