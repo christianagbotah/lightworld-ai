@@ -72,6 +72,11 @@ class TrainingPlan:
     adapter: LoRAConfig | QLoRAConfig
     hyperparameters: Hyperparameters
     tokenizer: TokenizerConfig
+    # DIRECTIVE 009 Task 1: the approved split assignment binding (hash
+    # over the canonical train/validation/test assignment). Optional for
+    # plan-level drafting; REQUIRED by the execution gates the moment a
+    # genuine (torch-peft) job is submitted.
+    dataset_splits_sha256: str = ""
     notes: str = ""
     created_at: str = ""
 
@@ -84,6 +89,10 @@ class TrainingPlan:
             raise ValueError("base model artifact hash must be a 64-char sha256")
         if len(self.dataset_artifact_sha256) != 64:
             raise ValueError("dataset artifact hash must be a 64-char sha256")
+        if self.dataset_splits_sha256 and len(self.dataset_splits_sha256) != 64:
+            raise ValueError(
+                "dataset splits binding hash must be a 64-char sha256 when set"
+            )
         if self.base_model_parameters <= 0:
             raise ValueError("base_model_parameters must be positive")
 
@@ -128,6 +137,7 @@ class TrainingPlan:
             "dataset_id": self.dataset_id,
             "dataset_version": self.dataset_version,
             "dataset_artifact_sha256": self.dataset_artifact_sha256,
+            "dataset_splits_sha256": self.dataset_splits_sha256,
             "adapter": asdict(self.adapter),
             "hyperparameters": asdict(self.hyperparameters),
             "tokenizer": {
@@ -164,6 +174,7 @@ class TrainingPlan:
             dataset_id=data["dataset_id"],
             dataset_version=data["dataset_version"],
             dataset_artifact_sha256=data["dataset_artifact_sha256"],
+            dataset_splits_sha256=str(data.get("dataset_splits_sha256", "") or ""),
             adapter=adapter,
             hyperparameters=hyper,
             tokenizer=tokenizer,

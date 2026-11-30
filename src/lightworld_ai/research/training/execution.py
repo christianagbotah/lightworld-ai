@@ -50,6 +50,10 @@ from lightworld_ai.research.training.checkpoints import (
     checkpoint_sha256,
     verify_checkpoint_path,
 )
+from lightworld_ai.research.training.integrity import (
+    DatasetIntegrityError,
+    verify_dataset_integrity,
+)
 
 DETERMINISTIC_REFERENCE = "deterministic-reference"
 TORCH_PEFT = "torch-peft"
@@ -405,29 +409,25 @@ class TorchPeftBackend:
                 "hashes; refusing to train on a mutated dataset"
             )
 
-        # Split separation (train / validation / independent test).
-        ordinals: dict[str, list[int]] = {}
-        for split in ("train", "validation", "test"):
-            assigned = splits_raw.get(split)
-            if (
-                not isinstance(assigned, list)
-                or not assigned
-                or not all(isinstance(i, int) and 0 <= i < len(items) for i in assigned)
-            ):
-                raise TrainingExecutionError(
-                    f"dataset split {split!r} must be a non-empty list of "
-                    "valid item ordinals; train/validation/test separation "
-                    "is required for genuine supervised fine-tuning"
-                )
-            ordinals[split] = [int(i) for i in assigned]
-        if sorted(
-            i for split_ordinals in ordinals.values() for i in split_ordinals
-        ) != list(range(len(items))):
-            raise TrainingExecutionError(
-                "dataset splits must partition the items exactly once "
-                "(train/validation/test); overlapping or missing items "
-                "refuse execution"
+        # Split separation + IMMUTABLE binding + cross-boundary
+        # contamination detection (DIRECTIVE 009 Task 1): the approved
+        # split assignment is hash-bound to the manifest and duplicate /
+        # near-duplicate examples crossing training and evaluation
+        # boundaries refuse execution before any token is trained on.
+        try:
+            verify_dataset_integrity(
+                items,
+                splits_raw,
+                expected_splits_sha256=str(
+                    job.manifest.get("dataset_splits_sha256", "")
+                ),
             )
+        except DatasetIntegrityError as exc:
+            raise TrainingExecutionError(str(exc)) from exc
+        ordinals: dict[str, list[int]] = {
+            split: [int(i) for i in splits_raw[split]]
+            for split in ("train", "validation", "test")
+        }
         self._train_items = [items[i] for i in ordinals["train"]]
         self._validation_items = [items[i] for i in ordinals["validation"]]
         self._test_items = [items[i] for i in ordinals["test"]]
@@ -962,6 +962,26 @@ class TrainingExecutor:
                 "base model artifact hash is not a well-formed sha256; "
                 "training execution is refused"
             )
+        # DIRECTIVE 009 Task 1: the genuine backend additionally requires
+        # the IMMUTABLE split-assignment binding (the approved dataset's
+        # train/validation/test assignment hash) at submission time; the
+        # backend re-verifies it against the shipped payload at begin().
+        if self._backend.kind == TORCH_PEFT:
+            splits_hash = str(manifest.get("dataset_splits_sha256", "") or "")
+            if not splits_hash:
+                raise TrainingExecutionError(
+                    "manifest is missing the dataset splits binding hash "
+                    "(dataset_splits_sha256); the approved split assignment "
+                    "must be immutable and hash-bound; training execution "
+                    "is refused"
+                )
+            if len(splits_hash) != 64 or not all(
+                ch in "0123456789abcdef" for ch in splits_hash.lower()
+            ):
+                raise TrainingExecutionError(
+                    "dataset splits binding hash is not a well-formed sha256; "
+                    "training execution is refused"
+                )
         authorization = manifest.get("authorization")
         if not isinstance(authorization, dict) or not authorization.get(
             "authorized_by"

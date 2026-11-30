@@ -42,3 +42,26 @@ been executed.
    bound artifacts and evaluation runs exist.
 5. Paid GPU infrastructure is not activated by this repository. No GitHub
    minutes were purchased and no production runners were installed.
+
+## DIRECTIVE 009 Task 1 — dataset split binding + contamination detection
+
+`research/training/integrity.py` (new):
+
+* **Immutable split binding** — the approved train/validation/test
+  assignment is hashed canonically (per-split sorted ordinals, compact
+  sorted-keys JSON) into `dataset_splits_sha256`, recorded in the
+  validated training manifest and re-verified at BOTH the submission
+  gate (genuine backends require the field, well-formed) and at begin()
+  (the shipped payload must hash to the binding). The items-only
+  `dataset_artifact_sha256` could not detect a split swap; the binding
+  closes that hole: moving an evaluation item into training now refuses
+  execution (`splits binding mismatch`, fail-closed).
+* **Cross-boundary contamination detection** — duplicates
+  (sha256-identical) and near-duplicates (combined word-set + word-shingle
+  Jaccard >= 0.8, case/punctuation normalization included) crossing
+  train/validation/test boundaries are detected before any token is
+  trained on; execution refuses with the contamination records (kind,
+  both ordinals + splits, similarity, previews). Same-split repetition
+  is not contamination (no evaluation leakage).
+* `TrainingPlan` carries `dataset_splits_sha256` (optional at plan
+  drafting; required by the execution gates for genuine jobs).
