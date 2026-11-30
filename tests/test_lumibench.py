@@ -289,10 +289,20 @@ class TestItemRegistry:
 
 
 class TestBenchmarkRoutes:
-    async def test_register_review_run_via_api(self, client, platform_admin_headers) -> None:  # type: ignore[no-untyped-def]
+    async def test_register_review_run_via_api(
+        self, app, client, platform_admin_headers
+    ) -> None:  # type: ignore[no-untyped-def]
         headers = platform_admin_headers
+        # DIRECTIVE 009 Task 3: registration and review are INDEPENDENT
+        # identities - a second platform admin authors the items; the
+        # reviewing principal never reviews their own items.
+        from tests.conftest import provision_platform_admin
 
-        # register + review + activate two items
+        author_headers = await provision_platform_admin(
+            app, client, "item-author@example.com"
+        )
+
+        # register (as the AUTHOR) + review + activate two items
         for item_id, domain, method in (
             ("lb-api-econ", "gh-economics-finance", "grounded_source_match"),
             ("lb-api-abstain", "appropriate-abstention", "abstention"),
@@ -314,7 +324,9 @@ class TestBenchmarkRoutes:
                 payload["expected_source_id"] = "synth-gh-econ-001"
                 payload["expected_keywords"] = ["cocoa"]
             reg = await client.post(
-                "/api/v1/admin/research/benchmark/items", json=payload, headers=headers
+                "/api/v1/admin/research/benchmark/items",
+                json=payload,
+                headers=author_headers,
             )
             assert reg.status_code == 201, reg.text
             assert reg.json()["status"] == "draft"
@@ -337,7 +349,6 @@ class TestBenchmarkRoutes:
 
         # bind model + dataset, then run the benchmark through the API
         from lightworld_ai.gateway.deterministic import DeterministicChatProvider
-
         attestation = DeterministicChatProvider().attestation()
         await client.post(
             "/api/v1/admin/research/models",
@@ -402,3 +413,217 @@ class TestBenchmarkRoutes:
             headers=headers,
         )
         assert resp.status_code == 403
+
+
+class TestBenchmarkManagementRoutes:
+    async def _register_author_and_items(
+        self, app, client, admin_headers, author_headers, items
+    ):  # type: ignore[no-untyped-def]
+        ids = []
+        for item_id, question in items:
+            payload = {
+                "item_id": item_id,
+                "domain": "gh-economics-finance",
+                "difficulty": 2,
+                "question": question,
+                "origin": "synthetic",
+                "provenance": {},
+                "scoring_method": "abstention",
+            }
+            reg = await client.post(
+                "/api/v1/admin/research/benchmark/items",
+                json=payload,
+                headers=author_headers,
+            )
+            assert reg.status_code == 201, reg.text
+            for action in ("review", "activate"):
+                review = await client.post(
+                    f"/api/v1/admin/research/benchmark/items/{item_id}/review",
+                    json={"action": action},
+                    headers=admin_headers,
+                )
+                assert review.status_code == 200, review.text
+            ids.append(item_id)
+        return ids
+
+    async def test_suite_lifecycle_and_contamination_via_api(
+        self, app, client, platform_admin_headers
+    ) -> None:  # type: ignore[no-untyped-def]
+        from tests.conftest import provision_platform_admin
+
+        author_headers = await provision_platform_admin(
+            app, client, "suite-author@example.com"
+        )
+        ids = await self._register_author_and_items(
+            app,
+            client,
+            platform_admin_headers,
+            author_headers,
+            [
+                ("mgmt-api-a", "API suite question alpha beta."),
+                ("mgmt-api-b", "API suite question gamma delta."),
+            ],
+        )
+        # Held-out without justification is refused.
+        refused = await client.post(
+            "/api/v1/admin/research/benchmark/suites",
+            json={
+                "suite_id": "api-held",
+                "version": "v1",
+                "visibility": "private-held-out",
+                "item_ids": ids[:1],
+            },
+            headers=platform_admin_headers,
+        )
+        assert refused.status_code == 400
+        assert "justification" in refused.json()["detail"]
+
+        # A valid held-out registration.
+        held = await client.post(
+            "/api/v1/admin/research/benchmark/suites",
+            json={
+                "suite_id": "api-held",
+                "version": "v1",
+                "visibility": "private-held-out",
+                "item_ids": ids,
+                "notes": "api held-out dev set",
+            },
+            headers=platform_admin_headers,
+        )
+        assert held.status_code == 201, held.text
+        payload = held.json()
+        assert payload["visibility"] == "private-held-out"
+        assert "item_ids" not in payload  # composition withheld
+
+        # The suite listing withholds held-out composition too.
+        listing = await client.get(
+            "/api/v1/admin/research/benchmark/suites",
+            headers=platform_admin_headers,
+        )
+        assert listing.status_code == 200
+        api_held = next(
+            s for s in listing.json() if s["suite_id"] == "api-held"
+        )
+        assert "item_ids" not in api_held
+
+        # Contamination scan: clean suite reports zero contamination.
+        scan = await client.post(
+            "/api/v1/admin/research/benchmark/contamination-scan",
+            json={"suite_id": "api-held", "version": "v1"},
+            headers=platform_admin_headers,
+        )
+        assert scan.status_code == 200, scan.text
+        assert scan.json()["contaminated"] is False
+
+        # Immutability: the same version cannot be re-registered.
+        again = await client.post(
+            "/api/v1/admin/research/benchmark/suites",
+            json={
+                "suite_id": "api-held",
+                "version": "v1",
+                "visibility": "private-held-out",
+                "item_ids": ids[:1],
+                "notes": "redefine",
+            },
+            headers=platform_admin_headers,
+        )
+        assert again.status_code == 400
+        assert "immutable" in again.json()["detail"]
+
+    async def test_qualification_gate_via_api_refuses_synthetic(
+        self, app, client, platform_admin_headers
+    ) -> None:  # type: ignore[no-untyped-def]
+        from tests.conftest import provision_platform_admin
+
+        author_headers = await provision_platform_admin(
+            app, client, "gate-author@example.com"
+        )
+        ids = await self._register_author_and_items(
+            app,
+            client,
+            platform_admin_headers,
+            author_headers,
+            [
+                ("gate-api-a", "API gate question alpha."),
+                ("gate-api-b", "API gate question beta."),
+            ],
+        )
+        held = await client.post(
+            "/api/v1/admin/research/benchmark/suites",
+            json={
+                "suite_id": "api-gate-held",
+                "version": "v1",
+                "visibility": "private-held-out",
+                "item_ids": ids,
+                "notes": "api held-out gate dev set",
+            },
+            headers=platform_admin_headers,
+        )
+        assert held.status_code == 201, held.text
+
+        # Bind model + dataset, then run the benchmark over the ACTIVE
+        # items (the public-dev surface) to produce an eval run.
+        from lightworld_ai.gateway.deterministic import DeterministicChatProvider
+
+        attestation = DeterministicChatProvider().attestation()
+        model = await client.post(
+            "/api/v1/admin/research/models",
+            json={
+                "model_id": "m-gate-api",
+                "name": "Gate API candidate",
+                "family": "inhouse",
+                "weights_source": "lightworld-adapter",
+                "license_reference": "apache-2.0",
+                "version": "1.0",
+                "artifact_sha256": attestation.implementation_sha256,
+                "parameters": {"runtime_identity": attestation.identity},
+            },
+            headers=platform_admin_headers,
+        )
+        assert model.status_code == 201, model.text
+        dataset = await client.post(
+            "/api/v1/admin/research/datasets",
+            json={
+                "dataset_id": "ds-gate-api",
+                "name": "Gate API dataset",
+                "version": "v1",
+                "license_reference": "synthetic dev",
+                "permitted_uses": ["retrieval"],
+                "items": ["synthetic dev item one", "synthetic dev item two"],
+                "provenance": {},
+            },
+            headers=platform_admin_headers,
+        )
+        assert dataset.status_code == 201, dataset.text
+        run = await client.post(
+            "/api/v1/admin/research/benchmark/run",
+            json={"model_id": "m-gate-api", "dataset_id": "ds-gate-api"},
+            headers=platform_admin_headers,
+        )
+        assert run.status_code == 200, run.text
+        eval_run_id = run.json()["eval_run_id"]
+
+        # The qualification gate REFUSES: synthetic-only evidence.
+        decision = await client.post(
+            "/api/v1/admin/research/benchmark/qualification",
+            json={
+                "model_id": "m-gate-api",
+                "eval_run_id": eval_run_id,
+                "suite_id": "api-gate-held",
+                "suite_version": "v1",
+            },
+            headers=platform_admin_headers,
+        )
+        assert decision.status_code == 200, decision.text
+        payload = decision.json()
+        assert payload["decision"] == "refused"
+        assert "synthetic-only evidence can never qualify" in payload["reason"]
+
+    async def test_management_routes_require_platform_admin(
+        self, client, auth_headers
+    ) -> None:  # type: ignore[no-untyped-def]
+        listing = await client.get(
+            "/api/v1/admin/research/benchmark/suites",
+            headers=auth_headers,
+        )
+        assert listing.status_code == 403

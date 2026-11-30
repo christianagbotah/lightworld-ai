@@ -97,6 +97,7 @@ async def register_benchmark_item(
         },
         origin=item.origin,
         provenance=dict(item.provenance),
+        author=str(actor),
         reviewer="",
         status=item.status,
         version=item.version,
@@ -131,12 +132,27 @@ async def review_benchmark_item(
     action: str,
 ) -> BenchmarkItemModel:  # type: ignore[no-untyped-def]
     """Review workflow transitions; reviewer identity comes from the
-    authenticated principal and is stored on the item + audit event."""
+    authenticated principal and is stored on the item + audit event.
+
+    DIRECTIVE 009 Task 3: the review is INDEPENDENT - an item's AUTHOR
+    can never review their own item (a recorded author matching the
+    reviewer refuses the transition). Legacy items with no recorded
+    author cannot prove independence and are reviewed with the
+    limitation noted in the audit detail.
+    """
     if action not in {"review", "activate", "retire"}:
         raise ValueError(f"unknown review action: {action}")
     row = await session.get(BenchmarkItemModel, item_id)
     if row is None:
         raise LookupError(f"unknown item: {item_id}")
+
+    if action == "review":
+        author = (row.author or "").strip().lower()
+        if author and author == reviewer.strip().lower():
+            raise ValueError(
+                "independent review refused: the item author cannot "
+                "review their own item"
+            )
 
     transitions = {
         "draft": {"review"},

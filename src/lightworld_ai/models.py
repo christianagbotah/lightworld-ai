@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -381,6 +382,10 @@ class BenchmarkItemModel(Base):
     otherwise), so nothing in the registry can masquerade as expert-validated
     Ghanaian content. Reviewer identity is recorded from the reviewing
     platform administrator.
+
+    DIRECTIVE 009 Task 3: ``author`` records the item's submitter so the
+    INDEPENDENT-review rule is enforceable (an author can never review
+    their own item).
     """
 
     __tablename__ = "benchmark_items"
@@ -392,6 +397,7 @@ class BenchmarkItemModel(Base):
     expected: Mapped[dict] = mapped_column(JSON, default=dict)
     origin: Mapped[str] = mapped_column(String(16), default="synthetic")
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    author: Mapped[str] = mapped_column(String(255), default="")
     reviewer: Mapped[str] = mapped_column(String(255), default="")
     status: Mapped[str] = mapped_column(String(16), default="draft")
     version: Mapped[str] = mapped_column(String(16), default="1")
@@ -400,6 +406,57 @@ class BenchmarkItemModel(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+class BenchmarkSuiteModel(Base):
+    """DIRECTIVE 009 Task 3: versioned benchmark suite management.
+
+    A suite version is an immutable, content-hashed composition of ACTIVE
+    registry items with explicit VISIBILITY: ``public-dev`` suites back
+    the public development benchmark; ``private-held-out`` suites back
+    held-out evaluations whose item content is never exposed through any
+    public surface (only aggregate metrics). Suite versions are
+    append-only: the content hash binds the exact item set.
+    """
+
+    __tablename__ = "benchmark_suites"
+    __table_args__ = (
+        UniqueConstraint("suite_id", "version", name="uq_suite_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    suite_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[str] = mapped_column(String(64))
+    visibility: Mapped[str] = mapped_column(String(16))  # public-dev|private-held-out
+    item_ids: Mapped[list] = mapped_column(JSON, default=list)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BenchmarkQualificationModel(Base):
+    """DIRECTIVE 009 Task 3: genuine qualification-gate decisions.
+
+    Every decision records the exact model binding (id, version, immutable
+    artifact hash), the held-out evidence run, the contamination state of
+    the held-out suite version and the fail-closed verdict. SYNTHETIC-only
+    evidence can NEVER produce an approved decision (fail-closed by
+    construction).
+    """
+
+    __tablename__ = "benchmark_qualifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    model_id: Mapped[str] = mapped_column(String(64), index=True)
+    model_version: Mapped[str] = mapped_column(String(64))
+    model_artifact_sha256: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))  # approved|refused
+    reason: Mapped[str] = mapped_column(Text, default="")
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class PasswordResetTokenModel(Base):
