@@ -99,6 +99,24 @@ reviewer and the resolution is recorded.
 * Registry skeletons and the evaluation harness exist
   (`src/lightworld_ai/languages/`); the confidential corpora and the
   native-speaker review panel are NOT yet stood up.
+* DIRECTIVE 011 Task 3: the review WORKFLOW CODE this protocol §3-§5
+  prescribes is now implemented in
+  `src/lightworld_ai/languages/review_workflow.py` (reviewer recruitment
+  with consent + paid compensation agreed before review; the five per-item
+  review tasks with verdicts + reasons; two-reviewer agreement with
+  third-reviewer resolution for disagreements; the append-only JSONL
+  review log that REFUSES to operate inside the public repository tree;
+  corpus item construction with stable ids, categories, difficulty
+  labels, provenance blocks and the `approved_uses` rights gate; and the
+  aggregate-only statistics). The status surface is
+  `GET /api/v1/languages/evaluation/status` (authenticated, aggregate
+  only).
+* GENUINE BLOCKERS (recorded as data by that surface, per language):
+  reviewer participation has not been recruited (no reviewer panel exists
+  for any of the five languages) and no licensed dataset permission has
+  been granted (no rights-verified corpus items exist). These are the
+  honest reasons no native-speaker-reviewed evaluation has run; the
+  blockers are not waiting on engineering work.
 * No capability claim for any Ghanaian language is made or implied
   anywhere in this repository. Corpus-pending languages stay
   corpus-pending: preference selection never grants capability (see
