@@ -1,9 +1,8 @@
 """Application settings with fail-closed validation for production."""
 from __future__ import annotations
 
-from typing import Literal
-
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
