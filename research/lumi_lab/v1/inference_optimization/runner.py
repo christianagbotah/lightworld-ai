@@ -103,12 +103,18 @@ async def measure_single(
         "-p",
         prompt,
     ]
+    controls.validate()
     proc = await asyncio.create_subprocess_exec(
         *command,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
     )
-    output, _ = await proc.communicate()
+    try:
+        output, _ = await asyncio.wait_for(proc.communicate(), timeout=180)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise OptimizationError("llama-cli exceeded the measurement deadline") from None
     text = output.decode("utf-8", errors="replace")
     if proc.returncode != 0:
         raise OptimizationError(
@@ -166,9 +172,12 @@ async def measure_concurrent(
         wall = _eval_seconds(text)
         return wall, rss, generated
 
+    started = asyncio.get_running_loop().time()
     results = await asyncio.gather(*[one(p) for p in prompts])
+    elapsed = asyncio.get_running_loop().time() - started
     total_tokens = sum(r[2] for r in results)
-    max_wall = max(r[0] for r in results)
+    max_wall = elapsed
+    # Sum of individual high-water marks is an upper bound, not simultaneous RSS.
     peak_rss = sum(r[1] for r in results)
     if total_tokens <= 0 or max_wall <= 0:
         raise OptimizationError(
@@ -178,7 +187,7 @@ async def measure_concurrent(
         "workers": workers,
         "threads_per_worker": per_worker_threads,
         "aggregate_tokens_per_second": round(total_tokens / max_wall, 3),
-        "peak_rss_mb_total": round(peak_rss, 1),
+        "sum_individual_peak_rss_mb_upper_bound": round(peak_rss, 1),
         "max_wall_seconds": round(max_wall, 3),
     }
 
@@ -243,12 +252,22 @@ async def verify_server_authentication(
                 import urllib.request
 
                 # fixed localhost probe URL (never operator-supplied)
-                request = urllib.request.Request("http://127.0.0.1:8123/health")
+                url = "http://127.0.0.1:8123/v1/models"
+                request = urllib.request.Request(url)
                 try:
-                    with urllib.request.urlopen(request, timeout=2) as response:  # noqa: S310 - fixed localhost scheme
-                        authorized = response.status == 200
+                    with urllib.request.urlopen(request, timeout=2):  # noqa: S310
+                        return False
                 except urllib.error.HTTPError as exc:
-                    authorized = exc.code == 401
+                    if exc.code != 401:
+                        continue
+                authenticated = urllib.request.Request(
+                    url, headers={"Authorization": f"Bearer {api_key}"}
+                )
+                try:
+                    with urllib.request.urlopen(authenticated, timeout=2) as response:  # noqa: S310
+                        authorized = response.status == 200
+                except urllib.error.HTTPError:
+                    continue
             except OSError:
                 continue
             break
