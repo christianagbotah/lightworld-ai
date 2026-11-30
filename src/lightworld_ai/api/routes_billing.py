@@ -280,6 +280,7 @@ async def confirm_sandbox_settlement(
                 "environment": environment,
             },
             actor=user.email,
+            environment=environment,
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

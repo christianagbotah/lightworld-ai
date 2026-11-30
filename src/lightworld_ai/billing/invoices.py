@@ -1,4 +1,4 @@
-"""Invoice engine (DIRECTIVE 010 Task 7 - commercial infrastructure).
+"""Invoice engine (DIRECTIVE 010 Task 7 + DIRECTIVE 011 Task 1).
 
 Aggregates a tenant's subscription plan price and metered usage events
 into a customer-facing invoice with an explicit, audited lifecycle:
@@ -22,31 +22,59 @@ Honesty and fail-closed rules (every one of them enforced in code):
     volume for capacity planning WITHOUT double-billing. Any future
     non-zero metered price is a reviewed catalog change, visible to the
     customer on the invoice line, never a silent rate change.
-  * ``paid`` is settlement-gated: the linked payment transaction must
-    belong to the same tenant, be ``confirmed``, be
-    ``settlement_verified`` (independently verified settlement - the same
-    gate as subscription entitlements) and not already bound to another
-    non-void invoice.
+  * DUPLICATE SUBSCRIPTION-PERIOD INVOICES ARE IMPOSSIBLE (DIRECTIVE 011
+    Task 1): a live (non-void) invoice's period may not overlap another
+    live invoice's period of the same tenant - enforced in the service
+    layer at generation AND at issuance, backstopped by a PostgreSQL
+    exclusion constraint (btree_gist over half-open tstzrange periods).
+    Boundary-touching periods (one ends exactly where the next begins)
+    remain legal. Concurrent generators race the constraint and the
+    loser is refused honestly, never double-billed.
+  * FIXED-PRECISION MONEY (DIRECTIVE 011 Task 1): every monetary column
+    is ``Numeric(12, 2)`` and every computation runs in Decimal with
+    half-up rounding to two places - binary floating point never stores
+    or computes pesewa-exact amounts.
+  * EXACT PAYMENT-INTENT-TO-INVOICE BINDING (DIRECTIVE 011 Task 1): a
+    transaction created through :func:`create_invoice_payment_intent`
+    carries ``bound_invoice_id`` and ``paid`` is reachable ONLY with the
+    transaction bound to exactly that invoice - another invoice's intent
+    (or an unbound subscription transaction) is refused, so settlement
+    evidence can never be re-pointed at a different bill.
+  * The EFFECTIVE total governs settlement: applied credit notes reduce
+    the amount due, and the bound payment intent must match that
+    discounted amount to the pesewa.
+  * PRODUCTION REFUSES SANDBOX SETTLEMENTS (DIRECTIVE 011 Task 1): when
+    ``environment == "production"`` a transaction settled through the
+    sandbox ledger (or a sandbox provider) can never mark an invoice
+    paid - real money is never simulated into an entitlement.
+  * ``paid`` remains settlement-gated: the bound transaction must be
+    ``confirmed``, ``settlement_verified`` (independently verified
+    settlement), belong to the invoice's tenant and not already settle
+    another non-void invoice.
   * Every lifecycle mutation writes an immutable audit event.
 """
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TypedDict
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.billing.plans import plan_for
+from lightworld_ai.billing.providers import PaymentProvider
 from lightworld_ai.models import (
     AuditEventModel,
+    CreditNoteModel,
     InvoiceLineModel,
     InvoiceModel,
     PaymentTransactionModel,
     UsageEventModel,
+    utcnow,
 )
 
 STATUS_DRAFT = "draft"
@@ -55,6 +83,10 @@ STATUS_PAID = "paid"
 STATUS_VOID = "void"
 
 VALID_STATUSES = (STATUS_DRAFT, STATUS_ISSUED, STATUS_PAID, STATUS_VOID)
+
+# Statuses that hold a claim on the subscription period. Voiding releases
+# the claim (a corrected re-issue is possible); nothing else does.
+LIVE_STATUSES = (STATUS_DRAFT, STATUS_ISSUED, STATUS_PAID)
 
 # Allowed transitions for the GENERIC path (fail-closed: anything else
 # is refused). ``paid`` is deliberately ABSENT: it is reachable ONLY
@@ -74,10 +106,21 @@ METERED_UNIT_PRICES: dict[str, float] = {"chat_message": 0.0}
 # Explicit tax bound: 0..3000 basis points (0.00%..30.00%).
 MAX_TAX_RATE_BPS = 3000
 
+# Sandbox provider/ledger markers (DIRECTIVE 011 Task 1): production
+# refuses settlements that carry either marker.
+SANDBOX_PROVIDERS = ("offline-sandbox", "hubtel-sandbox")
+CHANNEL_SANDBOX_LEDGER = "sandbox-ledger"
+
+# Invoice payment intents expire on the same clock as subscription
+# checkouts: an intent never settled within its TTL is swept to
+# ``expired`` by the reconciler and can never settle later.
+INTENT_TTL_MINUTES = 120
+
 _KIND_SUBSCRIPTION = "subscription"
 _KIND_METERED = "metered"
 
 _TWO_PLACES = Decimal("0.01")
+_ZERO = Decimal("0.00")
 
 
 @dataclass
@@ -87,22 +130,32 @@ class _DraftLine:
     kind: str
     description: str
     quantity: int
-    unit_price_ghs: float
+    unit_price_ghs: Decimal
     source_usage_event_ids: list[int] = field(default_factory=list)
 
     @property
-    def amount_ghs(self) -> float:
-        return _money(
-            Decimal(self.quantity) * Decimal(str(self.unit_price_ghs))
-        )
+    def amount_ghs(self) -> Decimal:
+        return _money(Decimal(self.quantity) * self.unit_price_ghs)
 
 
 class InvoiceError(ValueError):
     """An invoice operation was refused (fail-closed)."""
 
 
-def _money(value: Decimal) -> float:
-    return float(value.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP))
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def _as_decimal(value: object) -> Decimal:
+    """Exact Decimal from a float, Decimal or string money value.
+
+    ``Decimal(float)`` would capture the binary expansion; ``str`` gives
+    the shortest repr that round-trips, which is what every float in this
+    codebase was meant to carry.
+    """
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
 
 
 def _tax_label_or_raise(tax_rate_bps: int, tax_label: str) -> str:
@@ -123,6 +176,20 @@ def _tax_label_or_raise(tax_rate_bps: int, tax_label: str) -> str:
 def _validate_period(period_start: datetime, period_end: datetime) -> None:
     if period_start >= period_end:
         raise InvoiceError("period_start must be earlier than period_end")
+
+
+def _periods_overlap(
+    start_a: datetime, end_a: datetime, start_b: datetime, end_b: datetime
+) -> bool:
+    """Half-open interval overlap: [start, end) intersections.
+
+    Boundary-touching periods (``end_a == start_b``) do NOT overlap.
+    """
+    return start_a < end_b and start_b < end_a
+
+
+def _normalize_naive(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 async def _next_invoice_number(
@@ -183,6 +250,54 @@ async def _already_invoiced_usage_ids(
     return attached
 
 
+async def _overlapping_live_invoice(
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    period_start: datetime,
+    period_end: datetime,
+    exclude_invoice_id: str | None = None,
+) -> InvoiceModel | None:
+    """A live (non-void) invoice of the tenant overlapping the period.
+
+    Half-open semantics identical to the PostgreSQL exclusion constraint
+    (``tstzrange(period_start, period_end, '[)') WITH &&``), so the
+    service-layer refusal and the SQL backstop agree exactly.
+    """
+    rows = (
+        (
+            await session.execute(
+                select(InvoiceModel).where(
+                    InvoiceModel.tenant_id == tenant_id,
+                    InvoiceModel.status.in_(LIVE_STATUSES),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for invoice in rows:
+        if exclude_invoice_id is not None and invoice.id == exclude_invoice_id:
+            continue
+        if _periods_overlap(
+            _normalize_naive(invoice.period_start),
+            _normalize_naive(invoice.period_end),
+            _normalize_naive(period_start),
+            _normalize_naive(period_end),
+        ):
+            return invoice
+    return None
+
+
+def _duplicate_period_error(existing: InvoiceModel) -> InvoiceError:
+    return InvoiceError(
+        "duplicate subscription-period invoice: live invoice "
+        f"{existing.invoice_number} already covers "
+        f"{existing.period_start:%Y-%m-%d}..{existing.period_end:%Y-%m-%d} "
+        "for this tenant (void it first if the period was billed wrongly)"
+    )
+
+
 async def generate_invoice(
     session: AsyncSession,
     *,
@@ -195,14 +310,30 @@ async def generate_invoice(
     actor: str,
     notes: str = "",
 ) -> InvoiceModel:
-    """Aggregate plan + usage into a NEW draft invoice (audited)."""
+    """Aggregate plan + usage into a NEW draft invoice (audited).
+
+    DIRECTIVE 011 Task 1: refused when a live invoice of the tenant
+    already covers an overlapping subscription period; the PostgreSQL
+    exclusion constraint backstops the race between concurrent
+    generators.
+    """
     _validate_period(period_start, period_end)
     label = _tax_label_or_raise(tax_rate_bps, tax_label)
     plan = plan_for(plan_code)
     if plan is None:
         raise InvoiceError(f"unknown plan code: {plan_code}")
 
+    overlap = await _overlapping_live_invoice(
+        session,
+        tenant_id=tenant_id,
+        period_start=period_start,
+        period_end=period_end,
+    )
+    if overlap is not None:
+        raise _duplicate_period_error(overlap)
+
     # --- subscription line (the plan price for the period) -------------
+    unit_price = _as_decimal(plan.price_ghs_month)
     lines: list[_DraftLine] = [
         _DraftLine(
             kind=_KIND_SUBSCRIPTION,
@@ -211,7 +342,7 @@ async def generate_invoice(
                 f"{period_start:%Y-%m-%d} to {period_end:%Y-%m-%d}"
             ),
             quantity=1,
-            unit_price_ghs=plan.price_ghs_month,
+            unit_price_ghs=_money(unit_price),
         )
     ]
 
@@ -248,7 +379,7 @@ async def generate_invoice(
                     f"{period_start:%Y-%m-%d} to {period_end:%Y-%m-%d})"
                 ),
                 quantity=len(event_ids),
-                unit_price_ghs=METERED_UNIT_PRICES[kind],
+                unit_price_ghs=_money(_as_decimal(METERED_UNIT_PRICES[kind])),
                 source_usage_event_ids=list(event_ids),
             )
         )
@@ -256,12 +387,10 @@ async def generate_invoice(
     # --- totals (Decimal math, 2dp half-up) ----------------------------
     subtotal = Decimal(0)
     for line in lines:
-        subtotal += Decimal(line.quantity) * Decimal(str(line.unit_price_ghs))
-    subtotal = subtotal.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
-    tax = (
-        subtotal * Decimal(tax_rate_bps) / Decimal(10000)
-    ).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
-    total = (subtotal + tax).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+        subtotal += Decimal(line.quantity) * line.unit_price_ghs
+    subtotal = _money(subtotal)
+    tax = _money(subtotal * Decimal(tax_rate_bps) / Decimal(10000))
+    total = _money(subtotal + tax)
 
     invoice = InvoiceModel(
         id=str(uuid.uuid4()),
@@ -270,11 +399,11 @@ async def generate_invoice(
         period_start=period_start,
         period_end=period_end,
         currency="GHS",
-        subtotal_ghs=_money(subtotal),
+        subtotal_ghs=subtotal,
         tax_rate_bps=tax_rate_bps,
         tax_label=label,
-        tax_ghs=_money(tax),
-        total_ghs=_money(total),
+        tax_ghs=tax,
+        total_ghs=total,
         status=STATUS_DRAFT,
         notes=notes,
     )
@@ -305,14 +434,32 @@ async def generate_invoice(
                 "metered_events": sum(
                     len(ids) for ids in billable_by_kind.values()
                 ),
-                "subtotal_ghs": invoice.subtotal_ghs,
+                "subtotal_ghs": float(invoice.subtotal_ghs),
                 "tax_rate_bps": tax_rate_bps,
-                "tax_ghs": invoice.tax_ghs,
-                "total_ghs": invoice.total_ghs,
+                "tax_ghs": float(invoice.tax_ghs),
+                "total_ghs": float(invoice.total_ghs),
             },
         )
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        # Concurrent generators raced the partial unique index / the
+        # exclusion constraint: exactly one invoice wins, the loser is
+        # refused honestly instead of double-billing the period.
+        await session.rollback()
+        overlap = await _overlapping_live_invoice(
+            session,
+            tenant_id=tenant_id,
+            period_start=period_start,
+            period_end=period_end,
+        )
+        if overlap is not None:
+            raise _duplicate_period_error(overlap) from exc
+        raise InvoiceError(
+            "invoice generation refused by a concurrent uniqueness guard "
+            "(no double-billing)"
+        ) from exc
     await session.refresh(invoice)
     return invoice
 
@@ -329,6 +476,28 @@ async def _get_invoice_or_raise(session: AsyncSession, invoice_id: str) -> Invoi
     return invoice
 
 
+async def effective_total(session: AsyncSession, invoice: InvoiceModel) -> Decimal:
+    """The amount actually due: total minus APPLIED credit notes.
+
+    The settlement gate compares the payment intent against this figure -
+    a discounted invoice can only be settled for its discounted amount.
+    """
+    rows = (
+        (
+            await session.execute(
+                select(CreditNoteModel.amount_ghs).where(
+                    CreditNoteModel.applied_invoice_id == invoice.id,
+                    CreditNoteModel.status == "applied",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    applied = sum((_as_decimal(value) for value in rows), Decimal(0))
+    return _money(_as_decimal(invoice.total_ghs) - applied)
+
+
 async def transition_invoice(
     session: AsyncSession,
     *,
@@ -342,6 +511,11 @@ async def transition_invoice(
     NOTE: ``paid`` is deliberately NOT reachable here - it is only
     reachable through :func:`mark_paid`, which enforces the settlement
     gate. There is exactly one path to ``paid`` in the codebase.
+
+    DIRECTIVE 011 Task 1: issuance additionally verifies that no OTHER
+    live invoice of the tenant overlaps this invoice's period (the
+    duplicate-period guard), so a draft created before a conflicting
+    invoice cannot sneak past generation's check.
     """
     invoice = await _get_invoice_or_raise(session, invoice_id)
     if to_status == STATUS_PAID:
@@ -357,6 +531,15 @@ async def transition_invoice(
         )
 
     if to_status == STATUS_ISSUED:
+        overlap = await _overlapping_live_invoice(
+            session,
+            tenant_id=invoice.tenant_id,
+            period_start=_normalize_naive(invoice.period_start),
+            period_end=_normalize_naive(invoice.period_end),
+            exclude_invoice_id=invoice.id,
+        )
+        if overlap is not None:
+            raise _duplicate_period_error(overlap)
         invoice.status = STATUS_ISSUED
         invoice.issued_at = datetime.now(UTC)
         action = "invoice.issued"
@@ -384,9 +567,134 @@ async def transition_invoice(
             detail=detail,
         )
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise InvoiceError(
+            "invoice transition refused by a concurrent uniqueness guard "
+            "(no duplicate subscription-period invoices)"
+        ) from exc
     await session.refresh(invoice)
     return invoice
+
+
+async def create_invoice_payment_intent(
+    session: AsyncSession,
+    *,
+    invoice_id: str,
+    actor: str,
+    idempotency_key: str = "",
+    environment: str = "dev",
+    payment_provider: PaymentProvider | None = None,
+    customer_email: str = "",
+) -> PaymentTransactionModel:
+    """Bind a payment intent to ONE issued invoice (DIRECTIVE 011 Task 1).
+
+    The intent's amount is the invoice's EFFECTIVE total at creation time
+    (credit notes applied later invalidate the intent's amount and the
+    settlement gate refuses it - re-bind honestly). Production requires
+    the recorded commercial-readiness approval AND a real provider, so a
+    sandbox intent can never exist against production money.
+    """
+    invoice = await _get_invoice_or_raise(session, invoice_id)
+    if invoice.status != STATUS_ISSUED:
+        raise InvoiceError(
+            f"payment intents bind to issued invoices only; "
+            f"invoice {invoice.invoice_number} is {invoice.status}"
+        )
+    if environment == "production":
+        from lightworld_ai.billing.compliance import (
+            ComplianceError,
+            production_payments_allowed,
+        )
+
+        if not await production_payments_allowed(session):
+            raise ComplianceError(
+                "Invoice payment intents are unavailable in production "
+                "until the Hubtel contract-verification review is recorded "
+                "and approved (see billing/compliance.py)."
+            )
+        if payment_provider is not None and payment_provider.name in SANDBOX_PROVIDERS:
+            raise ComplianceError(
+                "Production payment intents require a real payment "
+                "provider, not the sandbox ledger."
+            )
+
+    amount = await effective_total(session, invoice)
+    if amount <= _ZERO:
+        raise InvoiceError(
+            "nothing due: applied credit notes cover the invoice total; "
+            "no payment intent is created"
+        )
+
+    if idempotency_key:
+        existing = (
+            await session.execute(
+                select(PaymentTransactionModel).where(
+                    PaymentTransactionModel.tenant_id == invoice.tenant_id,
+                    PaymentTransactionModel.idempotency_key == idempotency_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            if existing.bound_invoice_id != invoice.id:
+                raise InvoiceError(
+                    "idempotency key already binds a payment intent to a "
+                    "different invoice"
+                )
+            return existing
+
+    if payment_provider is None:
+        from lightworld_ai.billing.providers import build_payment_provider
+        from lightworld_ai.config import get_settings
+
+        payment_provider = build_payment_provider(get_settings())
+    checkout = payment_provider.create_checkout(
+        amount_ghs=float(amount),
+        plan_code=f"invoice:{invoice.invoice_number}",
+        customer_email=customer_email,
+    )
+
+    transaction = PaymentTransactionModel(
+        id=str(uuid.uuid4()),
+        tenant_id=invoice.tenant_id,
+        subscription_id=None,
+        plan_code=f"invoice:{invoice.invoice_number}",
+        provider=checkout.provider,
+        reference=checkout.reference,
+        idempotency_key=idempotency_key or None,
+        amount_ghs=amount,
+        currency=invoice.currency,
+        status="pending",
+        settlement_verified=False,
+        settlement_channel="",
+        settlement_evidence={},
+        status_history=[],
+        expires_at=utcnow() + timedelta(minutes=INTENT_TTL_MINUTES),
+        bound_invoice_id=invoice.id,
+    )
+    session.add(transaction)
+    session.add(
+        AuditEventModel(
+            tenant_id=invoice.tenant_id,
+            actor=actor,
+            action="invoice.payment_intent_created",
+            detail={
+                "invoice_id": invoice.id,
+                "invoice_number": invoice.invoice_number,
+                "payment_transaction_id": transaction.id,
+                "reference": checkout.reference,
+                "provider": checkout.provider,
+                "amount_ghs": float(amount),
+                "currency": invoice.currency,
+                "sandbox": checkout.sandbox,
+            },
+        )
+    )
+    await session.commit()
+    await session.refresh(transaction)
+    return transaction
 
 
 async def mark_paid(
@@ -395,13 +703,25 @@ async def mark_paid(
     invoice_id: str,
     payment_transaction_id: str,
     actor: str,
+    environment: str = "dev",
 ) -> InvoiceModel:
-    """Settlement-gated ``paid``: verified-confirmed transaction required.
+    """Settlement-gated ``paid`` with EXACT intent binding (D011 Task 1).
 
-    The transaction must belong to the invoice's tenant, be ``confirmed``
-    with ``settlement_verified`` True (independently verified settlement -
-    the same gate as subscription entitlement activation) and must not
-    already settle another non-void invoice (no double-charging).
+    Requirements enforced here (fail-closed, under row locks):
+
+      * the bound transaction is the invoice's OWN intent: another
+        invoice's intent (or an unbound subscription transaction) can
+        never settle this bill (exact payment-intent-to-invoice binding);
+      * the transaction belongs to the invoice's tenant;
+      * the transaction is ``confirmed`` with ``settlement_verified``
+        True (independently verified settlement - the same gate as
+        subscription entitlement activation);
+      * PRODUCTION refuses sandbox settlements outright;
+      * the currency matches and the settled amount equals the invoice's
+        EFFECTIVE total (total minus applied credit notes) to the
+        pesewa;
+      * the transaction does not already settle another non-void invoice
+        (no double-charging).
     """
     invoice = await _get_invoice_or_raise(session, invoice_id)
     transaction = (
@@ -413,6 +733,11 @@ async def mark_paid(
     ).scalar_one_or_none()
     if transaction is None:
         raise InvoiceError("payment transaction not found")
+    if transaction.bound_invoice_id != invoice.id:
+        raise InvoiceError(
+            "payment intent is not bound to this invoice (exact "
+            "payment-intent-to-invoice binding required)"
+        )
     if transaction.tenant_id != invoice.tenant_id:
         raise InvoiceError(
             "payment transaction belongs to a different tenant"
@@ -422,16 +747,27 @@ async def mark_paid(
             "payment transaction is not confirmed with independently "
             "verified settlement (settlement-gated invoice payment)"
         )
+    if environment == "production" and (
+        transaction.settlement_channel == CHANNEL_SANDBOX_LEDGER
+        or transaction.provider in SANDBOX_PROVIDERS
+    ):
+        raise InvoiceError(
+            "sandbox settlements are refused in production: settlement "
+            "must arrive through the verified webhook of a real provider"
+        )
     if invoice.status != STATUS_ISSUED:
         raise InvoiceError(f"illegal transition {invoice.status} -> paid; invoice must be issued")
     if transaction.currency != invoice.currency:
         raise InvoiceError("payment currency does not match invoice currency")
-    amount = Decimal(str(transaction.amount_ghs))
-    total = Decimal(str(invoice.total_ghs))
-    if not amount.is_finite() or not total.is_finite() or amount < 0 or total < 0:
+    amount = _as_decimal(transaction.amount_ghs)
+    due = await effective_total(session, invoice)
+    if not amount.is_finite() or not due.is_finite() or amount < 0 or due < 0:
         raise InvoiceError("invalid settlement amount")
-    if amount != total:
-        raise InvoiceError("payment amount does not match invoice total")
+    if amount != due:
+        raise InvoiceError(
+            "payment amount does not match the invoice amount due "
+            f"(intent {amount} GHS, due {due} GHS after applied credit notes)"
+        )
     clash = (
         await session.execute(
             select(InvoiceModel.id).where(
@@ -460,7 +796,8 @@ async def mark_paid(
                 "invoice_number": invoice.invoice_number,
                 "payment_transaction_id": payment_transaction_id,
                 "settlement_channel": transaction.settlement_channel,
-                "amount_ghs": transaction.amount_ghs,
+                "amount_ghs": float(amount),
+                "effective_total_ghs": float(due),
             },
         )
     )
@@ -534,6 +871,7 @@ class InvoicePublicDict(TypedDict):
     tax_label: str
     tax_ghs: float
     total_ghs: float
+    effective_total_ghs: float
     status: str
     payment_transaction_id: str | None
     notes: str
@@ -557,7 +895,11 @@ class InvoiceLinePublicDict(TypedDict):
     created_at: str
 
 
-def as_invoice_public(invoice: InvoiceModel) -> InvoicePublicDict:
+def as_invoice_public(
+    invoice: InvoiceModel, *, effective: Decimal | None = None
+) -> InvoicePublicDict:
+    """Public view; ``effective`` is the credit-adjusted amount due."""
+    due = _money(effective) if effective is not None else None
     return {
         "id": invoice.id,
         "tenant_id": invoice.tenant_id,
@@ -565,11 +907,12 @@ def as_invoice_public(invoice: InvoiceModel) -> InvoicePublicDict:
         "period_start": invoice.period_start.isoformat(),
         "period_end": invoice.period_end.isoformat(),
         "currency": invoice.currency,
-        "subtotal_ghs": invoice.subtotal_ghs,
+        "subtotal_ghs": float(invoice.subtotal_ghs),
         "tax_rate_bps": invoice.tax_rate_bps,
         "tax_label": invoice.tax_label,
-        "tax_ghs": invoice.tax_ghs,
-        "total_ghs": invoice.total_ghs,
+        "tax_ghs": float(invoice.tax_ghs),
+        "total_ghs": float(invoice.total_ghs),
+        "effective_total_ghs": float(due) if due is not None else float(invoice.total_ghs),
         "status": invoice.status,
         "payment_transaction_id": invoice.payment_transaction_id,
         "notes": invoice.notes,
@@ -587,8 +930,8 @@ def as_line_public(line: InvoiceLineModel) -> InvoiceLinePublicDict:
         "kind": line.kind,
         "description": line.description,
         "quantity": line.quantity,
-        "unit_price_ghs": line.unit_price_ghs,
-        "amount_ghs": line.amount_ghs,
+        "unit_price_ghs": float(line.unit_price_ghs),
+        "amount_ghs": float(line.amount_ghs),
         "metered_event_count": len(line.source_usage_event_ids or []),
         "created_at": line.created_at.isoformat(),
     }

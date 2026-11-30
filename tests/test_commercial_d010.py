@@ -77,8 +77,10 @@ async def _seed_usage(session, tenant_id: str, user_id: str, count: int) -> None
 
 
 async def _settled_transaction(
-    session, tenant_id: str, amount: float = 199.0
+    session, tenant_id: str, amount: float = 199.0,
+    bound_invoice_id: str | None = None,
 ) -> str:
+    """A settlement-verified transaction; D011 binds it to ONE invoice."""
     transaction = PaymentTransactionModel(
         id=str(uuid.uuid4()),
         tenant_id=tenant_id,
@@ -92,6 +94,7 @@ async def _settled_transaction(
         settlement_channel="sandbox-ledger",
         settlement_evidence={"verified": True},
         status_history=[{"from": "pending", "to": "confirmed"}],
+        bound_invoice_id=bound_invoice_id,
     )
     session.add(transaction)
     await session.commit()
@@ -179,7 +182,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             )
             assert missing_txn.status_code == 404
 
-            transaction_id = await _settled_transaction(session, tenant_id)
+            transaction_id = await _settled_transaction(
+                session, tenant_id, bound_invoice_id=invoice["id"]
+            )
             row = await session.get(PaymentTransactionModel, transaction_id)
             row.status = "pending"
             row.settlement_verified = False
@@ -201,7 +206,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             )
             assert unconfirmed.status_code == 409
 
-            valid_before_issue = await _settled_transaction(session, tenant_id)
+            valid_before_issue = await _settled_transaction(
+                session, tenant_id, bound_invoice_id=invoice["id"]
+            )
             draft_payment = await client.post(
                 f"/api/v1/commercial/invoices/{invoice['id']}/paid",
                 json={"payment_transaction_id": valid_before_issue},
@@ -217,7 +224,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             assert issued.json()["status"] == "issued"
             assert issued.json()["issued_at"] is not None
 
-            wrong_amount = await _settled_transaction(session, tenant_id, amount=0.01)
+            wrong_amount = await _settled_transaction(
+                session, tenant_id, amount=0.01, bound_invoice_id=invoice["id"]
+            )
             underpaid = await client.post(
                 f"/api/v1/commercial/invoices/{invoice['id']}/paid",
                 json={"payment_transaction_id": wrong_amount},
@@ -225,7 +234,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             )
             assert underpaid.status_code == 422
             assert "amount does not match" in underpaid.json()["detail"]
-            wrong_currency = await _settled_transaction(session, tenant_id)
+            wrong_currency = await _settled_transaction(
+                session, tenant_id, bound_invoice_id=invoice["id"]
+            )
             wrong_row = await session.get(PaymentTransactionModel, wrong_currency)
             wrong_row.currency = "USD"
             await session.commit()
@@ -237,7 +248,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             assert refused_currency.status_code == 422
             assert "currency does not match" in refused_currency.json()["detail"]
 
-            settled_txn = await _settled_transaction(session, tenant_id)
+            settled_txn = await _settled_transaction(
+                session, tenant_id, bound_invoice_id=invoice["id"]
+            )
             paid = await client.post(
                 f"/api/v1/commercial/invoices/{invoice['id']}/paid",
                 json={"payment_transaction_id": settled_txn},
@@ -247,7 +260,9 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             assert paid.json()["status"] == "paid"
             assert paid.json()["paid_at"] is not None
 
-            another_txn = await _settled_transaction(session, tenant_id)
+            another_txn = await _settled_transaction(
+                session, tenant_id, bound_invoice_id=invoice["id"]
+            )
             rebound = await client.post(
                 f"/api/v1/commercial/invoices/{invoice['id']}/paid",
                 json={"payment_transaction_id": another_txn},
@@ -255,10 +270,18 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             )
             assert rebound.status_code == 409
 
-            # no double-charging: the SAME transaction cannot settle twice
+            # no double-charging: the SAME transaction cannot settle twice.
+            # DIRECTIVE 011 tightens the gate: a payment intent is BOUND to
+            # one invoice, so offering it to a second invoice is refused on
+            # the binding check (the ledger-clash defense stays behind it,
+            # exercised by the D011 unit tests).
             second = await client.post(
                 "/api/v1/commercial/invoices/generate",
-                json=_generate_body(tenant_id),
+                json=_generate_body(
+                    tenant_id,
+                    period_start=_iso(PERIOD_END),
+                    period_end=_iso(PERIOD_END + timedelta(hours=2)),
+                ),
                 headers=admin_headers,
             )
             assert second.status_code == 201
@@ -273,7 +296,7 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
                 headers=admin_headers,
             )
             assert double.status_code == 409
-            assert "double-charg" in double.json()["detail"]
+            assert "not bound" in double.json()["detail"]
 
             # paid is terminal: no further transitions
             terminal = await client.post(
@@ -338,18 +361,17 @@ async def test_invoice_no_double_billing_and_void_release() -> None:
             assert len(first_metered) == 1
             assert first_metered[0]["quantity"] == 5
 
-            # regenerate for the SAME period: the events are already locked
-            # by the non-void first invoice -> no metered line this time
+            # DIRECTIVE 011: a duplicate subscription-period invoice is
+            # IMPOSSIBLE - regenerating for the same period while the first
+            # draft is live is refused (previously it produced a
+            # subscription-only duplicate worksheet)
             second = await client.post(
                 "/api/v1/commercial/invoices/generate",
                 json=body,
                 headers=admin_headers,
             )
-            assert second.status_code == 201
-            second_lines = await _invoice_lines(
-                client, second.json()["id"], admin_headers
-            )
-            assert [line["kind"] for line in second_lines] == ["subscription"]
+            assert second.status_code == 409
+            assert "duplicate subscription-period" in second.json()["detail"]
 
             # voiding the first invoice RELEASES its events
             voided = await client.post(
@@ -497,11 +519,19 @@ async def test_invoice_number_sequence_is_per_month() -> None:
                 json=_generate_body(tenant_id, plan_code="pro"),
                 headers=admin_headers,
             )
+            # boundary-touching periods are legal (half-open ranges) and
+            # keep the same-month numbering sequence
             second = await client.post(
                 "/api/v1/commercial/invoices/generate",
-                json=_generate_body(tenant_id, plan_code="pro"),
+                json=_generate_body(
+                    tenant_id,
+                    plan_code="pro",
+                    period_start=_iso(PERIOD_END),
+                    period_end=_iso(PERIOD_END + timedelta(hours=2)),
+                ),
                 headers=admin_headers,
             )
+            assert second.status_code == 201, second.text
             assert first.json()["invoice_number"].endswith("-00001")
             assert second.json()["invoice_number"].endswith("-00002")
             assert first.json()["subtotal_ghs"] == 49.0
