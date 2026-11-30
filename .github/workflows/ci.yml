@@ -83,6 +83,30 @@ jobs:
       - name: Dependency vulnerability audit
         run: pip install "pip-audit==2.10.1" && pip-audit --strict -r requirements.txt
 
+  genuine-ai:
+    # DIRECTIVE 008 addendum B/C: INDEPENDENT hosted verification of the
+    # GENUINE LoRA supervised fine-tuning and genuine open-weight
+    # inference on public CPU infrastructure (no GPU, no paid services,
+    # no downloads - the tiny test models are built locally offline).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime + genuine AI stack (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "pytest==9.0.2" "pytest-asyncio==1.3.0"
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0"
+          pip install "transformers==4.49.0" "peft==0.14.0" "tokenizers" "accelerate"
+      - name: Genuine inference + genuine training tests (CPU, offline)
+        env:
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: PYTHONPATH=src python -m pytest tests/test_genuine_inference_d008.py tests/test_genuine_training_d008.py -v
+
   frontend:
     # Pinned alongside the backend job for reproducible runs.
     runs-on: ubuntu-24.04
