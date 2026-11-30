@@ -705,3 +705,33 @@ unverified production deployment. Production promotion stays disabled.
 
 ### Independent research: LUMI-BASELINE-003
 Executed Qwen3-1.7B on hosted CPU run 46344189288. 14/24 strict exact matches (58.33%), 0 missing; mean 2.502s, median 2.390s, total generation 60.055s. Evidence in docs/research/evidence/LUMI-BASELINE-003. No production qualification or training.
+
+## DIRECTIVE 009 checkpoint (2026-11-30) — LUMI-BASELINE-003 integrated
+
+Session start state (verified): canonical main at 3cd0865 (DIRECTIVE 008
+complete: hosted Foundation CI + Docker staging rehearsal both green),
+PR #14 (research/qwen3-1p7b-baseline, LUMI-BASELINE-003) and PR #15
+(review/d008-training-runtime-safety) open on top of it.
+
+- LUMI-BASELINE-003 evidence MERGED to main (2e79b45, merge commit
+  preserving ChatGPT's ffdfc29 + 1bfcfc5): Qwen3-1.7B, 14/24 strict
+  exact matches (58.33%), genuine CPU inference on the verified pinned
+  Apache-2.0 snapshot (revision 70d244cc), hosted run 46344189288.
+  Historical experiment hashes and preserved evaluation scripts untouched
+  (the only research/lumi_lab change is the additive ALLOWED-set entry).
+- Ingest gate binding added (feat/d009-baseline003-ingest): QWEN17_BASELINE
+  spec verifies the in-repo hash chain (snapshot manifest hash, frozen
+  benchmark hash, preserved per-baseline runner hash, per-domain score
+  arithmetic, prediction counts) and records the executed result EXACTLY
+  (14/24, external_execution, can never promote). All three baselines
+  (001: 2/24, 002: 5/24, 003: 14/24) bind the same frozen public suite
+  and remain unqualified for production. 11 new regression tests (29 in
+  the file); ruff + mypy clean.
+- PR #15 review: the training runtime security corrections are genuine
+  (every job operation authenticated, serialized single-job admission,
+  strong-secret requirements). The ONLY CI defect was one E501 docstring
+  line; fixed on the branch (a1e5582) — awaiting green hosted CI before
+  merging into main, per the directive's sequencing.
+
+Next: merge PR #15 after green CI; then Task 1 (training integrity) and
+the remaining DIRECTIVE 009 tasks.
