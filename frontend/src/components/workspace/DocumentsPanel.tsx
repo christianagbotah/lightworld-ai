@@ -6,7 +6,8 @@ import { Banner } from '@/components/ui/Banner';
 import { IconButton } from '@/components/ui/IconButton';
 import { Spinner } from '@/components/ui/Spinner';
 import { describeError } from '@/lib/api';
-import { formatCedi, relativeTime } from '@/lib/format';
+import { API_ROOT } from '@/lib/config';
+import { relativeTime } from '@/lib/format';
 
 /**
  * DIRECTIVE 006 Task 2: tenant document workspace.
@@ -48,7 +49,7 @@ export function DocumentsPanel({ token }: { token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/v1/documents', {
+      const response = await fetch(`${API_ROOT}/api/v1/documents`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
       if (!response.ok) {
@@ -74,7 +75,7 @@ export function DocumentsPanel({ token }: { token: string }) {
     try {
       const body = new FormData();
       body.append('file', file);
-      const response = await fetch('/api/v1/documents', {
+      const response = await fetch(`${API_ROOT}/api/v1/documents`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body,
@@ -110,7 +111,7 @@ export function DocumentsPanel({ token }: { token: string }) {
   async function remove(documentId: string): Promise<void> {
     setError(null);
     try {
-      const response = await fetch(`/api/v1/documents/${encodeURIComponent(documentId)}`, {
+      const response = await fetch(`${API_ROOT}/api/v1/documents/${encodeURIComponent(documentId)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -133,7 +134,7 @@ export function DocumentsPanel({ token }: { token: string }) {
     setError(null);
     try {
       const response = await fetch(
-        `/api/v1/documents/${encodeURIComponent(document.document_id)}/text`,
+        `${API_ROOT}/api/v1/documents/${encodeURIComponent(document.document_id)}/text`,
         { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
       );
       const payload = (await response.json().catch(() => null)) as
@@ -255,8 +256,7 @@ export function DocumentsPanel({ token }: { token: string }) {
         </section>
       )}
       <p className="text-[11px] leading-relaxed text-muted">
-        Storage is tenant-isolated and content-addressed. Money amounts, where shown elsewhere,
-        use the Ghana cedi ({formatCedi(0)} format).
+        Storage is tenant-isolated and content-addressed.
       </p>
     </div>
   );

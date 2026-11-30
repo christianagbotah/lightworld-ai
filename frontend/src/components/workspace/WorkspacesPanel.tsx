@@ -87,12 +87,19 @@ export function WorkspacesPanel({ token, onOpenWorkspace }: WorkspacesPanelProps
             <Badge tone={tone(selected.availability)}>{selected.availability}</Badge>
           </div>
           <p className="text-xs leading-relaxed text-muted">{selected.availability_label}</p>
-          {selected.availability !== 'unavailable' && (
+          {selected.availability === 'available' && (
             <div>
               <Button size="sm" variant="primary" onClick={() => onOpenWorkspace(selected.id)}>
                 Open {selected.name}
               </Button>
             </div>
+          )}
+          {selected.availability === 'partial' && (
+            <p className="text-xs leading-relaxed text-muted">
+              Backend API only — workspace UI not yet built. The endpoints
+              exist and are served; this workspace has no interactive surface
+              yet.
+            </p>
           )}
           {selected.availability === 'unavailable' && (
             <p className="text-[11px] italic leading-relaxed text-muted">
