@@ -13,8 +13,8 @@
     (non-synthetic) content serves retrieval ONLY after an approving
     review; synthetic fixtures remain exempt (labelled dev data).
 
-Revision ID: 0013_d009_knowledge
-Revises: 0012_agent_tasks
+Revision ID: 0014_d009_knowledge
+Revises: 0013_rate_limits
 Create Date: 2026-11-30
 """
 from __future__ import annotations
@@ -22,8 +22,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0013_d009_knowledge"
-down_revision = "0012_agent_tasks"
+revision = "0014_d009_knowledge"
+down_revision = "0013_rate_limits"
 branch_labels = None
 depends_on = None
 
