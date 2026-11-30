@@ -118,6 +118,48 @@ class SourcePublic(BaseModel):
     content_version: str
     refreshed_at: str
     freshness: str = "never refreshed"
+    sector: str = "general"
+    commercial_use_permitted: bool = False
+
+
+class SourceReviewRequest(BaseModel):
+    """DIRECTIVE 009 Task 2: the licensing + commercial-use review.
+
+    The reviewer identity is derived from the authenticated
+    platform-admin principal, never from the request body.
+    """
+
+    approved_uses: list[str]
+    license_reference: str = Field(min_length=3, max_length=255)
+    sector: str = "general"
+    commercial_use_permitted: bool = False
+    commercial_use_rationale: str = Field(default="", max_length=512)
+    decision: str = Field(default="approve", pattern="^(approve|deny)$")
+
+
+class ContentReviewRequest(BaseModel):
+    """Human review decision for an ingested content version."""
+
+    decision: str = Field(pattern="^(approved|rejected)$")
+    notes: str = Field(default="", max_length=1024)
+    content_version: str = Field(default="", max_length=64)
+
+
+class ContentReviewPublic(BaseModel):
+    id: int
+    source_id: str
+    content_version: str
+    decision: str
+    reviewer: str
+    notes: str
+    created_at: str
+
+
+class TrainingDatasetExportRequest(BaseModel):
+    """Authorized training-dataset export request (all gates enforced)."""
+
+    source_id: str
+    dataset_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
 
 
 class SourceRegisterRequest(BaseModel):

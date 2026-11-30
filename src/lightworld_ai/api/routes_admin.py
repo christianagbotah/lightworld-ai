@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lightworld_ai.api.deps import AuthContext, get_db, require_platform_admin, require_tenant_admin
 from lightworld_ai.api.schemas import (
+    ContentReviewPublic,
+    ContentReviewRequest,
     IngestDocumentRequest,
     IngestDocumentResponse,
     IngestionEventPublic,
@@ -26,6 +28,8 @@ from lightworld_ai.api.schemas import (
     SourceDecisionRequest,
     SourcePublic,
     SourceRegisterRequest,
+    SourceReviewRequest,
+    TrainingDatasetExportRequest,
     UserPublic,
 )
 from lightworld_ai.knowledge.ingestion import (
@@ -52,6 +56,8 @@ def _public(row: SourceModel) -> SourcePublic:
         reviewer=row.reviewer,
         content_version=row.content_version,
         refreshed_at=row.refreshed_at.isoformat() if row.refreshed_at else "",
+        sector=row.sector or "general",
+        commercial_use_permitted=bool(row.commercial_use_permitted),
         freshness=freshness_label(row.refreshed_at),
     )
 
@@ -123,6 +129,172 @@ async def admin_decide_source(
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return _public(model)
+
+
+@router.post("/sources/{source_id}/review", response_model=SourcePublic)
+async def admin_review_source(
+    source_id: str,
+    body: SourceReviewRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> SourcePublic:
+    """DIRECTIVE 009 Task 2: the licensing + commercial-use review.
+
+    Records the Ghana sector classification, permitted uses and the
+    explicit commercial-use determination (fail-closed: commercial use
+    is never inferred from public accessibility; training permission
+    additionally requires the commercial-use determination).
+    """
+    from lightworld_ai.knowledge.engine import (
+        KnowledgeEngineError,
+        review_source,
+    )
+
+    source = await session.get(SourceModel, source_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="source not found")
+    try:
+        await review_source(
+            session,
+            source=source,
+            reviewer=admin.email,
+            approved_uses=body.approved_uses,
+            license_reference=body.license_reference,
+            sector=body.sector,
+            commercial_use_permitted=body.commercial_use_permitted,
+            commercial_use_rationale=body.commercial_use_rationale,
+            decision="approved" if body.decision == "approve" else "denied",
+        )
+    except KnowledgeEngineError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _public(source)
+
+
+@router.post(
+    "/sources/{source_id}/content-review",
+    response_model=ContentReviewPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_review_content(
+    source_id: str,
+    body: ContentReviewRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> ContentReviewPublic:
+    """DIRECTIVE 009 Task 2: human review of an ingested content version.
+
+    Real (non-synthetic) content serves retrieval ONLY for content
+    versions carrying an APPROVED review.
+    """
+    from lightworld_ai.knowledge.engine import (
+        KnowledgeEngineError,
+        review_content_version,
+    )
+
+    source = await session.get(SourceModel, source_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="source not found")
+    version = body.content_version or source.content_version
+    try:
+        record = await review_content_version(
+            session,
+            source=source,
+            content_version=version,
+            reviewer=admin.email,
+            decision=body.decision,
+            notes=body.notes,
+        )
+    except KnowledgeEngineError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return ContentReviewPublic(
+        id=record.id,
+        source_id=record.source_id,
+        content_version=record.content_version,
+        decision=record.decision,
+        reviewer=record.reviewer,
+        notes=record.notes or "",
+        created_at=record.created_at.isoformat() if record.created_at else "",
+    )
+
+
+@router.get(
+    "/sources/{source_id}/content-reviews",
+    response_model=list[ContentReviewPublic],
+)
+async def admin_list_content_reviews(
+    source_id: str,
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[ContentReviewPublic]:
+    """Human review history for a source's content versions."""
+    from sqlalchemy import select as _select
+
+    from lightworld_ai.models import KnowledgeContentReviewModel
+
+    rows = (
+        (
+            await session.execute(
+                _select(KnowledgeContentReviewModel)
+                .where(KnowledgeContentReviewModel.source_id == source_id)
+                .order_by(KnowledgeContentReviewModel.id.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [
+        ContentReviewPublic(
+            id=row.id,
+            source_id=row.source_id,
+            content_version=row.content_version,
+            decision=row.decision,
+            reviewer=row.reviewer,
+            notes=row.notes or "",
+            created_at=row.created_at.isoformat() if row.created_at else "",
+        )
+        for row in rows
+    ]
+
+
+@router.post("/knowledge/export-training-dataset")
+async def admin_export_training_dataset(
+    body: TrainingDatasetExportRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """DIRECTIVE 009 Task 2: authorized training-dataset export.
+
+    Every gate is enforced fail-closed (approved source, explicit
+    TRAINING permission, commercial-use determination, human-approved
+    content version). The export registers a content-hashed dataset
+    with the split assignment bound through the training-integrity
+    module; nothing is exported from publicly-accessible-but-unlicensed
+    content.
+    """
+    from lightworld_ai.knowledge.engine import (
+        KnowledgeEngineError,
+        export_training_dataset,
+    )
+
+    source = await session.get(SourceModel, body.source_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="source not found")
+    try:
+        export = await export_training_dataset(
+            session,
+            source=source,
+            dataset_id=body.dataset_id,
+            actor=admin.email,
+        )
+    except KnowledgeEngineError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {
+        "dataset_id": export.dataset_id,
+        "artifact_sha256": export.artifact_sha256,
+        "dataset_splits_sha256": export.splits_sha256,
+        "item_count": export.item_count,
+        "splits": export.splits,
+    }
 
 
 @router.post("/fixtures/seed", response_model=list[str])

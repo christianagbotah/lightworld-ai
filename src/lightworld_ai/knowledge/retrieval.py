@@ -145,7 +145,14 @@ class HybridRetriever:
     async def retrieve(
         self, session: AsyncSession, query: str
     ) -> tuple[list[RetrievedChunk], int]:
-        """Return (ranked_chunks, candidate_count_before_permission_filter)."""
+        """Return (ranked_chunks, candidate_count_before_permission_filter).
+
+        DIRECTIVE 009 Task 2 serving gate: synthetic fixture sources are
+        exempt (labelled development data); REAL sources serve only their
+        current content version when that version carries an APPROVED
+        human review (fail-closed: unreviewed or rejected content is
+        never served).
+        """
         stmt = (
             select(SourceChunkModel, SourceModel)
             .join(SourceModel, SourceChunkModel.source_id == SourceModel.source_id)
@@ -153,12 +160,16 @@ class HybridRetriever:
         )
         rows = (await session.execute(stmt)).all()
 
+        from lightworld_ai.knowledge.engine import content_serving_allowed
+
         candidates: list[tuple[SourceChunkModel, SourceModel]] = []
         candidate_count = len(rows)
         for chunk_row, source_row in rows:
             approval = self.permission_for(source_row)
             if not approval.permits(Use.RETRIEVAL):
                 continue  # fail-closed: unpermitted sources are excluded
+            if not await content_serving_allowed(session, source_row):
+                continue  # fail-closed: unreviewed real content is not served
             candidates.append((chunk_row, source_row))
 
         if not candidates:
