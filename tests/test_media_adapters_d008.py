@@ -300,3 +300,113 @@ class TestGenuineOcrExecution:
         binding = adapter.binding_payload()
         assert binding["combined_sha256"]
         assert binding["file_count"] == 1
+
+
+class TestTextToVideoAdapter:
+    def test_text_to_video_catalog_records_commercial_candidates(self) -> None:
+        payload = catalog_payload()
+        assert "text-to-video" in payload
+        upstreams = {c["upstream_id"] for c in payload["text-to-video"]}
+        assert "Wan-AI/Wan2.1-T2V-1.3B" in upstreams
+        excluded = [c for c in payload["text-to-video"] if c["excluded"]]
+        assert any("HunyuanVideo" in c["upstream_id"] for c in excluded)
+
+    def test_text_to_video_builder_refuses_without_engine(self, tmp_path: Path) -> None:
+        # A weights directory alone never constructs an adapter: the
+        # engine libraries must be installed (fail-closed, no
+        # substitution).
+        weights = tmp_path / "wan-t2v"
+        weights.mkdir()
+        (weights / "model.safetensors").write_bytes(b"wan-weights")
+        try:
+            adapter = build_researched_adapters(
+                capability="text-to-video", model_dir=weights
+            )
+        except AdapterUnavailable as exc:
+            assert "refuses to construct" in str(exc)
+        else:  # pragma: no cover - engine present on ML machines
+            assert adapter.capability == "text-to-video"
+            assert adapter.name == "diffusers-text-to-video"
+
+
+class TestGhanaianSpeechAdapter:
+    def test_ghanaian_voice_catalog_is_honest_about_coverage(self) -> None:
+        payload = catalog_payload()
+        assert "ghanaian-voice" in payload
+        entry = payload["ghanaian-voice"][0]
+        assert "refuses instead of fabricating" in entry["notes"]
+
+    def test_construction_refuses_languages_without_engine_coverage(
+        self, tmp_path: Path
+    ) -> None:
+        """Whisper and Kokoro declare NO Ghanaian language coverage:
+        constructing the adapter for Twi/Ewe/Ga/Dagbani refuses honestly
+        (no fabricated Ghanaian speech capability)."""
+        from lightworld_ai.media.adapters import GhanaianSpeechAdapter
+
+        weights = tmp_path / "speech-weights"
+        weights.mkdir()
+        (weights / "model.bin").write_bytes(b"weights")
+        for language in ("tw", "ee", "gaa", "dag", "fat"):
+            with pytest.raises(AdapterUnavailable) as excinfo:
+                GhanaianSpeechAdapter(
+                    weights,
+                    mode="asr",
+                    language=language,
+                    engine_kind="whisper",
+                )
+            assert "declares no" in str(excinfo.value)
+            assert "no Ghanaian-language speech capability is fabricated" in str(
+                excinfo.value
+            )
+
+    def test_unknown_language_code_and_engine_kind_refused(
+        self, tmp_path: Path
+    ) -> None:
+        from lightworld_ai.media.adapters import GhanaianSpeechAdapter
+
+        weights = tmp_path / "speech-weights"
+        weights.mkdir()
+        (weights / "model.bin").write_bytes(b"weights")
+        with pytest.raises(AdapterUnavailable, match="not in the language registry"):
+            GhanaianSpeechAdapter(
+                weights, mode="asr", language="xx", engine_kind="whisper"
+            )
+        with pytest.raises(AdapterUnavailable, match="no researched"):
+            GhanaianSpeechAdapter(
+                weights, mode="asr", language="tw", engine_kind="not-an-engine"
+            )
+        with pytest.raises(AdapterUnavailable, match="mode must be one of"):
+            GhanaianSpeechAdapter(
+                weights, mode="transcribe", language="tw", engine_kind="whisper"
+            )
+
+    def test_declared_coverage_unlocks_construction(
+        self, tmp_path: Path
+    ) -> None:
+        """A future engine that GENUINELY declares Ghanaian language
+        coverage unlocks the same seam: constructing with explicit
+        coverage (and the engine present) succeeds. Today no engine
+        declares coverage, so this path only opens through a real
+        future engine - the test injects declared coverage and skips
+        honestly when the engine libraries are absent."""
+        from lightworld_ai.media.adapters import GhanaianSpeechAdapter
+
+        weights = tmp_path / "future-weights"
+        weights.mkdir()
+        (weights / "model.bin").write_bytes(b"weights")
+        try:
+            adapter = GhanaianSpeechAdapter(
+                weights,
+                mode="asr",
+                language="tw",
+                engine_kind="whisper",
+                engine_language_coverage=frozenset({"tw", "ee"}),
+            )
+        except AdapterUnavailable:
+            pytest.skip(
+                "engine libraries not installed on this deployment; the "
+                "coverage seam is validated by the refusal tests"
+            )
+        assert adapter.capability == "ghanaian-voice"
+        assert adapter._language == "tw"

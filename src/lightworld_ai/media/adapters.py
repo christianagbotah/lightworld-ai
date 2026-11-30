@@ -27,8 +27,9 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
+from lightworld_ai.languages import registry as language_registry
 from lightworld_ai.media.providers import MediaProvider
 
 
@@ -223,6 +224,53 @@ MODEL_CATALOG: dict[str, list[ModelCandidate]] = {
             size_class="600M",
             excluded=True,
             notes="non-commercial license; recorded as excluded",
+        ),
+    ],
+    "text-to-video": [
+        ModelCandidate(
+            upstream_id="Wan-AI/Wan2.1-T2V-1.3B",
+            license="Apache-2.0",
+            commercial=True,
+            size_class="1.3B",
+            notes="diffusers video pipeline; CPU-inferable at small sizes",
+        ),
+        ModelCandidate(
+            upstream_id="Lightricks/LTX-Video (small)",
+            license="Apache-2.0 (small variants)",
+            commercial=True,
+            size_class="2B",
+            notes="license re-verified per variant before activation",
+        ),
+        ModelCandidate(
+            upstream_id="genmo/mochi-1-preview",
+            license="Apache-2.0",
+            commercial=True,
+            size_class="10B",
+            notes="research preview weights; verify before commercial use",
+        ),
+        ModelCandidate(
+            upstream_id="EXCLUDED tencent/HunyuanVideo",
+            license="Tencent Community License (restrictions)",
+            commercial=False,
+            size_class="13B",
+            excluded=True,
+            notes="community license with restrictions; recorded as excluded",
+        ),
+    ],
+    "ghanaian-voice": [
+        ModelCandidate(
+            upstream_id="(no researched engine declares Ghanaian speech coverage)",
+            license="n/a",
+            commercial=False,
+            size_class="n/a",
+            excluded=True,
+            notes=(
+                "EXCLUDED today: Whisper (ASR) and Kokoro (TTS) declare no "
+                "Twi/Ewe/Ga/Dagbani/Fante coverage; the capability refuses "
+                "instead of fabricating. A genuine Ghanaian-language speech "
+                "model with a permissive license unlocks the adapter seam "
+                "without contract changes."
+            ),
         ),
     ],
 }
@@ -571,6 +619,213 @@ class MadladTranslationAdapter(LocalOpenWeightMediaAdapter):
         }
 
 
+class DiffusersVideoAdapter(LocalOpenWeightMediaAdapter):
+    """Text-to-video through local diffusers video pipeline weights.
+
+    Honesty contract identical to every other adapter: refuses to
+    construct without the engine libraries and the operator-provisioned
+    LOCAL weights directory; generation runs off-thread with bounded
+    frame counts and dimensions; outputs are saved as an animated GIF
+    produced from the pipeline's frames (no codec claim beyond what the
+    engine actually rendered).
+    """
+
+    capability = "text-to-video"
+    engine = "diffusers"
+
+    def __init__(self, model_dir: Path | str, *, steps: int = 4) -> None:
+        _try_imports("torch", "diffusers", "PIL")
+        super().__init__(model_dir)
+        import diffusers
+
+        self._diffusers = diffusers
+        self._steps = steps
+
+    async def run(
+        self, job_id: str, capability: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        prompt = str(params.get("prompt", ""))
+        if not prompt:
+            raise AdapterUnavailable("params.prompt is required")
+        import asyncio
+
+        frames = max(1, min(int(params.get("num_frames", 16)), 64))
+        width = max(64, min(int(params.get("width", 480)), 1280))
+        height = max(64, min(int(params.get("height", 320)), 720))
+        steps = int(params.get("num_inference_steps", self._steps))
+        output_path = str(params.get("output_path", ""))
+        if not output_path:
+            raise AdapterUnavailable("params.output_path is required")
+
+        def _generate() -> int:
+            pipeline = self._diffusers.DiffusionPipeline.from_pretrained(
+                str(self._binding["model_dir"])
+            )
+            result = pipeline(
+                prompt=prompt,
+                num_frames=frames,
+                width=width,
+                height=height,
+                num_inference_steps=steps,
+            )
+            video_frames = getattr(result, "frames", None)
+            if not video_frames:
+                raise AdapterUnavailable(
+                    "the video pipeline returned no frames; refusing to "
+                    "fabricate a video output"
+                )
+            first = video_frames[0]
+            rest = video_frames[1:]
+            first.save(
+                output_path,
+                save_all=bool(rest),
+                append_images=list(rest),
+                duration=int(params.get("frame_duration_ms", 100)),
+                loop=0,
+            )
+            return len(video_frames)
+
+        frame_count = await asyncio.to_thread(_generate)
+        return {
+            "prompt": prompt,
+            "num_frames": frame_count,
+            "width": width,
+            "height": height,
+            "num_inference_steps": steps,
+            "engine": self.engine,
+            "binding": self.binding_payload(),
+            "output_path": output_path,
+        }
+
+
+class GhanaianSpeechAdapter(LocalOpenWeightMediaAdapter):
+    """Ghanaian-language speech (DIRECTIVE 009 Task 5) - language-scoped.
+
+    Ghanaian language support is PRIORITIZED through fail-closed
+    language validation: the requested language must exist in the
+    language registry AND the engine must DECLARE coverage for it. No
+    researched engine (Whisper for ASR, Kokoro for TTS) currently
+    declares coverage for ANY Ghanaian language - so every construction
+    attempt for Twi/Ewe/Ga/Dagbani/Fante refuses honestly instead of
+    hallucinating a transcription or synthesis. When a genuine
+    Ghanaian-language speech model is provisioned later, its declared
+    coverage unlocks the same seam without contract changes.
+    """
+
+    capability = "ghanaian-voice"
+    engine = "ghanaian-scoped-speech"
+
+    # The DECLARED language coverage of the researched engines for
+    # Ghanaian speech codes (honest: empty today).
+    ENGINE_LANGUAGE_COVERAGE: ClassVar[dict[str, frozenset[str]]] = {
+        "whisper": frozenset(),
+        "kokoro": frozenset(),
+    }
+    _MODES: ClassVar[tuple[str, ...]] = ("asr", "tts")
+    _ENGINE_IMPORTS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "whisper": ("torch", "transformers"),
+        "kokoro": ("kokoro",),
+    }
+
+    def __init__(
+        self,
+        model_dir: Path | str,
+        *,
+        mode: str,
+        language: str,
+        engine_kind: str,
+        engine_language_coverage: frozenset[str] | None = None,
+    ) -> None:
+        if mode not in self._MODES:
+            raise AdapterUnavailable(
+                f"ghanaian-voice mode must be one of {self._MODES}: {mode!r}"
+            )
+        if engine_kind not in self.ENGINE_LANGUAGE_COVERAGE:
+            raise AdapterUnavailable(
+                "no researched ghanaian-voice engine kind "
+                f"{engine_kind!r}; valid: "
+                + ", ".join(sorted(self.ENGINE_LANGUAGE_COVERAGE))
+            )
+        spec = language_registry.language_for(language)
+        if spec is None:
+            raise AdapterUnavailable(
+                f"language code {language!r} is not in the language registry; "
+                "ghanaian-voice is scoped to registered languages"
+            )
+        coverage = (
+            engine_language_coverage
+            if engine_language_coverage is not None
+            else self.ENGINE_LANGUAGE_COVERAGE[engine_kind]
+        )
+        if spec.code not in coverage:
+            raise AdapterUnavailable(
+                f"engine {engine_kind!r} declares no {spec.code} "
+                f"({spec.name}) coverage; refusing to transcribe or "
+                "synthesize a language the engine does not support - "
+                "no Ghanaian-language speech capability is fabricated"
+            )
+        _try_imports(*self._ENGINE_IMPORTS[engine_kind])
+        super().__init__(model_dir)
+        self._mode = mode
+        self._language = spec.code
+        self._engine_kind = engine_kind
+        self._declared_coverage = coverage
+
+    async def run(
+        self, job_id: str, capability: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        if self._mode == "asr":
+            audio_path = str(params.get("audio_path", ""))
+            if not audio_path:
+                raise AdapterUnavailable("params.audio_path is required")
+            import asyncio
+
+            import transformers
+
+            def _transcribe() -> str:
+                recognizer = transformers.pipeline(
+                    "automatic-speech-recognition",
+                    model=str(self._binding["model_dir"]),
+                )
+                result = recognizer(audio_path)
+                if isinstance(result, list):
+                    return str(result[0].get("text", "")) if result else ""
+                return str(result.get("text", ""))
+
+            text = await asyncio.to_thread(_transcribe)
+            return {
+                "text": text,
+                "language": self._language,
+                "mode": self._mode,
+                "engine": self._engine_kind,
+                "binding": self.binding_payload(),
+            }
+        text = str(params.get("text", ""))
+        if not text:
+            raise AdapterUnavailable("params.text is required")
+        import asyncio
+
+        import kokoro
+
+        def _synthesize() -> int:
+            pipeline = kokoro.KPipeline(lang_code=str(params.get("lang_code", "a")))
+            audio, _info = pipeline(
+                text,
+                voice=str(params.get("voice", "af_heart")),
+                speed=1.0,
+            )
+            return len(audio)
+
+        samples = await asyncio.to_thread(_synthesize)
+        return {
+            "audio_samples": samples,
+            "language": self._language,
+            "mode": self._mode,
+            "engine": self._engine_kind,
+            "binding": self.binding_payload(),
+        }
+
+
 def build_researched_adapters(
     *, capability: str, model_dir: Path | str, **options: object
 ) -> LocalOpenWeightMediaAdapter:
@@ -588,9 +843,27 @@ def build_researched_adapters(
         "speech-recognition": WhisperAsrAdapter,
         "text-to-speech": KokoroTtsAdapter,
         "speech-translation": MadladTranslationAdapter,
+        "text-to-video": DiffusersVideoAdapter,
     }
     builder = builders.get(capability)
     if builder is None:
+        if capability == "ghanaian-voice":
+            # Ghanaian speech is language-scoped: the engine kind and
+            # language are mandatory and the engine's DECLARED coverage
+            # is validated fail-closed inside GhanaianSpeechAdapter.
+            return GhanaianSpeechAdapter(
+                model_dir,
+                mode=str(options.get("mode", "")),
+                language=str(options.get("language", "")),
+                engine_kind=str(options.get("engine_kind", "")),
+                engine_language_coverage=options.get(
+                    "engine_language_coverage"
+                )  # type: ignore[arg-type]
+                if isinstance(
+                    options.get("engine_language_coverage"), frozenset
+                )
+                else None,
+            )
         raise AdapterUnavailable(
             f"no researched local adapter for capability {capability!r}"
         )
@@ -605,6 +878,8 @@ __all__ = [
     "MODEL_CATALOG",
     "AdapterUnavailable",
     "DiffusersImageAdapter",
+    "DiffusersVideoAdapter",
+    "GhanaianSpeechAdapter",
     "KokoroTtsAdapter",
     "LocalOpenWeightMediaAdapter",
     "MadladTranslationAdapter",
