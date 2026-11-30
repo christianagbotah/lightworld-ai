@@ -318,7 +318,12 @@ async def generate_invoice(
 
 
 async def _get_invoice_or_raise(session: AsyncSession, invoice_id: str) -> InvoiceModel:
-    invoice = await session.get(InvoiceModel, invoice_id)
+    invoice = (
+        await session.execute(
+            select(InvoiceModel).where(InvoiceModel.id == invoice_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
     if invoice is None:
         raise InvoiceError("invoice not found")
     return invoice
@@ -399,7 +404,13 @@ async def mark_paid(
     already settle another non-void invoice (no double-charging).
     """
     invoice = await _get_invoice_or_raise(session, invoice_id)
-    transaction = await session.get(PaymentTransactionModel, payment_transaction_id)
+    transaction = (
+        await session.execute(
+            select(PaymentTransactionModel)
+            .where(PaymentTransactionModel.id == payment_transaction_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
     if transaction is None:
         raise InvoiceError("payment transaction not found")
     if transaction.tenant_id != invoice.tenant_id:
@@ -411,6 +422,16 @@ async def mark_paid(
             "payment transaction is not confirmed with independently "
             "verified settlement (settlement-gated invoice payment)"
         )
+    if invoice.status != STATUS_ISSUED:
+        raise InvoiceError(f"illegal transition {invoice.status} -> paid; invoice must be issued")
+    if transaction.currency != invoice.currency:
+        raise InvoiceError("payment currency does not match invoice currency")
+    amount = Decimal(str(transaction.amount_ghs))
+    total = Decimal(str(invoice.total_ghs))
+    if not amount.is_finite() or not total.is_finite() or amount < 0 or total < 0:
+        raise InvoiceError("invalid settlement amount")
+    if amount != total:
+        raise InvoiceError("payment amount does not match invoice total")
     clash = (
         await session.execute(
             select(InvoiceModel.id).where(

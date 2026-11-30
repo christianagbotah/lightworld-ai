@@ -201,6 +201,14 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             )
             assert unconfirmed.status_code == 409
 
+            valid_before_issue = await _settled_transaction(session, tenant_id)
+            draft_payment = await client.post(
+                f"/api/v1/commercial/invoices/{invoice['id']}/paid",
+                json={"payment_transaction_id": valid_before_issue},
+                headers=admin_headers,
+            )
+            assert draft_payment.status_code == 409
+
             issued = await client.post(
                 f"/api/v1/commercial/invoices/{invoice['id']}/issue",
                 headers=admin_headers,
@@ -208,6 +216,26 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             assert issued.status_code == 200
             assert issued.json()["status"] == "issued"
             assert issued.json()["issued_at"] is not None
+
+            wrong_amount = await _settled_transaction(session, tenant_id, amount=0.01)
+            underpaid = await client.post(
+                f"/api/v1/commercial/invoices/{invoice['id']}/paid",
+                json={"payment_transaction_id": wrong_amount},
+                headers=admin_headers,
+            )
+            assert underpaid.status_code == 422
+            assert "amount does not match" in underpaid.json()["detail"]
+            wrong_currency = await _settled_transaction(session, tenant_id)
+            wrong_row = await session.get(PaymentTransactionModel, wrong_currency)
+            wrong_row.currency = "USD"
+            await session.commit()
+            refused_currency = await client.post(
+                f"/api/v1/commercial/invoices/{invoice['id']}/paid",
+                json={"payment_transaction_id": wrong_currency},
+                headers=admin_headers,
+            )
+            assert refused_currency.status_code == 422
+            assert "currency does not match" in refused_currency.json()["detail"]
 
             settled_txn = await _settled_transaction(session, tenant_id)
             paid = await client.post(
@@ -218,6 +246,14 @@ async def test_invoice_lifecycle_is_settlement_gated() -> None:
             assert paid.status_code == 200, paid.text
             assert paid.json()["status"] == "paid"
             assert paid.json()["paid_at"] is not None
+
+            another_txn = await _settled_transaction(session, tenant_id)
+            rebound = await client.post(
+                f"/api/v1/commercial/invoices/{invoice['id']}/paid",
+                json={"payment_transaction_id": another_txn},
+                headers=admin_headers,
+            )
+            assert rebound.status_code == 409
 
             # no double-charging: the SAME transaction cannot settle twice
             second = await client.post(
