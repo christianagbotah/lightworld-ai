@@ -1,0 +1,183 @@
+{
+  "directive": "DIRECTIVE 010 Task 1 - genuine integrated AI runtime",
+  "scope": "isolated staging rehearsal with verified pretrained weights; NOT production qualification",
+  "started_at": "2026-11-30T09:24:33.689132+00:00",
+  "model_identity": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "steps": [
+    {
+      "name": "artifact-preflight",
+      "ok": true,
+      "seconds": 0.199,
+      "file_count": 1,
+      "total_bytes": 269060552
+    },
+    {
+      "name": "serving-runtime-launch",
+      "ok": true,
+      "seconds": 8.464,
+      "url": "http://127.0.0.1:47375/ready",
+      "waited_seconds": 8.3
+    },
+    {
+      "name": "serving-identity-verification",
+      "ok": true,
+      "seconds": 0.014,
+      "served_models": [
+        "HuggingFaceTB/SmolLM2-135M-Instruct"
+      ],
+      "identity": "HuggingFaceTB/SmolLM2-135M-Instruct"
+    },
+    {
+      "name": "api-launch",
+      "ok": true,
+      "seconds": 2.342,
+      "url": "http://127.0.0.1:55303/api/v1/ready",
+      "waited_seconds": 2.0
+    },
+    {
+      "name": "serving-process-memory",
+      "ok": true,
+      "seconds": 0.014,
+      "process_rss_kib": 1056496,
+      "peak_rss_kib": 1577072,
+      "engine_loaded": true
+    },
+    {
+      "name": "register-login",
+      "ok": true,
+      "seconds": 0.234,
+      "email": "journey-3cfd634e@staging.lightworld-ai.dev"
+    },
+    {
+      "name": "session-create",
+      "ok": true,
+      "seconds": 0.034,
+      "session_id": "0a1c7c34-5bec-44b6-b08f-73f1cff87a75"
+    },
+    {
+      "name": "ghana-vat-levy-note.txt",
+      "ok": true,
+      "seconds": 0.047,
+      "document_id": "634d7850-e992-47c4-9914-947a0fdb899d"
+    },
+    {
+      "name": "grounded-streaming-turn",
+      "ok": true,
+      "seconds": 4.184,
+      "time_to_first_delta_seconds": 0.792,
+      "total_seconds": 4.183,
+      "provisional_chars": 226,
+      "final_content": "The drafted answer could not be verified against approved sources, so it was withheld and replaced with this notice. No verified information is available for this question.",
+      "final_matches_provisional_prefix": false,
+      "grounded": false,
+      "citation_count": 0
+    },
+    {
+      "name": "document-question-answering",
+      "ok": true,
+      "seconds": 3.835,
+      "answer": "\nThe COVID-19 Health Recovery Levy is a levy on taxable supplies.\nThe COVID-19 Health Recovery Levy is a levy on taxable supplies.\nThe COVID-19 Health Recovery Levy is a levy on taxable supplies.\nThe COVID-19 Health Recovery Levy is a levy on taxable supplies.",
+      "citations": 0,
+      "keyword_matches": 3
+    },
+    {
+      "name": "math-tool-routing",
+      "ok": true,
+      "seconds": 0.136,
+      "routed_capability": "general-conversation",
+      "result": "1728",
+      "verified": true
+    },
+    {
+      "name": "conversation-history",
+      "ok": true,
+      "seconds": 0.014,
+      "message_count": 2,
+      "roles": [
+        "user",
+        "assistant"
+      ]
+    },
+    {
+      "name": "mid-stream-cancellation",
+      "ok": true,
+      "seconds": 5.462,
+      "saw_provisional_delta": true,
+      "runtime_cancelled_delta": 0,
+      "persisted_roles_after_disconnect": [
+        "user",
+        "assistant"
+      ]
+    },
+    {
+      "name": "concurrent-generations",
+      "ok": true,
+      "seconds": 7.986,
+      "concurrency": 3,
+      "wall_seconds": 7.939,
+      "per_turn_seconds": [
+        7.896,
+        7.908,
+        0.084
+      ],
+      "bytes_received": [
+        3692,
+        3692,
+        370
+      ]
+    },
+    {
+      "name": "serving-final-stats",
+      "ok": true,
+      "seconds": 0.028,
+      "generations_started": 5,
+      "generations_completed": 4,
+      "generations_cancelled": 0,
+      "generations_failed": 0,
+      "peak_rss_kib": 1577072
+    }
+  ],
+  "model_version": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "artifact_sha256": "dddd734b48baae7a629da3471e649861b018a507129700837d7b1be358b66504",
+  "serving_process_memory": {
+    "rss_kib": 1056496,
+    "peak_kib": 1577072
+  },
+  "grounded_turn": {
+    "time_to_first_delta_seconds": 0.792,
+    "total_seconds": 4.183,
+    "provisional_chars": 226,
+    "citations": []
+  },
+  "cancellation": {
+    "saw_provisional_delta": true,
+    "runtime_cancelled_delta": 0
+  },
+  "concurrency": {
+    "concurrency": 3,
+    "wall_seconds": 7.939,
+    "per_turn_seconds": [
+      7.896,
+      7.908,
+      0.084
+    ]
+  },
+  "serving_final_stats": {
+    "status": "alive",
+    "uptime_seconds": 30.5,
+    "loaded": true,
+    "process_rss_kib": 1109176,
+    "peak_rss_kib": 1577072,
+    "generations_started": 5,
+    "generations_completed": 4,
+    "generations_cancelled": 0,
+    "generations_failed": 0,
+    "generations_active": 1,
+    "last_error": "",
+    "engine_kind": "transformers",
+    "engine_token_counter": "artifact-tokenizer"
+  },
+  "finished_at": "2026-11-30T09:25:07.010663+00:00",
+  "all_steps_ok": true,
+  "total_seconds": 32.993
+}

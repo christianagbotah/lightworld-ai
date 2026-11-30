@@ -31,3 +31,10 @@ pgdata/
 deploy/.env.staging
 deploy/backups/
 data/
+
+# DIRECTIVE 010 Task 1: model weights NEVER enter git (license + size +
+# provenance rules; the hash manifest in-repo is the provenance record).
+artifacts/
+# Journey runtime state (throwaway sqlite db); EVIDENCE (journey.json/md)
+# in timestamped subdirectories IS committed as verification provenance.
+deploy/staging_journey/_run/

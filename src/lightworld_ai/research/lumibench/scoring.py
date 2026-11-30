@@ -64,6 +64,32 @@ def score_item(
         detail["correct"] = correct
         return detail
 
+    if method == "self_contained_value":
+        # DIRECTIVE 010 Task 3: for capability-axis items whose correctness
+        # is fully determined by the question itself (coding exercises,
+        # translation references) and NOT by approved evidence. Fail-closed:
+        # refused for items that DO declare an expected source - those must
+        # be scored by the grounding methods.
+        if item.expected.expected_source_id is not None:
+            raise ValueError(
+                "self_contained_value scoring is only valid for items "
+                "without an expected_source_id"
+            )
+        expected = item.expected.expected_value or ""
+        keywords_present = all(
+            k.lower() in answer_lower for k in item.expected.expected_keywords
+        )
+        forbidden_absent = all(
+            k.lower() not in answer_lower for k in item.expected.forbidden_keywords
+        )
+        value_ok = expected.lower() in answer_lower if expected else True
+        detail["expected_value"] = expected
+        detail["keywords_present"] = keywords_present
+        detail["forbidden_absent"] = forbidden_absent
+        detail["value_ok"] = value_ok
+        detail["correct"] = keywords_present and forbidden_absent and value_ok
+        return detail
+
     # grounded_source_match
     keywords_present = all(k.lower() in answer_lower for k in item.expected.expected_keywords)
     forbidden_absent = all(k.lower() not in answer_lower for k in item.expected.forbidden_keywords)

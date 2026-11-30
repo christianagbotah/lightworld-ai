@@ -1054,3 +1054,185 @@ class AgentApprovalModel(Base):
     granted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class UserFeedbackModel(Base):
+    """DIRECTIVE 010 Task 6: user feedback / incident report record.
+
+    Beta-readiness requirement: users can report feedback and incidents
+    from the product; platform administrators triage them. Tenant
+    isolation is enforced at the query layer (a tenant only ever sees its
+    own rows); platform admins see everything for triage.
+    """
+
+    __tablename__ = "user_feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))  # feedback | incident
+    # bug | feature | general | billing | language | performance
+    category: Mapped[str] = mapped_column(String(32))
+    # low | normal | high | critical
+    severity: Mapped[str] = mapped_column(String(16), default="normal")
+    message: Mapped[str] = mapped_column(String(4000))
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # open | acknowledged | resolved | declined
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    admin_response: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class InvoiceModel(Base):
+    """DIRECTIVE 010 Task 7: tenant invoice record.
+
+    Commercial infrastructure for the controlled beta: metered usage events
+    and subscription plans are aggregated into customer-facing invoices with
+    an explicit, fail-closed lifecycle:
+
+        draft -> issued -> paid
+        draft | issued -> void
+
+    Honesty rules enforced in the service layer (``billing/invoices.py``):
+
+      * ``tax_rate_bps`` is EXPLICIT input per invoice (0..3000 basis
+        points) with a recorded ``tax_label`` - the platform never silently
+        invents a statutory rate; finance sets it per reviewed decision.
+      * ``paid`` requires a linked payment transaction that is
+        ``confirmed`` AND ``settlement_verified`` (same fail-closed gate as
+        subscription entitlements) and that is not already bound to
+        another non-void invoice (no double-charging).
+      * Voided invoices release their metered usage events; issued and
+        paid invoices keep them locked (no re-billing).
+    """
+
+    __tablename__ = "invoices"
+    __table_args__ = (Index("ix_invoices_tenant", "tenant_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    invoice_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    currency: Mapped[str] = mapped_column(String(8), default="GHS")
+    subtotal_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    # Explicit tax: basis points (0..3000) + human label of its origin.
+    tax_rate_bps: Mapped[int] = mapped_column(Integer, default=0)
+    tax_label: Mapped[str] = mapped_column(String(64), default="")
+    tax_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    total_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    # draft | issued | paid | void
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
+    payment_transaction_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("payment_transactions.id"), nullable=True
+    )
+    notes: Mapped[str] = mapped_column(String(2000), default="")
+    issued_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    voided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    void_reason: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class InvoiceLineModel(Base):
+    """DIRECTIVE 010 Task 7: one invoice line item.
+
+    ``kind`` is ``subscription`` (the plan price for the period) or
+    ``metered`` (aggregated usage events; the source usage-event ids are
+    recorded so a usage event can never be billed twice). Metered unit
+    prices come from the reviewed catalog in ``billing/invoices.py`` -
+    today chat messages are INCLUDED in plan quotas (unit price 0.0, the
+    line documents volume for capacity planning without double-billing).
+    """
+
+    __tablename__ = "invoice_lines"
+    __table_args__ = (Index("ix_invoice_lines_invoice", "invoice_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    invoice_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("invoices.id"), index=True
+    )
+    # subscription | metered
+    kind: Mapped[str] = mapped_column(String(16))
+    description: Mapped[str] = mapped_column(String(500))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    unit_price_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    amount_ghs: Mapped[float] = mapped_column(Float, default=0.0)
+    source_usage_event_ids: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BetaInviteModel(Base):
+    """DIRECTIVE 010 Task 7: controlled-beta invite code.
+
+    Platform administrators mint cohort-scoped invite codes with an
+    explicit redemption cap and optional expiry; redemption requires the
+    user to accept the CURRENT beta terms version (fail-closed mismatch).
+    """
+
+    __tablename__ = "beta_invites"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    cohort: Mapped[str] = mapped_column(String(64), default="")
+    max_redemptions: Mapped[int] = mapped_column(Integer, default=1)
+    redeemed_count: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notes: Mapped[str] = mapped_column(String(500), default="")
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BetaParticipationModel(Base):
+    """DIRECTIVE 010 Task 7: one user's beta participation + consent record.
+
+    ``terms_version`` pins WHICH beta terms the user accepted at redemption
+    time (the version itself lives in ``billing/beta_program.py`` and
+    docs/BETA_TERMS.md); ``status`` is ``active`` or ``left``.
+    """
+
+    __tablename__ = "beta_participations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), unique=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    invite_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("beta_invites.id")
+    )
+    cohort: Mapped[str] = mapped_column(String(64), default="")
+    terms_version: Mapped[str] = mapped_column(String(64))
+    # active | left
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    left_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

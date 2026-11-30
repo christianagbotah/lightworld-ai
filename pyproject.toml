@@ -67,10 +67,17 @@ ignore = [
 # operators the calculator accepts; eʋe is the correct Ewe autonym.
 "src/lightworld_ai/routing/*" = ["RUF001", "RUF002", "RUF003"]
 "tests/test_routing_d008.py" = ["RUF001", "RUF002", "RUF003"]
+# Genuine-inference test files import the shared tiny-artifact builder
+# after the torch/transformers importorskip guards (intentional order).
+"tests/test_language_capability_d010.py" = ["E402"]
 # Training reference backend: seeded random.Random produces deterministic
 # pseudo-training data (loss/tokens) - explicitly NOT cryptographic use.
 "src/lightworld_ai/research/training/execution.py" = ["S311"]
 "scripts/*" = ["S105", "S106"]
+# Journey/provisioning launchers insert the repo src on sys.path before
+# importing the package (standalone operator tools).
+"scripts/provision_model_artifact.py" = ["E402"]
+"scripts/staging_journey.py" = ["E402", "S603"]
 # Canonical fail-closed contract from the original repository; kept byte-identical.
 "src/lightworld_ai/source_policy.py" = ["UP042", "I001", "E501", "W"]
 "tests/test_source_policy.py" = ["I001", "E501", "W"]

@@ -552,8 +552,16 @@ class TestDirective008ProfessionalUi:
                 '[data-testid="capability-selector-button"] >> text=/verified-calculator/i',
                 timeout=15000,
             )
-            # The verified tool answer itself renders.
-            await page.wait_for_selector("text=14", timeout=30000)
+            # The verified tool answer itself renders. The locator is
+            # SCOPED to assistant messages and matches the literal
+            # "expression = result" fragment: an unscoped text=14 also
+            # matches the generated user email (ui-e2e-caps-147353@...),
+            # which on slower hosted runners resolves first and stalls
+            # the wait (observed as a real hosted-CI failure).
+            await page.wait_for_selector(
+                'article[aria-label="Assistant message"] >> text=/2 \\+ 3 \\* 4 = 14/',
+                timeout=30000,
+            )
         finally:
             await context.close()
             await browser.close()
