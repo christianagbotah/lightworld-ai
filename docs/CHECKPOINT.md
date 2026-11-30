@@ -642,3 +642,5 @@ provenance. GENUINE OCR executed in tests via the installed tesseract
 engine. Catalog endpoint serves the research (research-only). Registry
 stays empty; no downloads onto the shared VPS; no paid services. 16 new
 tests; 687 total local backend green; ruff + mypy clean.
+### Independent research: LUMI-BASELINE-002
+Actual Qwen3-0.6B offline inference completed on standard hosted CPU run 46329044465. 5/24 strict exact matches (20.83%), 0 missing; mean 1.063s, median 1.044s, total generation 25.502s. Evidence in docs/research/evidence/LUMI-BASELINE-002. No production qualification or training.
