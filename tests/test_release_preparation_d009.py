@@ -95,7 +95,7 @@ class TestResourceSizing:
 class TestUatDriver:
     def test_uat_script_is_valid_bash(self) -> None:
         result = subprocess.run(
-            ["bash", "-n", str(REPO_ROOT / "scripts" / "uat.sh")],
+            ["/bin/bash", "-n", str(REPO_ROOT / "scripts" / "uat.sh")],
             capture_output=True,
             text=True,
             timeout=30,
