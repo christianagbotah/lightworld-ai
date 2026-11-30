@@ -172,6 +172,38 @@ class SourceRegisterRequest(BaseModel):
     proposed_uses: list[str] = Field(min_length=1)
 
 
+class AcquisitionRefreshRunResponse(BaseModel):
+    """DIRECTIVE 009 Task 2 completion: one acquisition-worker beat."""
+
+    scheduled: int
+    outcomes: list[AcquisitionOutcomePublic]
+
+
+class AcquisitionOutcomePublic(BaseModel):
+    source_id: str
+    target_url: str
+    status: str
+    detail: str = ""
+    attempts_used: int = 0
+    fetched_sha256: str = ""
+    chunk_count: int = 0
+    content_version: str = ""
+    verification_ok: bool = False
+    verification_checks: dict[str, bool] = {}
+    serving_allowed: bool = False
+    pending_human_review: bool = False
+
+
+class AcquisitionDuePublic(BaseModel):
+    """A source whose freshness label makes it due for refresh."""
+
+    source_id: str
+    title: str
+    url: str
+    sector: str
+    freshness: str
+
+
 class IngestDocumentRequest(BaseModel):
     """DIRECTIVE 005 Task 3: document ingestion payload.
 

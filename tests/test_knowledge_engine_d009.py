@@ -50,12 +50,24 @@ class TestSectorRegistry:
             "engineering",
             "taxation",
             "public-services",
+            # DIRECTIVE 009 completion: the registry now covers every
+            # previously requested Ghanaian industry and public service.
+            "finance",
+            "logistics",
+            "construction",
+            "mining",
+            "culture",
+            "religion",
+            "tourism",
+            "employment",
+            "real-estate",
+            "telecoms",
         ):
             assert sector in GHANA_SECTORS
 
     def test_unknown_sector_refused(self) -> None:
         with pytest.raises(KnowledgeEngineError, match="unknown Ghanaian sector"):
-            valid_sector("mining")
+            valid_sector("nonexistent-sector")
 
     def test_empty_sector_defaults_to_general(self) -> None:
         assert valid_sector("") == "general"

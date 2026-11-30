@@ -68,6 +68,21 @@ GHANA_SECTORS: dict[str, str] = {
     "engineering": "Infrastructure, construction, utilities, standards",
     "taxation": "Tax administration, tax law, filing guidance",
     "public-services": "Public services, administrative services, identity",
+    # DIRECTIVE 009 Task 2 completion: the registry covers EVERY
+    # previously requested Ghanaian industry and public service
+    # (backlog coverage list): finance, logistics/customs,
+    # construction, mining, culture, religion, tourism, employment,
+    # real estate and telecoms alongside the originals.
+    "finance": "Banking, insurance, pensions, capital markets, payments",
+    "logistics": "Ports, customs, freight, warehousing, transit trade",
+    "construction": "Building, contracting, housing development, standards",
+    "mining": "Minerals, gold, bauxite, manganese, mining regulation",
+    "culture": "Arts, heritage, festivals, creative industries",
+    "religion": "Faith communities, religious bodies, practices",
+    "tourism": "Hospitality, travel, visitor attractions, tourism policy",
+    "employment": "Labour market, jobs, wages, workplace regulation",
+    "real-estate": "Land, title registration, property, conveyancing",
+    "telecoms": "Communications, spectrum, digital infrastructure, ICT",
     "general": "General reference not classified into a sector",
 }
 
