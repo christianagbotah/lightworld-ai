@@ -312,6 +312,17 @@ async def ingest_document(
     are indexed only if at least one novel chunk remains; otherwise the
     document is quarantined as fully duplicated.
     """
+    # Serialize version allocation and index replacement for a source on
+    # PostgreSQL. Refresh identity-map state after acquiring the row lock.
+    locked_source = (
+        await session.execute(
+            select(SourceModel)
+            .where(SourceModel.source_id == source.source_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    source = locked_source
     if source.status != "approved":
         raise IngestionError(
             f"ingestion refused: source {source.source_id} is not approved "
@@ -380,7 +391,11 @@ async def ingest_document(
         novel_indexes = set(range(len(chunks))) - set(duplicates.exact_duplicates) - set(
             duplicates.near_duplicates
         )
-        accepted_chunks = [chunks[i] for i in sorted(novel_indexes)]
+        # A partially changed document is a replacement snapshot, not
+        # just a collection of new passages. Preserve existing exact
+        # matches and all changed text, deduplicating only within the
+        # incoming document. Keep legacy all-duplicate quarantine.
+        accepted_chunks = list(dict.fromkeys(chunks)) if novel_indexes else []
         if not accepted_chunks:
             quarantined = True
             reasons.append(
