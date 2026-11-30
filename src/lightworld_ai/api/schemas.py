@@ -91,6 +91,16 @@ class ChatRequest(BaseModel):
     attachment_kinds: list[str] | None = Field(
         default=None, max_length=16
     )
+    # DIRECTIVE 009 Task 4: TENANT-AUTHORIZED document attachments - real
+    # document ids from the requesting tenant's document library. Each id
+    # is resolved and authorized against the tenant's OWN documents
+    # (cross-tenant references fail closed); the documents' VERIFIED
+    # content becomes the turn's provider evidence context, and the
+    # effective attachment kinds are DERIVED from the real documents
+    # rather than trusted from client labels.
+    attachment_document_ids: list[str] | None = Field(
+        default=None, max_length=16
+    )
 
 
 class PlatformAdminProvisionRequest(BaseModel):

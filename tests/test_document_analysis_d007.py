@@ -309,8 +309,14 @@ class TestAnalysisEndpoints:
         )
         assert question.status_code == 200, question.text
         qbody = question.json()
-        assert qbody["model_qa"]["available"] is False
-        assert "deterministic" in qbody["method"]
+        # DIRECTIVE 009 Task 4: the wired provider answers with the
+        # document's verified content; the keyword matches remain as
+        # labelled supporting evidence.
+        assert qbody["model_qa"]["available"] is True
+        assert qbody["model_qa"]["method"] == "model-document-qa-v1"
+        assert qbody["model_qa"]["consistent"] is True
+        assert "deterministic" not in qbody["model_qa"]["method"]
+        assert qbody["keyword_lookup"]["matches"]
 
     async def test_structured_and_spreadsheet_endpoints(self, client: AsyncClient) -> None:
         headers = await register_and_login(client, "analysis-2@example.com")
