@@ -21,6 +21,10 @@ from lightworld_ai.api.schemas import (
     TokenResponse,
     UserPublic,
 )
+from lightworld_ai.billing.beta_access import (
+    ENFORCEMENT_ENFORCED,
+    invite_code_is_live,
+)
 from lightworld_ai.mailer import recovery_available
 from lightworld_ai.models import (
     AuditEventModel,
@@ -52,7 +56,40 @@ def _user_public(user: UserModel) -> UserPublic:
 
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
-async def register(body: RegisterRequest, session: AsyncSession = Depends(get_db)) -> UserPublic:
+async def register(
+    body: RegisterRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> UserPublic:
+    # DIRECTIVE 011 Task 5: INVITATION-ONLY registration while the beta
+    # admission gate is enforced. Without a live invitation code, public
+    # registration is refused (403) - an invitation and a consent record
+    # are forms; this is the real gate. The code is validated, never
+    # consumed here: the consented redemption happens afterwards through
+    # the normal beta flow.
+    enforcement_on = False
+    if request is not None and request.app is not None:
+        enforcement_on = (
+            getattr(request.app.state.settings, "beta_access_enforcement", "off")
+            == ENFORCEMENT_ENFORCED
+        )
+    if enforcement_on:
+        if not body.beta_invite_code.strip():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "registration is invitation-only during the controlled "
+                    "beta; a beta invitation code is required"
+                ),
+            )
+        live, invite_reason = await invite_code_is_live(
+            session, body.beta_invite_code
+        )
+        if not live:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=invite_reason,
+            )
     existing = await session.execute(
         select(UserModel).where(UserModel.email == body.email)
     )

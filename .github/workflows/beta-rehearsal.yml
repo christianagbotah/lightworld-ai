@@ -1,0 +1,297 @@
+# Isolated controlled-beta overlay rehearsal (DIRECTIVE 011 Task 5).
+#
+# Executes the ACTUAL beta-overlay rehearsal in an isolated hosted
+# environment. This is NOT a deployment authorization: the shared VPS
+# stays excluded until the signed capacity review exists
+# (deploy/beta/RESOURCE_BUDGETS.md), and production remains blocked by
+# docs/PRODUCTION_READINESS.md. The rehearsal covers:
+#
+#   * the full stack (postgres + api + web + nginx proxy) with the beta
+#     overlay applied through an ISOLATED compose project;
+#   * clean migrations on a fresh PostgreSQL to head (0021);
+#   * TLS termination through nginx with a DISPOSABLE rehearsal-only
+#     self-signed certificate (production requires operator-provisioned
+#     certificates; the certificate here is generated per-run and never
+#     persisted);
+#   * HTTP -> HTTPS redirect and unpublished direct ports (only 80/443
+#     are exposed, through the proxy);
+#   * runtime connectivity: api -> postgres, web -> api, health through
+#     the PROXY over TLS;
+#   * resource limits on every container (deploy/beta/
+#     RESOURCE_BUDGETS.md budgets present in the running containers);
+#   * THE ADMISSION JOURNEY over real TLS through the proxy:
+#     invitation-only registration, platform-admin bootstrap out of band,
+#     invitation acceptance (consented redemption) granting access,
+#     unadmitted 403, revoked participation 403, platform-admin exemption;
+#   * backup + genuine restoration (manifest verification, schema
+#     re-created from the dump, the admission gate still enforcing
+#     after restore);
+#   * teardown with volumes removed (nothing persists).
+
+name: Beta overlay rehearsal
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/d011-operational-runtime-corrections
+
+permissions:
+  contents: read
+
+env:
+  LIGHTWORLD_PG_PASSWORD: beta-rehearsal-pg-not-secret
+  LIGHTWORLD_JWT_SECRET: beta-rehearsal-jwt-0123456789abcdef-0123456789abcdef
+  LIGHTWORLD_BETA_PUBLIC_ORIGIN: https://beta-rehearsal.invalid
+  PROJECT: lightworld-beta-rehearsal
+
+jobs:
+  beta-overlay-rehearsal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disposable rehearsal TLS certificate
+        run: |
+          # REHEARSAL-ONLY: a fresh self-signed certificate generated per
+          # run and thrown away. Production requires operator-provisioned
+          # certificates (RUNBOOK.md §0) - never a self-signed one.
+          mkdir -p "$HOME/beta-tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+            -keyout "$HOME/beta-tls/privkey.pem" \
+            -out "$HOME/beta-tls/fullchain.pem" \
+            -subj "/CN=beta-rehearsal.invalid" \
+            >/dev/null 2>&1
+          test -s "$HOME/beta-tls/fullchain.pem"
+          test -s "$HOME/beta-tls/privkey.pem"
+
+      - name: Compose overlay config validation
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            config --quiet
+          echo "beta overlay composes cleanly"
+
+      - name: Fresh PostgreSQL + clean migrations to head
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            up -d postgres
+          for i in $(seq 1 30); do
+            docker compose -p "$PROJECT" -f docker-compose.yml \
+              -f deploy/beta/docker-compose.beta.yml \
+              exec -T postgres pg_isready -U lightworld -d lightworld \
+              && break || sleep 2
+          done
+          docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            run --rm api alembic upgrade head
+          HEAD=$(docker compose -p "$PROJECT" -f docker-compose.yml \
+            -f deploy/beta/docker-compose.beta.yml \
+            exec -T postgres psql -U lightworld -d lightworld -tAc \
+            "select version_num from alembic_version;")
+          echo "alembic head: ${HEAD}"
+          test "$HEAD" = "0021_d011_beta_access"
+
+      - name: Bring up the isolated beta stack
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            up -d --build
+          for i in $(seq 1 40); do
+            curl -fsS -k https://localhost/api/v1/health >/dev/null 2>&1 && break
+            sleep 3
+          done
+          curl -fsS -k https://localhost/api/v1/health
+          echo "beta stack healthy through the TLS proxy"
+
+      - name: Resource limits are present on every container
+        run: |
+          for service in postgres api web proxy; do
+            MEM=$(docker inspect "$(docker compose -p "$PROJECT" ps -q "$service")" \
+              --format '{{.HostConfig.Memory}}')
+            echo "$service memory limit: ${MEM}"
+            test "${MEM}" -gt 0
+          done
+
+      - name: TLS redirect and unpublished direct ports
+        run: |
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' \
+            http://localhost/api/v1/health)
+          echo "HTTP status: ${CODE} (expect 301)"
+          test "$CODE" = "301"
+          # The API and database ports are NEVER published in the beta
+          # overlay - only 80/443 through the proxy.
+          if curl -fsS http://localhost:8000 >/dev/null 2>&1; then
+            echo "REFUSED: direct API port is reachable"; exit 1
+          fi
+          if curl -fsS http://localhost:3000 >/dev/null 2>&1; then
+            echo "REFUSED: direct web port is reachable"; exit 1
+          fi
+          echo "only the proxy publishes ports"
+
+      - name: Web frontend served through the proxy
+        run: |
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -k \
+            https://localhost/)
+          echo "web through proxy: ${CODE}"
+          test "$CODE" = "200"
+
+      - name: Admission journey (enforced) over TLS through the proxy
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          BASE="https://localhost"
+          # 1. Registration is INVITATION-ONLY under the enforced gate.
+          CODE=$(curl -s -o /tmp/reg.json -w '%{http_code}' -k \
+            -X POST "$BASE/api/v1/auth/register" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"stranger@beta.invalid","password":"Stranger-011!x","display_name":"Stranger"}')
+          echo "uninvited registration: ${CODE}"
+          grep -q "invitation-only" /tmp/reg.json
+          test "$CODE" = "403"
+
+          # 2. Platform-admin bootstrap is OUT OF BAND (the audited script).
+          echo "Rehearsal-Admin-011!" | docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            run --rm -T api python scripts/provision_platform_admin.py \
+            --email ops@beta-rehearsal.invalid
+
+          # 3. Admin login (login is exempt from the gate).
+          ADMIN_TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ops@beta-rehearsal.invalid","password":"Rehearsal-Admin-011!"}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+          test -n "${ADMIN_TOKEN}"
+
+          # 4. The admin mints one invitation.
+          INVITE=$(curl -fsS -k -X POST "$BASE/api/v1/commercial/beta/invites" \
+            -H "Authorization: Bearer ${ADMIN_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -d '{"cohort":"beta-rehearsal","max_redemptions":5}')
+          INVITE_CODE=$(echo "${INVITE}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["code"])')
+          INVITE_ID=$(echo "${INVITE}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          echo "invite minted: ${INVITE_ID}"
+          test -n "${INVITE_CODE}"
+
+          # 5. Invited registration succeeds; login issues a token.
+          CODE=$(curl -s -o /tmp/reg2.json -w '%{http_code}' -k \
+            -X POST "$BASE/api/v1/auth/register" \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"participant@beta.invalid\",\"password\":\"Participant-011!x\",\"display_name\":\"Participant\",\"beta_invite_code\":\"${INVITE_CODE}\"}")
+          echo "invited registration: ${CODE}"
+          test "$CODE" = "201"
+          TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"participant@beta.invalid","password":"Participant-011!x"}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+
+          # 6. WITHOUT redemption the gate refuses every product path.
+          GATED=$(curl -s -o /tmp/gated.json -w '%{http_code}' -k \
+            "$BASE/api/v1/sessions" -H "Authorization: Bearer ${TOKEN}")
+          echo "pre-redemption sessions: ${GATED}"
+          test "$GATED" = "403"
+          grep -q "not-invited" /tmp/gated.json
+
+          # 7. The CONSENTED redemption admits the user.
+          TERMS=$(curl -fsS -k "$BASE/api/v1/commercial/beta/status" \
+            -H "Authorization: Bearer ${TOKEN}" | true)
+          REDEEM=$(curl -s -o /tmp/redeem.json -w '%{http_code}' -k \
+            -X POST "$BASE/api/v1/commercial/beta/redeem" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"code\":\"${INVITE_CODE}\",\"accept_terms_version\":\"beta-terms-2026-11-30-v1\"}")
+          echo "redemption: ${REDEEM}"
+          test "$REDEEM" = "201"
+          SESSIONS=$(curl -s -o /dev/null -w '%{http_code}' -k \
+            "$BASE/api/v1/sessions" -H "Authorization: Bearer ${TOKEN}")
+          echo "post-redemption sessions: ${SESSIONS}"
+          test "$SESSIONS" = "200"
+
+          # 8. Revoked participation: the admin revokes, access closes.
+          PART=$(curl -fsS -k "$BASE/api/v1/commercial/beta/participants" \
+            -H "Authorization: Bearer ${ADMIN_TOKEN}")
+          PART_ID=$(echo "${PART}" | python3 -c \
+            'import json,sys; rows=json.load(sys.stdin); print([r["id"] for r in rows if r["status"]=="active"][0])')
+          REVOKED=$(curl -s -o /tmp/revoked.json -w '%{http_code}' -k \
+            -X POST "$BASE/api/v1/commercial/beta/participants/${PART_ID}/revoke" \
+            -H "Authorization: Bearer ${ADMIN_TOKEN}")
+          echo "revocation: ${REVOKED}"
+          test "$REVOKED" = "200"
+          AFTER=$(curl -s -o /tmp/after.json -w '%{http_code}' -k \
+            "$BASE/api/v1/sessions" -H "Authorization: Bearer ${TOKEN}")
+          echo "post-revocation sessions: ${AFTER}"
+          test "$AFTER" = "403"
+          grep -q "revoked" /tmp/after.json
+
+          # 9. The platform admin stays admitted (administers the program).
+          ADMIN_OK=$(curl -s -o /dev/null -w '%{http_code}' -k \
+            "$BASE/api/v1/commercial/beta/invites" \
+            -H "Authorization: Bearer ${ADMIN_TOKEN}")
+          echo "admin invites list: ${ADMIN_OK}"
+          test "$ADMIN_OK" = "200"
+
+      - name: Backup + genuine restoration rehearsal
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          COMPOSE="docker compose -p ${PROJECT} -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml"
+          STAMP="beta-rehearsal-$(date -u +%Y%m%dT%H%M%SZ)"
+          mkdir -p "deploy/backups/${STAMP}"
+          # Same shape as scripts/backup.sh, bound to the isolated project.
+          ${COMPOSE} exec -T postgres pg_dump -U lightworld -d lightworld \
+            | gzip > "deploy/backups/${STAMP}/db.sql.gz"
+          ${COMPOSE} exec -T api tar -C /var/lib/lightworld -czf - documents \
+            | gzip > "deploy/backups/${STAMP}/documents.tar.gz"
+          {
+            echo "$(sha256sum "deploy/backups/${STAMP}/db.sql.gz" | cut -d' ' -f1)  db.sql.gz"
+            echo "$(sha256sum "deploy/backups/${STAMP}/documents.tar.gz" | cut -d' ' -f1)  documents.tar.gz"
+          } > "deploy/backups/${STAMP}/SHA256SUMS.txt"
+          (cd "deploy/backups/${STAMP}" && sha256sum -c SHA256SUMS.txt)
+
+          # Genuine restore: drop + recreate + reload the dump, then prove
+          # the schema AND the admission data came back.
+          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='lightworld' AND pid <> pg_backend_pid();" >/dev/null
+          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+            "DROP DATABASE IF EXISTS lightworld;"
+          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+            "CREATE DATABASE lightworld;"
+          gunzip -c "deploy/backups/${STAMP}/db.sql.gz" \
+            | ${COMPOSE} exec -T postgres psql -U lightworld -d lightworld -q
+          gunzip -c "deploy/backups/${STAMP}/documents.tar.gz" \
+            | ${COMPOSE} exec -T api sh -c \
+            "rm -rf /var/lib/lightworld/documents && tar -C /var/lib/lightworld -xzf -"
+
+          HEAD=$(${COMPOSE} exec -T postgres psql -U lightworld -d lightworld -tAc \
+            "select version_num from alembic_version;")
+          echo "restored alembic head: ${HEAD}"
+          test "$HEAD" = "0021_d011_beta_access"
+          PARTICIPATIONS=$(${COMPOSE} exec -T postgres psql -U lightworld -d lightworld -tAc \
+            "select count(*) from beta_participations;")
+          echo "restored beta participations: ${PARTICIPATIONS}"
+          test "${PARTICIPATIONS}" -ge 1
+
+      - name: Admission gate still enforcing after the restore
+        run: |
+          BASE="https://localhost"
+          TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"participant@beta.invalid","password":"Participant-011!x"}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+          CODE=$(curl -s -o /tmp/post-restore.json -w '%{http_code}' -k \
+            "$BASE/api/v1/sessions" -H "Authorization: Bearer ${TOKEN}")
+          echo "post-restore revoked-participant sessions: ${CODE}"
+          test "$CODE" = "403"
+          grep -q "revoked" /tmp/post-restore.json
+
+      - name: Teardown (nothing persists)
+        run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          docker compose -p "$PROJECT" \
+            -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
+            down -v --remove-orphans
+          rm -rf "$HOME/beta-tls"
+          echo "isolated beta rehearsal torn down; no volumes or certificates remain"

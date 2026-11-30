@@ -31,6 +31,11 @@ services:
       LIGHTWORLD_PAYMENT_PROVIDER: offline-sandbox
       LIGHTWORLD_CHAT_RATE_LIMIT_PER_MINUTE: "20"
       LIGHTWORLD_GLOBAL_RATE_LIMIT_PER_MINUTE: "600"
+      # DIRECTIVE 011 Task 5: the APPLICATION-LEVEL admission gate. Every
+      # authenticated /api/v1 request requires an ACTIVE beta
+      # participation; registration is invitation-only. An invitation,
+      # redemption or consent RECORD alone admits no one.
+      LIGHTWORLD_BETA_ACCESS_ENFORCEMENT: "enforced"
     volumes:
       - documents:/var/lib/lightworld/documents
     deploy:
@@ -76,7 +81,11 @@ services:
       - "443:443"
     volumes:
       - ./deploy/beta/nginx/beta.conf:/etc/nginx/conf.d/default.conf:ro
-      - /etc/lightworld/beta/tls:/etc/nginx/tls:ro
+      # Operator default: the host path provisioned in RUNBOOK.md §0. The
+      # isolated REHEARSAL overrides it with a disposable rehearsal
+      # certificate directory through the same variable - the operator's
+      # production certificates are never in the repository either way.
+      - ${LIGHTWORLD_BETA_TLS_DIR:-/etc/lightworld/beta/tls}:/etc/nginx/tls:ro
     depends_on:
       api:
         condition: service_healthy

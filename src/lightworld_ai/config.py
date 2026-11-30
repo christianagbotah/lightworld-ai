@@ -185,6 +185,17 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default=",".join(DEFAULT_CORS_ORIGINS))
     auto_create_tables: bool = Field(default=True)
 
+    # DIRECTIVE 011 Task 5: application-level controlled-beta admission
+    # enforcement. "enforced" mounts the beta access gate middleware
+    # (every authenticated /api/v1 request requires an ACTIVE beta
+    # participation; registration becomes invitation-only). "off" (the
+    # default) keeps normal access. Enabling this does NOT authorize any
+    # deployment - the beta deployment gates stay binding.
+    beta_access_enforcement: Literal["off", "enforced"] = Field(
+        default="off",
+        description="Application-level controlled-beta admission gate.",
+    )
+
     @field_validator("environment")
     @classmethod
     def _lower(cls, value: str) -> str:

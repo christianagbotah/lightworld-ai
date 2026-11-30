@@ -18,10 +18,12 @@ mechanisms.
    CAPACITY_REVIEW.md with measured host numbers exists HERE.
 4. A restore rehearsal passed on this host (the staging rehearsal's
    restore check is the template).
-5. Admission enforcement and a reviewed model-powered runtime configuration
-   are still blocking. The invitation API is not an application access
-   gate by itself. This overlay uses staging settings and must not be
-   exposed publicly until private access control is verified.
+5. Admission enforcement: IMPLEMENTED (DIRECTIVE 011 Task 5) - the
+   overlay sets `LIGHTWORLD_BETA_ACCESS_ENFORCEMENT=enforced`, so every
+   authenticated `/api/v1` request requires an ACTIVE beta participation
+   and registration is invitation-only. Still blocking: the reviewed
+   model-powered runtime configuration (serving profile chosen from
+   measured numbers).
 6. Model artifact provisioned via `scripts/provision_model_artifact.py`
    with its sha256 recorded; serving profile chosen from measured
    numbers (DIRECTIVE 011 Task 2 evidence).

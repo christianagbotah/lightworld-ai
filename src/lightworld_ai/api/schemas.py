@@ -8,6 +8,11 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(min_length=1, max_length=255)
+    # DIRECTIVE 011 Task 5: invitation-only registration while the beta
+    # admission gate is enforced (LIGHTWORLD_BETA_ACCESS_ENFORCED=enforced).
+    # Ignored when enforcement is off. The code is VALIDATED, not consumed:
+    # the consented redemption still goes through /commercial/beta/redeem.
+    beta_invite_code: str = Field(default="", max_length=64)
 
 
 class LoginRequest(BaseModel):
