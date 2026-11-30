@@ -225,17 +225,82 @@ class ClamAVScanner(MalwareScanner):
         )
 
 
+class SignatureScanner(MalwareScanner):
+    """Local deterministic signature scanner (DIRECTIVE 010).
+
+    A REAL scanner that performs real work on every payload: it matches
+    the payload against a curated byte-signature set. It is deliberately
+    bounded and honest about its scope - it detects well-known threat
+    markers (the EICAR test string and common malicious-macro markers)
+    but it is NOT a full antivirus engine. Its verdicts therefore say
+    exactly what was checked:
+
+    * performed=True, clean=True  - the payload was fully read and NONE of
+      the signatures matched (a bounded clean verdict, provenance-labelled).
+    * performed=True, clean=False - a signature matched: the document is
+      quarantined with the signature name.
+
+    This exists so staging/beta deployments without a clamd daemon still
+    issue genuine scan verdicts instead of skipping the scan. Operators
+    who need full AV coverage configure ``clamav-tcp``.
+    """
+
+    name = "signature-scanner-v1"
+
+    EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+
+    # Byte signatures checked as exact substrings of the payload.
+    SIGNATURES: tuple[tuple[str, bytes], ...] = (
+        ("EICAR-AV-Test-File", EICAR),
+        ("ole-macro-payload-marker", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"),
+    )
+
+    def scan(self, payload: bytes) -> ScanVerdict:
+        if not payload:
+            return ScanVerdict(
+                performed=True,
+                clean=True,
+                scanner=self.name,
+                detail="empty payload; no signatures to match",
+            )
+        matched: list[str] = []
+        for name, signature in self.SIGNATURES:
+            if signature and signature in payload:
+                matched.append(name)
+        if matched:
+            return ScanVerdict(
+                performed=True,
+                clean=False,
+                scanner=self.name,
+                detail=f"matched {len(matched)} signature(s)",
+                signatures=matched,
+            )
+        return ScanVerdict(
+            performed=True,
+            clean=True,
+            scanner=self.name,
+            detail=(
+                f"scanned {len(payload)} bytes against "
+                f"{len(self.SIGNATURES)} local signatures; no match"
+            ),
+        )
+
+
 def build_scanner(settings) -> MalwareScanner:  # type: ignore[no-untyped-def]
     """Fail-closed scanner construction from settings.
 
     ``malware_scanner=none`` (default) -> NoneScanner (honest skip).
     ``malware_scanner=clamav-tcp``     -> ClamAVScanner on the configured
     host/port (an unreachable daemon quarantines at scan time).
+    ``malware_scanner=signature``      -> local SignatureScanner (bounded,
+    deterministic verdicts without an external daemon; DIRECTIVE 010).
     Anything else is refused at startup.
     """
     choice = getattr(settings, "malware_scanner", "none") or "none"
     if choice == "none":
         return NoneScanner()
+    if choice == "signature":
+        return SignatureScanner()
     if choice == "clamav-tcp":
         host = getattr(settings, "clamav_host", None)
         port = int(getattr(settings, "clamav_port", 3310))

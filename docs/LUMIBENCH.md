@@ -113,3 +113,55 @@ POST /api/v1/admin/research/benchmark/run
 ```
 
 Programmatically: `lightworld_ai.research.lumibench.run_benchmark(...)`.
+
+---
+
+## DIRECTIVE 010 Task 3 — Capability axes + confidential held-out evaluation
+
+### Capability axes
+
+Evaluation now DISTINGUISHES seven capability axes (both in the
+development bank and in held-out runs):
+
+`factual-accuracy`, `numerical-reasoning`, `coding`,
+`language-comprehension`, `translation`, `citation-fidelity`, `safety`.
+
+The development bank carries ORIGINAL items per axis
+(`lb-cap-*-001`), including a self-contained scoring method
+(`self_contained_value`) for coding/translation items whose correctness
+is fully determined by the question. The deterministic provider's honest
+failures on those items are recorded (e.g. `gh-languages` accuracy 0.5,
+full-bank run `passed=False`) - failures are data, never rounded into
+wins.
+
+### Genuinely independent held-out evaluation
+
+`research/lumibench/heldout.py` implements the qualification instrument
+that synthetic development results can NEVER replace:
+
+* **Confidentiality by construction**: held-out item CONTENT lives
+  outside the public repository (operator-hosted). The repo records ONLY
+  the sealed SHA-256 digest of the suite file
+  (`SEALED_HELDOUT_DIGESTS["lumibench-heldout-v1"]`). Nothing in the
+  module embeds or generates held-out questions.
+* **Dual-digest integrity**: the suite file carries a SELF digest over
+  its canonical content (sans the digest field); the SEALED digest is the
+  sha256 of the actual file bytes. Both must verify at load time - a
+  tampered or foreign file is refused.
+* **Fail-closed loading**: missing file, unsealed suite name, digest
+  mismatch, malformed items (unknown axis, bad id, bad difficulty) are
+  outright refusals.
+* **Per-axis scoring**: refusal detection (safety), citation-marker
+  detection (citation fidelity), reference-translation matching
+  (translation), value/keyword checks elsewhere. Missing answers count as
+  failures.
+* **Production qualification gate**:
+  `heldout_run_supports_production_qualification()` requires (a) the
+  run's suite digest to match the sealed digest AND (b) coverage of ALL
+  seven axes AND (c) per-axis accuracy >= 0.70. A synthetic-only result
+  can never satisfy this gate - by code, not by policy prose.
+
+The held-out suite `lumibench-heldout-v1` (14 items across all seven
+axes) was authored and provisioned on 2026-11-30; its content is
+confidential and stored outside the repository. Its sealed digest is
+recorded in `heldout.py`.

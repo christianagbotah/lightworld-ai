@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import queue
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -216,11 +217,20 @@ def _load_artifact_bytes(
 
 
 def _hash_tokenizer_artifacts(artifact_dir: Path) -> str:
-    """SEPARATE tokenizer artifact hash (never mixed into the weight hash)."""
+    """SEPARATE tokenizer artifact hash (never mixed into the weight hash).
+
+    DIRECTIVE 010: operator metadata written by the provisioning tool
+    (``manifest.json``) is EXCLUDED - it is provenance ABOUT the artifact,
+    not a tokenizer artifact, and its presence must not change the model's
+    tokenizer identity (provisioning records the hash before the manifest
+    exists; offline re-verification must match it afterwards).
+    """
     resolved = artifact_dir.resolve()
     records: list[tuple[str, int, str]] = []
     for path in sorted(resolved.rglob("*")):
         if path.is_symlink() or not path.is_file():
+            continue
+        if path.name.lower() == "manifest.json":
             continue
         if path.suffix.lower() not in TOKENIZER_SUFFIXES:
             continue
@@ -350,6 +360,7 @@ class TransformersEngine:
         device: str = "cpu",
         context_window_tokens: int = 4096,
         dtype: str = "float32",
+        stream_timeout_seconds: float = 120.0,
     ) -> None:
         try:
             import torch
@@ -364,11 +375,18 @@ class TransformersEngine:
         self._device = device
         self._dtype = dtype
         self._context_window_tokens = max(1, int(context_window_tokens))
+        # DIRECTIVE 010: bounded streamer waits. A generation that dies
+        # BEFORE its first token (e.g. a prompt longer than the model's
+        # positional capacity) must surface as an honest error, never an
+        # unbounded hang: the streamer wait is capped and the worker's
+        # exception is always drained.
+        self._stream_timeout_seconds = max(1.0, float(stream_timeout_seconds))
         self._model: object | None = None
         self._tokenizer: object | None = None
         self._artifact_hash = ""
         self._tokenizer_hash = ""
         self._loaded_evidence: LoadedArtifactEvidence | None = None
+        self._max_positions: int | None = None
 
     @property
     def context_window_tokens(self) -> int:
@@ -415,6 +433,15 @@ class TransformersEngine:
         model_api: Any = model
         model_api.to(self._device)
         model_api.eval()
+        # DIRECTIVE 010: record the model's TRUE positional capacity so a
+        # prompt the model CANNOT process is refused honestly and fast (the
+        # configured context window is an operator policy; the model's
+        # positional table is a hard architectural fact).
+        model_config = getattr(model, "config", None)
+        positions = getattr(model_config, "n_positions", None) or getattr(
+            model_config, "max_position_embeddings", None
+        )
+        self._max_positions = int(positions) if positions else None
         self._tokenizer = tokenizer
         self._model = model
         self._artifact_hash = combined
@@ -466,6 +493,20 @@ class TransformersEngine:
         transformers_api: Any = self._transformers
         engine_model: Any = self._model
 
+        # DIRECTIVE 010: honest fast refusal for prompts the MODEL cannot
+        # process. The operator's context window policy may allow a prompt
+        # that exceeds the model's actual positional table; generating then
+        # crashes in the worker BEFORE the first token - which used to hang
+        # the stream forever. Measure with the REAL tokenizer and refuse.
+        if self._max_positions is not None:
+            prompt_token_count = len(self._tokenizer.encode(prompt))  # type: ignore[attr-defined]
+            if prompt_token_count > self._max_positions:
+                raise ServingEngineError(
+                    f"prompt is ~{prompt_token_count} tokens but the loaded "
+                    f"model's positional capacity is {self._max_positions}; "
+                    "refusing instead of hanging on a generation that cannot start"
+                )
+
         class _CancelCriteria(
             transformers_api.StoppingCriteria
         ):
@@ -483,8 +524,11 @@ class TransformersEngine:
 
         cancel_criteria = _CancelCriteria()
         stopping = transformers_api.StoppingCriteriaList([cancel_criteria])
+        # DIRECTIVE 010: BOUNDED streamer waits. timeout makes the streamer's
+        # queue.get raise queue.Empty instead of blocking forever, so a
+        # worker that dies before its first token can never wedge the stream.
         streamer = transformers_api.TextIteratorStreamer(
-            self._tokenizer, skip_prompt=True
+            self._tokenizer, skip_prompt=True, timeout=self._stream_timeout_seconds
         )
         tokenizer: Any = self._tokenizer
         tokenized = tokenizer(prompt, return_tensors="pt")
@@ -508,13 +552,25 @@ class TransformersEngine:
             )
             loop = asyncio.get_running_loop()
             iterator = iter(streamer)
+            stream_deadline = time.monotonic() + self._stream_timeout_seconds
             try:
                 while True:
                     if should_stop is not None and should_stop():
                         break
-                    chunk = await loop.run_in_executor(
-                        None, lambda: next(iterator, exhausted)
-                    )
+                    try:
+                        chunk = await loop.run_in_executor(
+                            None, lambda: next(iterator, exhausted)
+                        )
+                    except queue.Empty:
+                        # No token within the bounded wait. If the caller's
+                        # stop hook fired, end; otherwise keep waiting up to
+                        # the stream deadline - a slow first token is not an
+                        # error, an UNBOUNDED wait is.
+                        if should_stop is not None and should_stop():
+                            break
+                        if time.monotonic() > stream_deadline:
+                            break
+                        continue
                     if chunk is exhausted:
                         break
                     if chunk:
@@ -525,8 +581,15 @@ class TransformersEngine:
                 # completes promptly. On consumer disconnect the runtime
                 # sets its cancel event, which the criteria consults.
                 streamer.end()
-                # Surface generation errors (fail-closed).
-                await loop.run_in_executor(None, future.result)
+                # Surface generation errors (fail-closed). A worker that
+                # crashed before its first token raises here - honestly,
+                # instead of leaving the stream wedged.
+                try:
+                    await loop.run_in_executor(None, future.result)
+                except Exception as exc:
+                    raise ServingEngineError(
+                        f"generation failed inside the model worker: {exc}"
+                    ) from exc
         finally:
             executor.shutdown(wait=False)
 

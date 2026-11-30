@@ -98,7 +98,7 @@ class Settings(BaseSettings):
     # unreachability quarantines uploads - fail-closed.
     documents_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
     documents_storage_root: str = Field(default="./data/documents")
-    malware_scanner: str = Field(default="none", pattern="^(none|clamav-tcp)$")
+    malware_scanner: str = Field(default="none", pattern="^(none|clamav-tcp|signature)$")
     clamav_host: str | None = None
     clamav_port: int = Field(default=3310, ge=1, le=65535)
     # DIRECTIVE 005 Task 5: payment providers. The offline sandbox is the

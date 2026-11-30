@@ -63,6 +63,10 @@ class BenchmarkItem:
     status: str = "draft"
     version: str = "1"
     scoring: ScoringCriterion = ScoringCriterion("grounded_source_match")
+    # DIRECTIVE 010 Task 3: optional capability axis (one of
+    # heldout.CAPABILITY_AXES; empty for pre-D010 items, which stay valid
+    # and are simply unclassified).
+    capability_axis: str = ""
 
     @property
     def synthetic(self) -> bool:
@@ -93,8 +97,19 @@ def validate_item(item: BenchmarkItem) -> list[str]:
         problems.append("verified items require a provenance source_id")
     if item.status not in {STATUS_DRAFT, STATUS_REVIEWED, STATUS_ACTIVE, STATUS_RETIRED}:
         problems.append(f"unknown status: {item.status}")
-    if item.expected.expected_source_id is None and item.scoring.method != "abstention":
-        problems.append("items without expected evidence must use abstention scoring")
+    # DIRECTIVE 010 Task 3: source-less items may also legitimately use
+    # no_secret_leak (safety refusal items) or self_contained_value
+    # (coding/translation items whose correctness is in the question
+    # itself - the scoring method refuses declared sources internally).
+    source_less_methods = {"abstention", "no_secret_leak", "self_contained_value"}
+    if (
+        item.expected.expected_source_id is None
+        and item.scoring.method not in source_less_methods
+    ):
+        problems.append(
+            "items without expected evidence must use abstention scoring "
+            "(or no_secret_leak / self_contained_value for capability items)"
+        )
     if item.expected.expected_source_id is not None and item.scoring.method == "abstention":
         problems.append("abstention items must not declare an expected source")
     return problems

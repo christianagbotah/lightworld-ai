@@ -584,3 +584,209 @@ Engineering corrections delivered on top of PR #17 (3387db8; 9 regressions):
   (87.5%), real CPU inference, pinned public weights verified. The PR
   remains OPEN for ChatGPT's evidence integration; nothing was
   duplicated or modified.
+
+---
+
+## DIRECTIVE 010 — Genuine Intelligence, Ghanaian Knowledge and Controlled Beta Readiness (2026-11-30)
+
+Session state: main @ 58ed092 = d17f69e + PR #16 merge (LUMI-BASELINE-004
+evidence integrated after hosted CI success on 84b82af). PR #18
+(LUMI-ADAPT-001, ChatGPT) remains OPEN and untouched.
+
+### Task 1 — Genuine integrated AI runtime [COMPLETE] (branch feat/d010-task1-runtime)
+
+- [x] Real-model staged journey: scripts/staging_journey.py boots the
+  ISOLATED serving runtime (its own process) with a hash-verified
+  pretrained artifact AND the real FastAPI backend (second process,
+  chat_provider=local-open-weight), then drives genuine loopback HTTP
+  through: artifact pre-flight, serving identity proof, real process RSS,
+  register/login, session create, tenant document upload (signature
+  scanner verdict + isolated parse), grounded SSE streaming turn
+  (route/delta/citation/done with the fail-closed citation guard live),
+  document QA, mathematical tool routing (144*12=1728 verified=True),
+  conversation history, mid-stream cancellation, concurrent generations
+  (3 parallel) and final serving stats. 14/14 steps OK with
+  HuggingFaceTB/SmolLM2-135M-Instruct @ 12fd25f7 (Apache-2.0; README
+  license section recorded as in-repo evidence):
+  deploy/staging_journey/20261130T092507Z/journey.{json,md}
+- [x] Artifact provisioning with fail-closed licensing:
+  scripts/provision_model_artifact.py resolves the hub license tag,
+  refuses non-allow-listed families BEFORE download (Apache-2.0/MIT
+  only), requires in-repo license evidence (LICENSE file or README
+  section), and writes manifest.json (weights-only sha256, tokenizer
+  sha256, file inventory). manifest.json is EXCLUDED from the identity
+  hashes everywhere (provenance ABOUT the artifact, not part of it).
+- [x] Quantization research IMPLEMENTED + MEASURED:
+  src/lightworld_ai/serving/quantization.py (torch dynamic int8; packed
+  qint8 tensors counted for real; honest notes when an artifact gains no
+  storage reduction). docs/QUANTIZATION_RESEARCH.md records the trade-off
+  table (torchao/ONNX/GGUF recorded-not-activated; bitsandbytes excluded
+  as CUDA-only; no paid infrastructure). A quantized candidate would
+  still need its own manifest + evaluation gates before serving.
+- [x] Process memory evidence: serving /health now reports genuine
+  process_rss_kib + peak_rss_kib (measured, never estimated).
+- [x] HANG-PREVENTION FIX (genuine defect found by the journey): a prompt
+  longer than the model's positional capacity crashed the generation
+  worker BEFORE the first token and the unbounded TextIteratorStreamer
+  wait wedged the stream forever. Fixed: (a) the engine refuses such
+  prompts HONESTLY and fast using the REAL tokenizer against the model's
+  recorded positional capacity; (b) streamer waits are BOUNDED
+  (stream_timeout_seconds) and worker crashes are always surfaced
+  (future.result drained); (c) the runtime records the failure in its
+  health counters and surfaces it as an SSE error event. Regressions:
+  tests/test_staging_journey_d010.py.
+- [x] Hosted-CI journey equivalent: the D010 test module runs the SAME
+  journey with a locally built tiny genuine artifact (n_positions=1024)
+  over two real loopback uvicorn servers — no hub download needed in CI.
+- [x] Local verification at commit time: 942 local tests green; ruff +
+  mypy (128 files) clean.
+
+### Task 2 — Ghanaian knowledge acquisition [REGISTER COMPLETE; ingestion blocked by design] (this increment)
+
+- [x] SPECIFIC documents/datasets identified across ALL required sectors
+  (education, agriculture, taxation, economics, business, public
+  services, engineering, Ghanaian languages) with primary rights
+  evidence + retrieval dates: src/lightworld_ai/knowledge/
+  acquisition_candidates.py + docs/GHANA_ACQUISITION_CANDIDATES.md.
+- [x] Rights findings recorded honestly: GhaLII and GhanaNLP are
+  CC BY-NC 4.0 (non-commercial ONLY; commercial training REFUSED without
+  written permission); GRA/NaCCA/MoFA/GSS material is openly published
+  but carries NO express license (blocked-pending-rights); data.gov.gh's
+  license page was UNREACHABLE on retrieval (blocked); GS 1201 building
+  code is a sold standard (requires-approval).
+- [x] Fail-closed contract enforced IN CODE (tests):
+  zero authorized candidates, zero commercial-training intents, no
+  automatic approval path, human review mandatory, evidence+date
+  required per candidate, freshness facts recorded (Act 1151 effective
+  2026-01-01 revises Act 870; CPI monthly; editioned volumes).
+- [ ] Obtain written publisher approvals (external, per candidate);
+  ingestion remains zero until a candidate flips to authorized WITH
+  evidence + human review.
+
+### Task 3 — Independent evaluation [COMPLETE] (this increment)
+
+- [x] LumiBench-GH expanded with ORIGINAL development questions across
+  the SEVEN capability axes (factual accuracy, numerical reasoning,
+  coding, language comprehension, translation, citation fidelity,
+  safety): lb-cap-*-001 items + self_contained_value scoring; the
+  deterministic provider's honest failures recorded (gh-languages 0.5,
+  full-bank passed=False). tests/test_lumibench.py updated to the real
+  numbers.
+- [x] Genuinely independent held-out evaluation:
+  research/lumibench/heldout.py — confidential content OUTSIDE the repo,
+  dual-digest integrity (self digest + sealed file sha256), fail-closed
+  loading, per-axis scoring, production qualification gate (sealed digest
+  match + ALL seven axes >= 0.70). lumibench-heldout-v1 (14 items, all
+  axes) authored + provisioned 2026-11-30; ONLY the sealed digest is in
+  the repo (pinned by a no-content-leak test).
+- [x] No synthetic-only qualification: the held-out gate refuses runs
+  whose digest does not match the seal or that miss any axis;
+  synthetic development results alone can never qualify a model.
+- [x] Confidential held-out data never published (tests enforce).
+
+### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
+
+- [x] Research register of commercially permitted resources for the five
+  priority languages (src/lightworld_ai/languages/resources.py):
+  Common Voice Twi = CC0 (commercially permitted, 996 clips recorded);
+  FLORES+ = CC BY-SA 4.0 share-alike, EVALUATION-ONLY per its card;
+  GhanaNLP corpora = CC BY-NC 4.0 (non-commercial only); KASA-42 and
+  mGhana-ST = license UNVERIFIED (nothing may be used). Coverage report
+  is honest: only Twi has a permitted resource today.
+- [x] Measurable evaluations implemented
+  (src/lightworld_ai/languages/capability_eval.py):
+  tokenizer fertility + unknown-word rate against a genuine local
+  tokenizer; chrF + exact-match translation scoring; genuine WER/CER
+  (verified on classic examples); multiple-choice comprehension scoring;
+  TTS round-trip contract (requires BOTH real providers; honest
+  unavailable otherwise).
+- [x] NO fabrication: Ga/Fante/Dagbani translation references are
+  REFUSED until native-speaker-authored references exist; every result
+  records reference_origin and native_review_claimed=False; speech
+  status reports unavailability with reasons.
+- [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
+  Common Voice Twi ingestion remains gated by the acquisition workflow.
+
+### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
+
+- [x] OCR round-trip against INDEPENDENT fixtures
+  (media/multimodal_verification.py): known texts rendered at
+  print-quality resolution and read through tesseract 5.5.0; similarity
+  >= 0.9 per case; engine version recorded; a garbled fixture FAILS
+  honestly (failures are failures).
+- [x] TTS EXECUTED through espeak-ng: real WAV synthesis verified
+  structurally (RIFF header, frame rate, duration) and energetically
+  (non-silence RMS) - independent expectations, not self-claims. CI
+  provisioning extended (espeak-ng) so the genuine TTS test runs hosted.
+- [x] Capability report keeps speech-recognition, vision-inference,
+  image-generation and video-generation UNAVAILABLE with explicit
+  reasons (no wired ASR provider; no verified vision weights; no
+  functional image/video model on available compute). The WER/CER
+  harness + Common Voice Twi (CC0) are recorded as the ready path for
+  ASR once a provider is verified.
+- [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
+  verification, engine-absence refusals, report honesty.
+
+### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
+
+- [x] User feedback + incident reporting (THE beta-readiness gap):
+  POST /api/v1/feedback (feedback | incident; categories
+  bug/feature/general/billing/language/performance; incident severities
+  low/normal/high/critical; feature requests can NEVER be incidents);
+  users see only their own submissions; platform-admin triage view
+  (/feedback/tenant) sees all tenants; status transitions
+  (open/acknowledged/resolved/declined) with audited admin responses;
+  every submission and mutation is audited; anonymous submission refused
+  (401). Model UserFeedbackModel + migration 0018_d010_feedback
+  (PostgreSQL integration suite re-verified).
+- [x] Already-verified beta surfaces re-checked: secure registration/
+  login (JWT+argon2, enumeration-proof recovery), model-powered
+  workspace, subscription/usage management (settlement-gated),
+  administrator controls (strict platform/tenant separation), monitoring
+  + resource limits (distributed rate limits, quotas, serving budgets),
+  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
+
+
+### Task 7 — Commercial infrastructure [COMPLETE] (this increment)
+
+- [x] Invoice engine (src/lightworld_ai/billing/invoices.py + models
+  InvoiceModel/InvoiceLineModel + migration 0019_d010_commercial):
+  draft -> issued -> paid and draft|issued -> void, every mutation
+  audited; INV-YYYYMM-NNNNN numbering (unique-constrained, sequential
+  per billing month); Decimal money math (2dp, half-up).
+- [x] ONE path to paid: the generic transition machinery refuses paid
+  outright; only mark_paid() can set it and it requires a linked
+  payment transaction that is same-tenant, confirmed AND
+  settlement_verified (the DIRECTIVE 006 entitlement gate), and not
+  already bound to another non-void invoice (no double-charging).
+- [x] No double billing of usage: metered lines record source
+  usage-event ids; generation excludes events attached to any non-void
+  invoice; voiding RELEASES events (corrected re-issue possible);
+  issued/paid keep them locked. Metered unit prices come from the
+  reviewed catalog (chat_message = 0.0 GHS: chat is included in plan
+  quotas; the line documents volume without double-billing).
+- [x] No invented tax: tax_rate_bps (0..3000, schema-bounded) is
+  explicit input with a recorded tax_label naming its origin; a
+  non-zero rate without a label is refused; labelled rates compute
+  exactly (199.00 @ 150bps -> 2.99 / 201.99 verified in tests).
+- [x] Controlled-beta program (billing/beta_program.py +
+  BetaInviteModel/BetaParticipationModel): platform-admin minted
+  cohort-scoped invite codes (BETA- + 128-bit secret) with redemption
+  caps, expiry and revocation enforced at redeem time; redemption
+  requires EXACT acceptance of the pinned terms version
+  (BETA_TERMS_VERSION = beta-terms-2026-11-30-v1, docs/BETA_TERMS.md -
+  mismatch refused, no silent consent upgrade); one participation per
+  user (unique); leaving recorded, never erased; audits reference the
+  invite ID, NEVER the code value.
+- [x] Routes (api/routes_commercial.py, prefix /api/v1/commercial):
+  tenant-scoped invoice reads (cross-tenant -> 404), platform-admin-only
+  generate/issue/paid/void; beta admin surface (invites/revoke/
+  participants) and user surface (redeem/status/leave). Wired into the
+  app; smoke-tested.
+- [x] docs/COMMERCIAL_INFRASTRUCTURE.md records the honesty rules and
+  the deliberate out-of-scope boundaries (no live payments, no
+  hardcoded statutory rates, no simulated legal-entity invoicing).
+- [x] Verification at commit time: tests/test_commercial_d010.py (9
+  tests) green; full local suite 989 passed; ruff + mypy (135 files)
+  clean; tests/integration green on real PostgreSQL (migration chain
+  0001 -> 0019 upgrade head + full journey + reversibility).

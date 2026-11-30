@@ -872,3 +872,77 @@ release gates (docs/PRODUCTION_READINESS.md).
 
 ### Independent research: LUMI-BASELINE-004
 Retrieved completed hosted run 46356733165, Qwen3-4B BF16 CPU. Independently recomputed evidence and score: 21/24 strict exact matches (87.5%), zero missing, mean generation 35.440s on this runner, peak process RSS 8.022 GiB. Preserved original executed runner, snapshot and raw predictions in docs/research/evidence/LUMI-BASELINE-004. Added central registry spec and result hash pin; synthetic external evidence never production qualified. No historical evidence modified. Research PR #16 awaiting full hosted verification of the integration.
+
+## DIRECTIVE 010 session (2026-11-30) — Task 1 complete, PR #16 integrated
+
+Integration: PR #16 (ChatGPT's LUMI-BASELINE-004 Qwen3-4B BF16 evidence)
+VERIFIED against the directive's claims (21/24 = 87.50%, peak 8.02 GiB,
+mean 35.440s, Apache-2.0, pinned revision) and MERGED after hosted
+Foundation CI success on its head (84b82af): main is now 58ed092. PR #18
+(LUMI-ADAPT-001) and PR #3 remain OPEN and untouched; all historical
+evidence (PR #9 2/24 -> #11 5/24 -> #14 14/24 -> #16 21/24) preserved.
+
+Task 1 (genuine integrated AI runtime) COMPLETE on branch
+feat/d010-task1-runtime:
+* Staged journey 14/14 OK on REAL pretrained weights
+  (SmolLM2-135M-Instruct @ 12fd25f7, Apache-2.0): evidence at
+  deploy/staging_journey/20261130T092507Z/. Grounded turn TTFT 0.79s /
+  4.18s total; serving process peak RSS 1.5 GiB; concurrency 3 (honest
+  CPU serialization recorded); the fail-closed citation guard REPLACED
+  the tiny model's unverifiable draft (that replacement is a PASS of the
+  integrity contract, not a failure of the journey).
+* Fail-closed artifact provisioning (license allow-list + in-repo license
+  evidence + manifest hash; manifest.json excluded from identity hashes).
+* Quantization: torch dynamic int8 implemented + measured; honest
+  non-results recorded (docs/QUANTIZATION_RESEARCH.md); serving disabled
+  until a quantized candidate passes the evaluation gates.
+* GENUINE DEFECT FIXED: prompts beyond the model's positional capacity
+  used to wedge the serving stream forever (unbounded streamer wait after
+  a pre-first-token worker crash). Now: honest fast refusal (real
+  tokenizer vs recorded positional capacity), bounded streamer waits,
+  worker crashes surfaced, failures counted. Regressions added.
+* Local gates at commit: 942 tests green; ruff + mypy (128 files) clean.
+
+Constant rules unchanged: no paid GPU services, no live payments, no
+unauthorized datasets, no confidential held-out data published, no
+fabricated results, no unverified production deployments.
+
+## DIRECTIVE 010 session (2026-11-30) — Tasks 1-7 COMPLETE on feat/d010-task1-runtime
+
+Tasks 2-7 committed on branch feat/d010-task1-runtime (9003a75, 89d4618,
+5bb6710, 74b3ed4, 5f8aaf9, Task 7 commit), each with local gates green:
+
+* Task 2 — Ghanaian acquisition candidates registered with verified
+  rights findings; ingestion blocked by design until written approvals
+  + human review (fail-closed tests enforce zero authorized candidates).
+* Task 3 — independent evaluation: LumiBench-GH dev axes expanded;
+  confidential held-out gate (dual-digest, sealed, no-content-leak
+  tests) is the ONLY production qualification path.
+* Task 4 — Ghanaian language evaluation harness: tokenizer fertility,
+  chrF/exact-match, genuine WER/CER, comprehension MC; Ga/Fante/Dagbani
+  references REFUSED until native-authored references exist.
+* Task 5 — multimodal: OCR round-trip (tesseract) + TTS execution
+  (espeak-ng) verified against independent expectations; ASR/vision/
+  image/video reported UNAVAILABLE with reasons (nothing pretended).
+* Task 6 — user feedback + incident reporting (migration 0018):
+  authenticated, tenant-scoped, platform-admin triage, audited
+  transitions; feature requests can never be incidents.
+* Task 7 — commercial infrastructure (migration 0019): invoice engine
+  (one settlement-gated path to paid; no double billing; explicit tax;
+  audited lifecycle) + controlled-beta program (caps/expiry/revocation,
+  pinned-terms consent, code-free audits) + docs/BETA_TERMS.md +
+  docs/COMMERCIAL_INFRASTRUCTURE.md.
+
+Verification at close: 989 local unit tests green (9 new commercial
+tests); ruff + mypy (135 files) clean; tests/integration green on real
+PostgreSQL (0001 -> 0019 upgrade head, full journey, downgrade/upgrade
+reversibility). A duplicated-backlog defect (repeated D010 task blocks
+after line 749) was found and corrected during Task 7 documentation.
+
+Branch state at close: feat/d010-task1-runtime = 7 task commits ahead of
+origin/main 58ed092, awaiting push + PR + hosted CI verification before
+any merge. PR #18 (LUMI-ADAPT-001) and PR #3 remain OPEN and untouched.
+
+Constant rules unchanged: no paid GPU services, no live payments, no
+unauthorized datasets, no confidential held-out data published, no
+fabricated results, no unverified production deployments.
