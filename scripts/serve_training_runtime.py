@@ -12,7 +12,7 @@ Required:
     LUMI_TRAINING_WORKDIR      job/checkpoint state directory
 
 Optional:
-    LUMI_TRAINING_SHARED_SECRET  shared secret for all job operations (required for genuine training)
+    LUMI_TRAINING_SHARED_SECRET  secret authenticating all job operations
     LUMI_TRAINING_HOST (default 127.0.0.1),
     LUMI_TRAINING_PORT (default 8022),
     LUMI_TRAINING_CHECKPOINT_INTERVAL (default 5),
