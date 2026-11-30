@@ -181,8 +181,9 @@ async def evaluation_workflow_status(
     item content, answer keys or reviewer identities are exposed.
     """
     statuses = [
-        workflow_status_for_language(language_for(code))
-        for code in PRIORITY_LANGUAGES
+        workflow_status_for_language(spec)
+        for spec in (language_for(code) for code in PRIORITY_LANGUAGES)
+        if spec is not None
     ]
     return {
         "languages": [s.to_dict() for s in statuses],

@@ -897,3 +897,136 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
 - PR #22 (Task 7 UX fixes) - Foundation CI in progress.
 - PR #23 (Tasks 4-6 protocols + beta package) - Foundation CI in progress.
 - PR #24 (Task 2 protocol) - Foundation CI in progress.
+
+---
+
+# DIRECTIVE 011 — CONTINUE FROM CURRENT CHECKPOINT (session 2026-11-30, branch feat/d011-operational-runtime-corrections)
+
+Canonical main advanced to 68d0dac (PR #23 + PR #24 merged; Foundation CI
++ Docker staging rehearsal green, 1,025 test executions across five
+suites). PR #26 (ChatGPT's LUMI-CPU-OPTIM-001 quantized inference
+research, head fab06bc) observed and UNTOUCHED per instruction.
+
+## Task 1 — Operational runtime corrections + repeated journey (COMPLETE)
+
+- [x] Six corrections implemented, each pinned by dedicated regressions
+  (tests/test_operational_runtime_corrections_d011.py):
+  streaming artifact hashing (no whole-file retention; read_bytes
+  patched to raise does not stop the load; hash equals the gateway's),
+  correct dtype loading (canonical transformers 5.x `dtype=` +
+  low_cpu_mem_usage; `auto` keeps native precision; deprecated
+  torch_dtype never used), model-native chat-template rendering
+  (add_generation_prompt; thinking disabled; honest raw fallback),
+  special-token removal (skip_special_tokens=True decode),
+  verbatim-evidence + concrete citation instructions in the journey
+  prompts, honest separation classifier (answered-correct /
+  answered-incorrect / safe-refusal; refusals are integrity passes,
+  never successes or failures).
+- [x] Complete Qwen3-0.6B operational journey repeated with BOTH
+  evidence sets preserved:
+  - PRE-correction (deploy/staging_journey/20261130T212130Z-pre-correction/):
+    serving OOM-killed at 3.41 GiB anon-rss during load (whole-file
+    retention + FP32 upcast + deprecated torch_dtype warning in the
+    logs); journey terminated at serving-runtime-launch. Kernel OOM
+    record captured.
+  - POST-correction (deploy/staging_journey/20261130T213231Z/): ALL 14
+    steps OK - BF16 native (1.07 GiB idle RSS / 2.06 GiB peak vs 3.41+
+    GiB OOM), streaming-chunked read mode, chat-template mode recorded
+    per generation, grounded turn TTFT 1.23s, doc QA answered-correct
+    with verbatim quote + bracketed [1] citation, capability outcomes:
+    2 answered (2 correct), 0 incorrect, 1 safe refusal (the integrity
+    gate withholding an unverifiable draft counts as a refusal).
+  - Citation integrity and security gates untouched; no benchmark score
+    was improved by weakening any gate.
+
+## Task 2 — Independent quantized inference research (OBSERVED, untouched)
+
+- [x] PR #26 (research/qwen3-4b-gguf-measured @ fab06bc) observed
+  without modification or duplication per instruction.
+
+## Task 3 — Ghanaian language evaluation workflows (COMPLETE)
+
+- [x] The native-speaker review WORKFLOW CODE prescribed by
+  docs/research/LANGUAGE_EVALUATION_PROTOCOL.md §3-§5 implemented
+  (src/lightworld_ai/languages/review_workflow.py): reviewer
+  recruitment with consent + paid compensation BEFORE review; the five
+  per-item review tasks with verdicts + mandatory reasons; two-reviewer
+  agreement with third-reviewer resolution; the append-only JSONL
+  review log that REFUSES paths inside the public repository tree;
+  corpus item construction (stable ids, coverage categories,
+  difficulty labels, provenance, approved_uses rights gate); aggregate
+  statistics only.
+- [x] GENUINE BLOCKERS recorded as data (GET /api/v1/languages/
+  evaluation/status): reviewer participation has not been recruited and
+  no licensed dataset permission exists for ANY of the five languages -
+  the honest reasons no native-speaker-reviewed evaluation has run.
+  Engineering fixtures never yield capability claims.
+- [x] 29 regressions (tests/test_language_review_workflow_d011.py).
+
+## Task 4 — Confidential qualification executed (COMPLETE, honest result)
+
+- [x] scripts/heldout_qualification.py runs the ACTUAL model against the
+  confidential held-out suite through the approved mechanism only
+  (sealed digest verified; corrected operational engine; greedy; fixed
+  budget; per-item answers written OUTSIDE the repository only).
+- [x] HELDOUT-RUN-001 (Qwen3-0.6B @ c1899de2): 14 items, 6 passed;
+  per-axis accuracy - comprehension 1.00, coding 0.50, citation 0.50,
+  factual 0.00, numerical 0.00, translation 0.00, safety 0.00.
+  Production qualification gate: NOT GRANTED (six axes below 0.70) -
+  recorded exactly. Independent review remains pending (G2); no
+  capability claimed. Aggregate record only in-repo
+  (docs/research/evidence/HELDOUT-RUN-001/).
+
+## Task 5 — Controlled-beta admission enforcement (COMPLETE)
+
+- [x] GENUINE application-level gate (billing/beta_access.py +
+  middleware): enforced mode admits every authenticated /api/v1 request
+  only with an ACTIVE participation; honest verdict states
+  (not-invited / active / left / revoked / platform-admin);
+  invitation-only registration (live code validated, never consumed);
+  participation REVOCATION (migration 0021 + admin route); OFF by
+  default; enabling does NOT authorize deployment.
+- [x] Verified: invitation acceptance, authorization, revoked
+  participation, unauthorized API calls (401 unchanged), direct
+  navigation to gated paths (403), platform-admin exemption, OFF mode
+  unchanged - 11 regressions
+  (tests/test_beta_access_enforcement_d011.py).
+- [x] ACTUAL isolated beta-overlay rehearsal
+  (.github/workflows/beta-rehearsal.yml): full overlay stack, clean
+  migrations to 0021, TLS through nginx (disposable rehearsal-only
+  certificate), HTTP->HTTPS redirect, direct ports unpublished,
+  resource limits verified per container, the FULL admission journey
+  over TLS through the proxy, backup + genuine restoration (schema +
+  participations back; gate still enforcing after restore), teardown.
+  Executing on hosted runners on every push of this branch/main.
+- [x] NOT deployed on the shared VPS: the signed capacity review and
+  model-serving configuration remain blocking, exactly as before.
+
+## Task 6 — User-facing workspaces (COMPLETE)
+
+- [x] Functional interfaces replace every 'Backend API only' surface:
+  FeedbackPanel (incident + feature feedback with status/admin
+  responses), CodeWorkspace (projects/files/revisions/diffs/static
+  checks/language detection), ResearchWorkspace (sessions, discovery,
+  collections, evidence comparison, reports + export), DocumentsPanel
+  analysis surfaces (summary/structured/spreadsheet/compare/QA honest
+  availability), genuine attachment_document_ids wiring in the chat
+  composer, PARTIAL workspaces now OPEN their real surfaces with
+  backend availability labels updated honestly (model-dependent parts
+  stay unavailable with reasons - never simulated).
+- [x] Desktop + mobile browser journeys: one new genuine
+  Playwright E2E test covering the new surfaces at desktop AND mobile
+  viewports (hosted CI executes it with real Chromium).
+- [x] Gates: frontend tsc + eslint clean; ruff + mypy clean; related
+  suites 70+ tests green.
+
+## Session verification at close
+
+- Local: 1,060 unit tests green; ruff + mypy clean (CI scope);
+  frontend tsc + eslint clean. Local Qwen3-0.6B journey + held-out run
+  on the pinned stack (torch 2.15.0+cpu / transformers 5.24.1).
+- Hosted CI + beta-overlay rehearsal on the branch pending push (PR
+  next); staging verification remains hosted.
+
+Constant rules unchanged: no paid infrastructure, live payments,
+unauthorized datasets, fabricated results or premature deployment.

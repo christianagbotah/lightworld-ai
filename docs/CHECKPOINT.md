@@ -981,3 +981,55 @@ on untouched capability cases, and measured inference cost.
   optimization on a network-capable host; stand up confidential
   language corpora + reviewer panel; capacity review before any beta
   deployment.
+
+## DIRECTIVE 011 — CONTINUE FROM CURRENT CHECKPOINT session (2026-11-30)
+
+Branch feat/d011-operational-runtime-corrections off canonical main
+68d0dac (PR #23 + #24 merged; 1,025 hosted test executions across five
+suites - verified before session start).
+
+* Task 1 COMPLETE: six operational runtime corrections (streaming
+  artifact hashing without whole-file retention; canonical transformers
+  5.x dtype loading with native BF16; model-native chat-template
+  rendering with thinking disabled; special-token removal from streamed
+  output; verbatim-evidence + concrete citation instructions; honest
+  answered/incorrect/safe-refusal separation), each pinned by
+  regressions. Complete Qwen3-0.6B operational journey repeated with
+  BOTH evidence sets preserved: pre-correction serving OOM-kill at
+  3.41 GiB anon-rss during load (whole-file retention + FP32 upcast +
+  deprecated torch_dtype warning captured); post-correction ALL 14
+  steps OK (BF16 native, 1.07 GiB idle / 2.06 GiB peak, chat-template
+  mode evidenced, doc QA answered-correct with verbatim quote + [1]
+  citation, outcomes: 2 answered-correct, 0 incorrect, 1 safe refusal).
+  Citation/security gates untouched.
+* Task 2: PR #26 (LUMI-CPU-OPTIM-001, fab06bc) observed, untouched.
+* Task 3 COMPLETE: native-speaker review workflow implemented per the
+  language protocol §3-§5 (consent + paid compensation before review,
+  five per-item tasks, two-reviewer agreement + third-reviewer
+  resolution, append-only JSONL log refusing public-tree paths, corpus
+  construction with rights gates, aggregate-only stats). GENUINE
+  blockers recorded as data: no reviewer panel, no licensed datasets for
+  any of the five languages.
+* Task 4 EXECUTED: HELDOUT-RUN-001 - the actual Qwen3-0.6B against the
+  confidential held-out suite through the approved mechanism (sealed
+  digest; per-item answers outside the repo). 6/14; comprehension 1.00,
+  coding 0.50, citation 0.50, factual/numerical/translation/safety 0.00.
+  Production qualification gate NOT GRANTED; independent review pending
+  (G2); no capability claimed.
+* Task 5 COMPLETE: genuine application-level beta admission (middleware
+  gate in enforced mode + invitation-only registration + participation
+  revocation via migration 0021) and the ACTUAL isolated beta-overlay
+  rehearsal workflow (TLS/nginx/migrations/connectivity/resource
+  limits/full admission journey/backup-restore/teardown, disposable
+  rehearsal-only certificates). NOT deployed on the shared VPS - signed
+  capacity review + model-serving config still blocking.
+* Task 6 COMPLETE: functional interfaces for feedback, Lumi Code, Lumi
+  Research, document analysis surfaces, attachment_document_ids wiring;
+  PARTIAL workspaces open real surfaces; desktop+mobile E2E journey
+  test added; unavailable capabilities stay honestly labelled.
+* Local close: 1,060 unit tests green; ruff + mypy clean; frontend
+  tsc + eslint clean. Hosted CI + beta rehearsal verification of the
+  branch is the next step (push + PR); deployment gates unchanged.
+
+No paid infrastructure, live payments, unauthorized datasets,
+fabricated results or premature deployment - unchanged.
