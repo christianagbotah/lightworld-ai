@@ -12,7 +12,7 @@ Required:
     LUMI_TRAINING_WORKDIR      job/checkpoint state directory
 
 Optional:
-    LUMI_TRAINING_SHARED_SECRET  shared secret for /jobs submissions
+    LUMI_TRAINING_SHARED_SECRET  shared secret for all job operations (required for genuine training)
     LUMI_TRAINING_HOST (default 127.0.0.1),
     LUMI_TRAINING_PORT (default 8022),
     LUMI_TRAINING_CHECKPOINT_INTERVAL (default 5),
@@ -47,10 +47,14 @@ def _required(name: str) -> str:
 def main() -> None:
     backend_kind = _required("LUMI_TRAINING_BACKEND")
     workdir = _required("LUMI_TRAINING_WORKDIR")
+    host = os.environ.get("LUMI_TRAINING_HOST", "127.0.0.1")
+    shared_secret = os.environ.get("LUMI_TRAINING_SHARED_SECRET", "")
+    if host not in ("127.0.0.1", "::1", "localhost") and len(shared_secret) < 32:
+        raise SystemExit("non-loopback training service requires a strong shared secret")
     app = create_training_app(
         backend_kind=backend_kind,
         workdir=workdir,
-        shared_secret=os.environ.get("LUMI_TRAINING_SHARED_SECRET", ""),
+        shared_secret=shared_secret,
         checkpoint_interval=int(
             os.environ.get("LUMI_TRAINING_CHECKPOINT_INTERVAL", "5")
         ),
@@ -60,7 +64,6 @@ def main() -> None:
     )
     import uvicorn
 
-    host = os.environ.get("LUMI_TRAINING_HOST", "127.0.0.1")
     port = int(os.environ.get("LUMI_TRAINING_PORT", "8022"))
     uvicorn.run(app, host=host, port=port, log_level="info")
 
