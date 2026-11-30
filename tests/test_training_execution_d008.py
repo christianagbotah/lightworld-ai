@@ -349,6 +349,10 @@ class TestPersistence:
 
 
 class TestGenuineBackendGate:
+    def test_torch_peft_blocked_even_with_optional_dependencies(self, tmp_path: Path) -> None:
+        with pytest.raises(TrainingExecutionError, match="verified dataset consumption"):
+            build_executor(backend_kind=TORCH_PEFT, workdir=tmp_path)
+
     def test_torch_peft_refuses_without_libraries(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -274,12 +274,16 @@ class TorchPeftBackend:
 
     def available(self) -> tuple[bool, str]:
         return (
-            self._torch.cuda.is_available() or self._device == "cpu",
-            f"genuine torch+peft backend (device={self._device})",
+            False,
+            "PEFT execution blocked: verified dataset consumption and recoverable "
+            "training state are not implemented",
         )
 
     def begin(self, job: TrainingJob, workdir: Path) -> None:
-        """Load the bound artifact, attach adapters, tokenize the dataset."""
+        """Refuse until real dataset consumption and checkpoint recovery are verified."""
+        available, reason = self.available()
+        if not available:
+            raise TrainingExecutionError(reason)
         config = _extra_config(job.manifest)
         artifact_dir = str(config.get("artifact_dir", ""))
         if not artifact_dir:
@@ -682,9 +686,9 @@ def build_executor(
         step_delay = float(str(options.get("step_delay", 0.0)))
         backend: TrainingBackend = DeterministicStepBackend(step_delay=step_delay)
     elif backend_kind == TORCH_PEFT:
-        backend = TorchPeftBackend(
-            device=str(options.get("device", "cpu")),
-            dtype=str(options.get("dtype", "float32")),
+        raise TrainingExecutionError(
+            "torch-peft refuses to construct: verified dataset consumption, "
+            "held-out evaluation and recoverable training state are not implemented"
         )
     else:
         raise TrainingExecutionError(f"unknown training backend: {backend_kind!r}")
