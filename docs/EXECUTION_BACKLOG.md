@@ -459,3 +459,128 @@ critical gaps. All five addendum sections were implemented and verified:
 - [ ] Task 7 — release preparation (staging packages, monitoring,
   backup/restore, rollback, UAT) + branch consolidation into main after
   full green CI.
+
+## DIRECTIVE 009 CONTINUATION session (2026-11-30) — main @ 8eec215
+
+PR #17 (review/d009-index-preservation: preserve document content during
+incremental knowledge refresh) reviewed in full and MERGED after green CI
+as 1811218 — one-to-one chunk-occurrence matching, incoming-order ordinal
+reassignment, FOR UPDATE serialization of version allocation and
+full-snapshot acceptance on partial change.
+
+Engineering corrections delivered on top of PR #17 (3387db8; 9 regressions):
+- [x] Near-duplicate document revisions are INGESTED, never discarded: the
+  acceptance gate is a genuine ordered-chunk-sequence change (a revised
+  tax rate in highly similar text is a replacement snapshot);
+  duplicate detection is provenance reporting only; legacy all-duplicate
+  quarantine retained for byte-identical chunk sequences.
+- [x] Content approvals bind to immutable content hashes + source versions:
+  knowledge_content_reviews.content_sha256 (migration 0015); serving
+  requires version AND hash match; stale/unbound reviews never serve;
+  reviews of non-current versions refused; admin surfaces the bound hash.
+- [x] Worker-level resource limits cannot be bypassed by hung steps:
+  max_step_seconds watchdog (persisted failed state + force_exit so the
+  worker dies despite the stuck thread); scheduler-enforced wall-clock
+  budgets with SIGKILL + durable budget_exceeded.json marker; worker logs
+  drain to per-worker files (never OS pipes); worker directories unique
+  per spawn (isolation across scheduler restarts).
+
+### Task 2 — Ghana National Knowledge Engine [COMPLETE] (0c2c75c)
+- [x] Approved-source acquisition worker: bounded queue + deterministic
+  beats (run_once); gates re-run at execution time; bounded transient-only
+  retries with exponential backoff (permission failures terminal).
+  tests/test_acquisition_worker_d009.py
+- [x] Safe network access: SafeNetworkFetcher — connect-time SSRF
+  re-validation (every resolved address re-checked against banned
+  networks before dialling), timeouts, size ceiling, no redirects,
+  text-only content types. Default fetcher remains REFUSING.
+- [x] Freshness monitoring: due_refreshes/enqueue_due_refreshes (stale,
+  never-refreshed, optional aging) + admin API
+  (POST /admin/acquisition/refresh, GET /admin/acquisition/due).
+- [x] Document parsing + provenance through the canonical pipeline;
+  ingestion verification re-reads persisted state (hash binding, chunk
+  count, provenance event, freshness stamp) — never auto-approves
+  content: real sources report awaiting human review.
+- [x] Sector registry expanded to EVERY previously requested Ghanaian
+  industry/public service: finance, logistics, construction, mining,
+  culture, religion, tourism, employment, real-estate, telecoms.
+
+### Task 3 — LumiBench-GH [COMPLETE] (52e0d1a + e188b46)
+- [x] Benchmark suite versioning: immutable, content-hashed compositions
+  (benchmark_suites, migration 0016) with public-dev vs private-held-out
+  visibility; append-only versions; held-out registration requires
+  justification. tests/test_benchmark_management_d009.py
+- [x] Expert-review independence: items carry author; an author can never
+  review their own item.
+- [x] Contamination detection: exact dataset matches (suite item hashes
+  vs dataset manifests), cross-visibility leaks (symmetric), near
+  duplicate shingle overlap between suites.
+- [x] Private held-out evaluation: verdict skeletons only
+  ({item_id, domain, correct}) — question/answer/citations/violations
+  never persisted for held-out items.
+- [x] Genuine qualification gates: held-out + exact model binding +
+  verified scope + contamination-free + pass-rate threshold; synthetic-only
+  evidence NEVER qualifies (today it refuses everything — zero verified
+  items exist; the honest state). Admin API: suites, contamination-scan,
+  qualification.
+
+### Task 4 — Model-powered application [COMPLETE] (12ce997)
+- [x] Tenant-authorized document attachments: attachment_document_ids
+  resolve against the tenant's OWN library (cross-tenant 404, non-ready
+  409, textless 409); verified content becomes provider evidence;
+  citation guard validates against exactly that evidence.
+  tests/test_model_applications_d009.py
+- [x] Capability routing derives attachment kinds from the REAL documents
+  (client labels only add kinds); route frame records verified ids/kinds.
+- [x] Genuine document question answering: /documents/{id}/question
+  answers through the wired inference runtime with citation-guard verdict,
+  provider identity, citations and stream consistency reported honestly;
+  keyword lookup remains labelled supporting evidence.
+
+### Task 5 — Multimodal intelligence [COMPLETE] (ad2053b)
+- [x] DiffusersVideoAdapter (text-to-video): local-weights video pipeline
+  adapter; bounded frames/dimensions; output rendered from the pipeline's
+  actual frames — never fabricated.
+- [x] GhanaianSpeechAdapter (ghanaian-voice): language-scoped fail-closed
+  speech (registry language + engine DECLARED coverage; Whisper/Kokoro
+  declare no Twi/Ewe/Ga/Dagbani/Fante coverage so construction refuses
+  honestly); declared coverage unlocks the seam without contract changes.
+- [x] Catalog: license-verified text-to-video candidates (Wan2.1-T2V-1.3B
+  Apache-2.0, LTX-Video small, Mochi-1 preview; HunyuanVideo EXCLUDED) +
+  the honest ghanaian-voice entry (EXCLUDED today).
+
+### Task 6 — Commercial readiness [COMPLETE] (b42c678)
+- [x] Hubtel contract verification: billing/compliance.py readiness review
+  workflow (HubtelReadinessModel, migration 0017) — approved requires
+  EVERY checklist item verified; gaps convert approval to refusal naming
+  them; latest decision gates production paid checkouts; later refusal
+  re-closes. tests/test_billing_compliance_d009.py
+- [x] subscribe() production gate: paid checkouts require the approved
+  review AND a real provider (never the offline sandbox ledger).
+- [x] HubtelProductionProvider: doubly gated (credentials + webhook
+  secret + explicit enable; HMAC-verified webhooks only) + admin API
+  POST/GET /admin/billing/hubtel/readiness.
+- [x] Payment reconciliation, usage accounting, subscription management,
+  security and administration (existing D006 stack) re-verified with the
+  new gates: 904 tests total at that commit.
+
+### Task 7 — Release preparation [COMPLETE] (d50d712 + 8eec215)
+- [x] Resource sizing: scripts/resource_sizing.py — executable, versioned
+  (sizing-2026-11-30), configuration-driven; disabled capabilities cost
+  ZERO and are listed; +30% margin explicit. docs/RESOURCE_SIZING.md.
+- [x] Comprehensive UAT: scripts/uat.sh driver (health/ready, register,
+  login, grounded chat turn with SSE frames, document upload + QA, billing
+  catalogue) with timestamped evidence to deploy/uat/<stamp>/; hosted
+  browser E2E recorded as referenced evidence; docs/UAT.md runbook with
+  the manual acceptance checklist.
+- [x] Staging packages, monitoring, backups, rollback: existing D006 ops
+  layer re-verified (deploy_staging.sh, monitor.sh, backup/restore/
+  rollback.sh, PRODUCTION_READINESS.md release gates).
+  tests/test_release_preparation_d009.py
+
+### Independent model research (observed, NOT modified)
+- PR #16 (research/qwen3-4b-bf16, ChatGPT): Qwen3-4B BF16 CPU evaluation
+  COMPLETED with all checks green — frozen 24-case suite: 21/24 correct
+  (87.5%), real CPU inference, pinned public weights verified. The PR
+  remains OPEN for ChatGPT's evidence integration; nothing was
+  duplicated or modified.
