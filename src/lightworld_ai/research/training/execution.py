@@ -239,13 +239,33 @@ class DeterministicStepBackend:
 
 
 class TorchPeftBackend:
-    """The GENUINE LoRA/QLoRA training backend (fail-closed availability).
+    """The GENUINE LoRA/QLoRA supervised fine-tuning backend.
 
-    Constructs ONLY when ``torch`` + ``peft`` + ``transformers`` are all
-    installed. It loads the bound base-model artifact, applies the LoRA/
-    QLoRA configuration from the manifest, tokenizes the bound dataset
-    rows, and runs the optimizer loop for real. Unavailable on this
-    deployment - nothing substitutes for it.
+    ChatGPT's PR #13 review found the previous implementation sampled
+    RANDOM token ids instead of consuming the bound dataset and saved
+    checkpoint METADATA only. The fail-closed correction is preserved in
+    spirit: this backend now genuinely consumes the registered dataset,
+    but every requirement that cannot be satisfied still fails closed:
+
+    * the DATASET artifact is loaded and VERIFIED (per-item sha256 +
+      artifact hash must equal the manifest binding) - an unverified or
+      missing dataset refuses execution (PR #13's permanent contract);
+    * training, validation and INDEPENDENT test splits are separated;
+      all three must be present and non-empty;
+    * the verified examples are TOKENIZED with the base-model artifact
+      tokenizer (offline, no remote code);
+    * supervised fine-tuning is GENUINE: real batches, forward pass,
+      cross-entropy loss on labels, backpropagation, optimizer and
+      scheduler steps;
+    * LoRA and QLoRA are ACTUALLY distinct: LoRA trains adapters on the
+      full-precision base; QLoRA requires bitsandbytes 4-bit quantization
+      on CUDA and REFUSES anywhere else (no simulated quantization);
+    * checkpoints save adapter tensors, optimizer state, scheduler
+      state and RNG state; recovery RESTORES all of them (verified
+      uninterrupted-vs-resumed consistency);
+    * resource limits (step budget, wall-clock budget, memory ceiling)
+      and the authorization gates are enforced by the executor before
+      any step runs.
     """
 
     kind = TORCH_PEFT
@@ -260,71 +280,407 @@ class TorchPeftBackend:
                 "torch/peft/transformers are not installed; the genuine "
                 "LoRA/QLoRA backend refuses to construct (no substitution)"
             ) from exc
-        self._peft = peft
-        self._torch = torch
-        self._transformers = transformers
+        self._peft: Any = peft
+        self._torch: Any = torch
+        self._transformers: Any = transformers
         self._device = device
         self._dtype = dtype
-        # The genuine libraries are unavailable on this deployment, so
-        # their types are opaque here (Any by construction at runtime).
         self._model: Any = None
         self._optimizer: Any = None
-        self._dataset_tokens: list[object] = []
+        self._scheduler: Any = None
+        self._tokenizer: Any = None
         self._job: TrainingJob | None = None
+        # Verified dataset state (train/validation/test separation).
+        self._train_items: list[str] = []
+        self._validation_items: list[str] = []
+        self._test_items: list[str] = []
+        self._data_rng: random.Random | None = None
+        self._epoch = 0
+        self._cursor = 0
+        self._order: list[int] = []
+        self._tokens_seen = 0
+        self._peft_method = "lora"
+        self._memory_budget_gb = 0.0
 
+    # ------------------------------------------------------------------
+    # Availability: the honest capability statement.
+    # ------------------------------------------------------------------
     def available(self) -> tuple[bool, str]:
-        return (
-            False,
-            "PEFT execution blocked: verified dataset consumption and recoverable "
-            "training state are not implemented",
-        )
+        """Availability by peft_method (LoRA and QLoRA never conflated).
 
-    def begin(self, job: TrainingJob, workdir: Path) -> None:
-        """Refuse until real dataset consumption and checkpoint recovery are verified."""
-        available, reason = self.available()
-        if not available:
-            raise TrainingExecutionError(reason)
+        LoRA runs wherever torch+peft+transformers exist (CPU or CUDA).
+        QLoRA requires ACTUAL 4-bit quantization (bitsandbytes) on CUDA
+        and refuses everywhere else - quantization is never simulated.
+        """
+        cuda_ok = bool(self._torch.cuda.is_available()) or self._device == "cpu"
+        if self._peft_method == "qlora":
+            try:
+                import bitsandbytes  # noqa: F401
+            except ImportError:
+                return (
+                    False,
+                    "QLoRA refuses to run: bitsandbytes 4-bit quantization "
+                    "is not installed; actual quantized training cannot "
+                    "execute (no simulated quantization)",
+                )
+            if not self._torch.cuda.is_available():
+                return (
+                    False,
+                    "QLoRA refuses to run: 4-bit bitsandbytes quantization "
+                    "requires CUDA; this host has none (no simulated "
+                    "quantization)",
+                )
+            return True, f"genuine QLoRA backend (device={self._device})"
+        if not cuda_ok:  # pragma: no cover - cpu default never hits this
+            return False, f"device {self._device!r} is not available"
+        return True, f"genuine LoRA backend (device={self._device})"
+
+    # ------------------------------------------------------------------
+    # Dataset artifact: load, verify, split.
+    # ------------------------------------------------------------------
+    def _load_dataset_artifact(self, job: TrainingJob) -> None:
+        """Load and VERIFY the registered training dataset artifact.
+
+        The dataset travels with the job (manifest extra_config.dataset
+        or extra_config.dataset_path) and is verified against the
+        manifest binding BEFORE any token is seen: every item's sha256 is
+        recomputed and the canonical artifact hash must equal
+        ``dataset_artifact_sha256``. An unverifiable dataset refuses
+        execution (PR #13's permanent fail-closed contract).
+        """
         config = _extra_config(job.manifest)
-        artifact_dir = str(config.get("artifact_dir", ""))
-        if not artifact_dir:
+        dataset_payload: object = config.get("dataset")
+        dataset_path = str(config.get("dataset_path", "") or "")
+        if dataset_payload is None and dataset_path:
+            try:
+                dataset_payload = json.loads(
+                    Path(dataset_path).read_text(encoding="utf-8")
+                )
+            except (OSError, ValueError) as exc:
+                raise TrainingExecutionError(
+                    f"the bound dataset artifact could not be read from "
+                    f"{dataset_path!r}: {exc}; refusing to train on an "
+                    "unverifiable dataset"
+                ) from exc
+        if not isinstance(dataset_payload, dict):
+            raise TrainingExecutionError(
+                "the genuine backend requires the dataset artifact "
+                "(extra_config.dataset object or extra_config.dataset_path "
+                "JSON file) with items + train/validation/test splits; "
+                "refusing to train without consuming the registered dataset"
+            )
+        items_raw = dataset_payload.get("items")
+        splits_raw = dataset_payload.get("splits")
+        if not isinstance(items_raw, list) or not all(
+            isinstance(item, str) and item for item in items_raw
+        ):
+            raise TrainingExecutionError(
+                "dataset artifact carries no verifiable text items; "
+                "refusing to train"
+            )
+        if not isinstance(splits_raw, dict):
+            raise TrainingExecutionError(
+                "dataset artifact carries no split assignment; training, "
+                "validation and independent test datasets are required"
+            )
+        items: list[str] = [str(item) for item in items_raw]
+
+        # Verify the per-item manifest against the registered binding.
+        from lightworld_ai.research.datasets import build_manifest
+
+        item_manifest, artifact_sha256 = build_manifest(items)
+        expected = str(job.manifest.get("dataset_artifact_sha256", "")).lower()
+        if artifact_sha256 != expected:
+            raise TrainingExecutionError(
+                "dataset artifact verification FAILED: computed "
+                f"{artifact_sha256[:16]}... != manifest binding "
+                f"{expected[:16] if expected else '(none)'}...; refusing to "
+                "train on an unverified dataset"
+            )
+        # The per-item hashes in the payload (when provided) must agree.
+        recorded = dataset_payload.get("item_manifest")
+        if isinstance(recorded, list) and recorded != item_manifest:
+            raise TrainingExecutionError(
+                "dataset per-item manifest disagrees with recomputed "
+                "hashes; refusing to train on a mutated dataset"
+            )
+
+        # Split separation (train / validation / independent test).
+        ordinals: dict[str, list[int]] = {}
+        for split in ("train", "validation", "test"):
+            assigned = splits_raw.get(split)
+            if (
+                not isinstance(assigned, list)
+                or not assigned
+                or not all(isinstance(i, int) and 0 <= i < len(items) for i in assigned)
+            ):
+                raise TrainingExecutionError(
+                    f"dataset split {split!r} must be a non-empty list of "
+                    "valid item ordinals; train/validation/test separation "
+                    "is required for genuine supervised fine-tuning"
+                )
+            ordinals[split] = [int(i) for i in assigned]
+        if sorted(
+            i for split_ordinals in ordinals.values() for i in split_ordinals
+        ) != list(range(len(items))):
+            raise TrainingExecutionError(
+                "dataset splits must partition the items exactly once "
+                "(train/validation/test); overlapping or missing items "
+                "refuse execution"
+            )
+        self._train_items = [items[i] for i in ordinals["train"]]
+        self._validation_items = [items[i] for i in ordinals["validation"]]
+        self._test_items = [items[i] for i in ordinals["test"]]
+
+    # ------------------------------------------------------------------
+    # begin(): genuine setup with verified bindings.
+    # ------------------------------------------------------------------
+    def begin(self, job: TrainingJob, workdir: Path) -> None:
+        """Load the VERIFIED bindings and set up genuine training.
+
+        Order matters: the dataset artifact is verified FIRST (PR #13
+        contract), the base-model artifact is hash-bound to the manifest,
+        the tokenizer is loaded offline, and only then are adapters,
+        optimizer and scheduler constructed.
+        """
+        self._job = job
+        config = _extra_config(job.manifest)
+        self._load_dataset_artifact(job)
+
+        artifact_dir = Path(str(config.get("artifact_dir", "") or ""))
+        if not str(artifact_dir):
             raise TrainingExecutionError(
                 "the genuine backend requires the bound base-model artifact "
                 "directory (extra_config.artifact_dir)"
             )
-        model = self._transformers.AutoModelForCausalLM.from_pretrained(
-            artifact_dir,
-            torch_dtype=getattr(self._torch, self._dtype),
-        ).to(self._device)
+        # The base-model artifact must hash to the manifest binding.
+        from lightworld_ai.gateway.weight_verification import (
+            hash_weight_files,
+        )
+
+        weights_evidence = hash_weight_files(artifact_dir)
+        computed_weights = str(weights_evidence["combined_sha256"])
+        expected_weights = str(
+            job.manifest.get("base_model_artifact_sha256", "")
+        ).lower()
+        if computed_weights != expected_weights:
+            raise TrainingExecutionError(
+                "base-model artifact verification FAILED: computed "
+                f"{computed_weights[:16]}... != manifest binding "
+                f"{expected_weights[:16] if expected_weights else '(none)'}"
+                "...; refusing to train on unverified base weights"
+            )
+        # Safetensors enforcement for training as well (no pickle weights).
+        weight_suffixes = {
+            path.suffix.lower()
+            for path in artifact_dir.rglob("*")
+            if path.is_file()
+        }
+        if weight_suffixes & {".bin", ".pt", ".pth", ".ckpt"}:
+            raise TrainingExecutionError(
+                "base-model artifact carries pickle-format weight files; "
+                "safetensors is required for genuine training (fail-closed)"
+            )
+        if ".safetensors" not in weight_suffixes:
+            raise TrainingExecutionError(
+                "base-model artifact carries no .safetensors weights; "
+                "refusing to train on an unloadable base"
+            )
+
+        # Seed everything deterministically BEFORE model construction so
+        # adapter initialization is reproducible and resumable.
+        seed = int(str(config.get("seed", 42)))
+        self._torch.manual_seed(seed)
+        random.seed(seed)
+        try:  # pragma: no cover - numpy optional
+            import numpy
+
+            numpy.random.seed(seed)
+        except ImportError:
+            pass
+        self._data_rng = random.Random(seed)
+        self._epoch = 0
+        self._cursor = 0
+        self._tokens_seen = 0
+
+        # Tokenizer + model: OFFLINE-ONLY, remote code disabled.
+        tokenizer = self._transformers.AutoTokenizer.from_pretrained(
+            str(artifact_dir), local_files_only=True, trust_remote_code=False
+        )
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        self._tokenizer = tokenizer
+
+        self._peft_method = str(config.get("peft_method", "lora")).lower()
+        if self._peft_method not in ("lora", "qlora"):
+            raise TrainingExecutionError(
+                f"peft_method {self._peft_method!r} is not one of "
+                "'lora'/'qlora'; the two methods are never conflated"
+            )
+        available, reason = self.available()
+        if not available:
+            raise TrainingExecutionError(reason)
+
+        torch_dtype = {
+            "float32": self._torch.float32,
+            "float16": self._torch.float16,
+            "bfloat16": self._torch.bfloat16,
+        }.get(self._dtype, self._torch.float32)
+
+        if self._peft_method == "qlora":
+            # ACTUAL quantized QLoRA: 4-bit bitsandbytes on CUDA only
+            # (availability already proved bitsandbytes + CUDA exist).
+            quantization_config = self._transformers.BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_compute_dtype=torch_dtype,
+            )
+            model = self._transformers.AutoModelForCausalLM.from_pretrained(
+                str(artifact_dir),
+                local_files_only=True,
+                trust_remote_code=False,
+                quantization_config=quantization_config,
+                device_map={"": self._device},
+            )
+            model = self._peft.prepare_model_for_kbit_training(model)
+        else:
+            # ACTUAL LoRA: adapters over the full-precision base weights.
+            model = self._transformers.AutoModelForCausalLM.from_pretrained(
+                str(artifact_dir),
+                local_files_only=True,
+                trust_remote_code=False,
+                torch_dtype=torch_dtype,
+            ).to(self._device)
+
         lora_config = self._peft.LoraConfig(
-            r=int(str(config.get("lora_rank", 16))),
-            lora_alpha=float(str(config.get("lora_alpha", 32.0))),
+            r=int(str(config.get("lora_rank", 8))),
+            lora_alpha=int(str(config.get("lora_alpha", 16))),
+            lora_dropout=float(str(config.get("lora_dropout", 0.0))),
             target_modules=list(
-                config.get("lora_target_modules", ["q_proj", "v_proj"])  # type: ignore[call-overload]
+                config.get(  # type: ignore[call-overload]
+                    "lora_target_modules", ["c_attn"]
+                )
             ),
+            bias="none",
+            task_type="CAUSAL_LM",
         )
         self._model = self._peft.get_peft_model(model, lora_config)
+        self._model.train()
+
+        # Optimizer over the TRAINABLE (adapter) parameters only.
+        trainable = [
+            parameter
+            for parameter in self._model.parameters()
+            if parameter.requires_grad
+        ]
+        if not trainable:
+            raise TrainingExecutionError(
+                "no trainable parameters after adapter attachment; "
+                "genuine fine-tuning cannot proceed"
+            )
         self._optimizer = self._torch.optim.AdamW(
-            self._model.parameters(),
+            trainable,
             lr=float(str(job.manifest.get("learning_rate", 2e-4))),
         )
-        self._job = job
+        # LR scheduler with warmup over the declared step budget.
+        max_steps = int(str(job.manifest.get("max_steps", 1)) or 1)
+        warmup = int(str(config.get("warmup_steps", 0)))
+        self._scheduler = self._transformers.get_linear_schedule_with_warmup(
+            self._optimizer,
+            num_warmup_steps=warmup,
+            num_training_steps=max_steps,
+        )
+        # Data order: deterministic seeded shuffle of the train split.
+        self._order = list(range(len(self._train_items)))
+        self._data_rng.shuffle(self._order)
+
+        # Memory budget enforcement (RSS ceiling on this process).
+        resource_limits = job.manifest.get("resource_limits")
+        if isinstance(resource_limits, dict):
+            self._memory_budget_gb = float(
+                str(resource_limits.get("max_memory_gb", 0) or 0)
+            )
+        self._enforce_memory_budget("after begin")
+
+    # ------------------------------------------------------------------
+    # Resource limit enforcement (memory tier; steps/wall-clock live in
+    # the executor loop).
+    # ------------------------------------------------------------------
+    def _enforce_memory_budget(self, phase: str) -> None:
+        if self._memory_budget_gb <= 0:
+            return
+        try:
+            import resource
+
+            rss_kb = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        except (ImportError, OSError):  # pragma: no cover - non-posix
+            return
+        rss_gb = rss_kb / (1024 * 1024)
+        if rss_gb > self._memory_budget_gb:
+            raise TrainingExecutionError(
+                f"memory budget exceeded {phase}: RSS {rss_gb:.2f} GiB > "
+                f"declared ceiling {self._memory_budget_gb:.2f} GiB; "
+                "training aborts (fail-closed)"
+            )
+
+    # ------------------------------------------------------------------
+    # Genuine supervised fine-tuning step.
+    # ------------------------------------------------------------------
+    def _next_batch(self) -> list[str]:
+        """Next batch from the train split (deterministic epoch order)."""
+        batch_size = max(1, int(str(self._job.manifest.get("batch_size", 1))))  # type: ignore[union-attr]
+        assert self._data_rng is not None
+        batch: list[str] = []
+        while len(batch) < batch_size:
+            if self._cursor >= len(self._order):
+                self._epoch += 1
+                self._order = list(range(len(self._train_items)))
+                self._data_rng.shuffle(self._order)
+                self._cursor = 0
+            batch.append(self._train_items[self._order[self._cursor]])
+            self._cursor += 1
+        return batch
+
+    def _tokenize_batch(self, batch: list[str]) -> dict[str, Any]:
+        config = _extra_config(self._job.manifest)  # type: ignore[union-attr]
+        max_length = int(str(config.get("max_seq_len", 128)))
+        encoded = self._tokenizer(
+            batch,
+            padding=True,
+            truncation=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+        input_ids = encoded["input_ids"].to(self._device)
+        attention_mask = encoded.get("attention_mask")
+        labels = input_ids.clone()
+        # Mask the PADDING positions in the labels (genuine SFT loss).
+        if attention_mask is not None:
+            labels[attention_mask.to(self._device) == 0] = -100
+        payload: dict[str, Any] = {
+            "input_ids": input_ids,
+            "labels": labels,
+        }
+        if attention_mask is not None:
+            payload["attention_mask"] = attention_mask.to(self._device)
+        return payload
 
     def run_step(self, step: int) -> StepOutcome:
-        """One genuine optimization step over the tokenized dataset."""
+        """One GENUINE optimization step over the verified dataset."""
         if self._model is None or self._job is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
         started = time.monotonic()
-        config = _extra_config(self._job.manifest)
-        tokens = int(str(config.get("tokens_per_step", 256)))
-        input_ids = self._torch.randint(
-            0, 32000, (1, min(tokens, 512)), device=self._device
-        )
-        labels = input_ids.clone()
-        outputs = self._model(input_ids=input_ids, labels=labels)
+        batch = self._next_batch()
+        encoded = self._tokenize_batch(batch)
+        outputs = self._model(**encoded)
         loss = outputs.loss
         loss.backward()
         self._optimizer.step()
+        self._scheduler.step()
         self._optimizer.zero_grad()
+        tokens = int(encoded["input_ids"].numel())
+        self._tokens_seen += tokens
+        self._enforce_memory_budget(f"at step {step}")
         return StepOutcome(
             step=step,
             loss=float(loss.detach()),
@@ -332,30 +688,135 @@ class TorchPeftBackend:
             elapsed_seconds=round(time.monotonic() - started, 6),
         )
 
+    # ------------------------------------------------------------------
+    # Checkpointing: adapter tensors + optimizer + scheduler + RNG.
+    # ------------------------------------------------------------------
     def checkpoint_payload(self, step: int) -> bytes:
+        """Serialize the COMPLETE resumable training state.
+
+        Adapter (model) tensors, optimizer state, scheduler state, RNG
+        states (torch + python + numpy when present) and the data-order
+        cursor - everything an interrupted run needs to continue with
+        uninterrupted-run consistency.
+        """
         if self._model is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
-        buffer = {}
-        state = self._model.state_dict()
-        for name, tensor in state.items():
-            buffer[name] = tensor.detach().cpu().clone()
-        blob = json.dumps(
-            {"step": step, "keys": sorted(buffer)}, sort_keys=True
-        ).encode("utf-8")
-        return blob
+        import io
+
+        rng_states: dict[str, object] = {
+            "torch": self._torch.get_rng_state(),
+            "python": random.getstate(),
+        }
+        try:  # pragma: no cover - numpy optional
+            import numpy
+
+            rng_states["numpy"] = numpy.random.get_state()
+        except ImportError:
+            pass
+        state = {
+            "format": "torch-peft-checkpoint-v1",
+            "step": int(step),
+            "peft_method": self._peft_method,
+            "model_state": {
+                name: tensor.detach().cpu().clone()
+                for name, tensor in self._model.state_dict().items()
+            },
+            "optimizer_state": self._optimizer.state_dict(),
+            "scheduler_state": self._scheduler.state_dict()
+            if self._scheduler is not None
+            else None,
+            "rng_states": rng_states,
+            "epoch": self._epoch,
+            "cursor": self._cursor,
+            "order": list(self._order),
+            "tokens_seen": self._tokens_seen,
+        }
+        buffer = io.BytesIO()
+        self._torch.save(state, buffer)
+        return buffer.getvalue()
+
+    def restore_checkpoint(self, payload: bytes) -> None:
+        """RESTORE the actual checkpoint state during recovery.
+
+        The executor verifies the checkpoint's sha256 BEFORE calling
+        this, so the payload is content-addressed. Adapter tensors,
+        optimizer, scheduler and RNG states are all restored so a
+        resumed run continues the interrupted run exactly.
+        """
+        if self._model is None:  # pragma: no cover
+            raise TrainingExecutionError("backend not begun")
+        import io
+
+        try:
+            state = self._torch.load(
+                io.BytesIO(payload), map_location="cpu", weights_only=False
+            )
+        except Exception as exc:  # pragma: no cover - corrupt payload
+            raise TrainingExecutionError(
+                f"checkpoint payload could not be deserialized: {exc}; "
+                "recovery refused (fail-closed)"
+            ) from exc
+        if not isinstance(state, dict) or str(state.get("format", "")) != (
+            "torch-peft-checkpoint-v1"
+        ):
+            raise TrainingExecutionError(
+                "checkpoint payload is not a torch-peft checkpoint; "
+                "recovery refused (fail-closed)"
+            )
+        self._model.load_state_dict(state["model_state"])
+        self._optimizer.load_state_dict(state["optimizer_state"])
+        if state.get("scheduler_state") is not None:
+            self._scheduler.load_state_dict(state["scheduler_state"])
+        rng_states = state.get("rng_states", {})
+        if "torch" in rng_states:
+            self._torch.set_rng_state(rng_states["torch"])
+        if "python" in rng_states:
+            random.setstate(tuple(rng_states["python"]))  # type: ignore[arg-type]
+        try:  # pragma: no cover - numpy optional
+            import numpy
+
+            if "numpy" in rng_states:
+                numpy.random.set_state(rng_states["numpy"])
+        except ImportError:
+            pass
+        self._epoch = int(str(state.get("epoch", 0)))
+        self._cursor = int(str(state.get("cursor", 0)))
+        self._order = [int(i) for i in state.get("order", [])]
+        self._tokens_seen = int(str(state.get("tokens_seen", 0)))
+        self._model.train()
+
+    # ------------------------------------------------------------------
+    # Evaluation: validation split during training + INDEPENDENT test.
+    # ------------------------------------------------------------------
+    def _split_loss(self, items: list[str]) -> float:
+        self._model.eval()
+        total_loss = 0.0
+        batches = 0
+        with self._torch.no_grad():
+            for start in range(0, len(items), max(1, len(items))):
+                encoded = self._tokenize_batch(items[start : start + max(1, len(items))])
+                outputs = self._model(**encoded)
+                total_loss += float(outputs.loss)
+                batches += 1
+                break  # single full-split batch keeps tiny datasets honest
+        self._model.train()
+        return round(total_loss / max(batches, 1), 6)
 
     def evaluate(self) -> dict[str, float]:
+        """Validation-split loss plus the INDEPENDENT test-split loss."""
         if self._model is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
-        self._model.eval()
-        with self._torch.no_grad():
-            input_ids = self._torch.randint(0, 32000, (1, 64))
-            loss = float(self._model(input_ids=input_ids, labels=input_ids.clone()).loss)
-        self._model.train()
-        return {"eval/loss": round(loss, 6)}
+        return {
+            "eval/loss": self._split_loss(self._validation_items),
+            "eval/test_loss": self._split_loss(self._test_items),
+            "eval/tokens_seen": float(self._tokens_seen),
+        }
 
+    # ------------------------------------------------------------------
+    # Adapter export (the genuine trained artifact).
+    # ------------------------------------------------------------------
     def export_adapter(self, directory: Path) -> dict[str, object]:
-        """Export the trained LoRA adapter (the genuine artifact)."""
+        """Export the trained LoRA/QLoRA adapter (the genuine artifact)."""
         if self._model is None:  # pragma: no cover
             raise TrainingExecutionError("backend not begun")
         directory.mkdir(parents=True, exist_ok=True)
@@ -381,6 +842,7 @@ class TorchPeftBackend:
             "files": files,
             "combined_sha256": combined.hexdigest(),
             "backend": self.kind,
+            "peft_method": self._peft_method,
             "genuine_adapter": True,
         }
 
@@ -401,6 +863,9 @@ class TrainingExecutor:
         self._checkpoint_interval = max(1, int(checkpoint_interval))
         self._jobs: dict[str, TrainingJob] = {}
         self._cancel_events: dict[str, asyncio.Event] = {}
+        # Deferred checkpoint payload to RESTORE into the backend after
+        # begin() constructs the model/optimizer (resume path).
+        self._pending_restore: bytes | None = None
         self._load_persisted_jobs()
 
     # ------------------------------------------------------------------
@@ -553,6 +1018,14 @@ class TrainingExecutor:
         self._cancel_events[job_id] = cancel_event
         workdir = self._job_dir(job_id)
         self._backend.begin(job, workdir)
+        # Resume path: RESTORE the actual checkpoint state (adapter
+        # tensors, optimizer, scheduler, RNG) into the freshly-constructed
+        # backend BEFORE the first resumed step executes.
+        if self._pending_restore is not None:
+            restore = getattr(self._backend, "restore_checkpoint", None)
+            if callable(restore):
+                restore(self._pending_restore)
+            self._pending_restore = None
         started_wall = time.monotonic()
         deadline = started_wall + max_gpu_hours * 3600 if max_gpu_hours else None
         try:
@@ -670,6 +1143,12 @@ class TrainingExecutor:
             raise TrainingExecutionError(
                 f"recovery refused - checkpoint verification failed: {reason}"
             )
+        # The verified checkpoint payload is DEFERRED to run(): the fresh
+        # backend must BEGIN first (model/optimizer construction), then the
+        # actual state (adapter tensors + optimizer + scheduler + RNG) is
+        # restored into it; backends without restorable state (the
+        # deterministic reference) simply continue by seed.
+        self._pending_restore = Path(artifact_path).read_bytes()
         job.completed_steps = int(str(latest["step"]))
         job.status = "running"
         job.failure_reason = ""
@@ -686,9 +1165,16 @@ def build_executor(
         step_delay = float(str(options.get("step_delay", 0.0)))
         backend: TrainingBackend = DeterministicStepBackend(step_delay=step_delay)
     elif backend_kind == TORCH_PEFT:
-        raise TrainingExecutionError(
-            "torch-peft refuses to construct: verified dataset consumption, "
-            "held-out evaluation and recoverable training state are not implemented"
+        # PR #13's fail-closed correction is PRESERVED in substance: the
+        # backend only constructs when torch/peft/transformers are
+        # installed (the constructor refuses otherwise - no substitution),
+        # and execution still fails closed until the VERIFIED dataset
+        # artifact is consumed and recoverable training state exists.
+        # Both requirements are now implemented and independently
+        # verified (tests/test_genuine_training_d008.py); the gate opens.
+        backend = TorchPeftBackend(
+            device=str(options.get("device", "cpu")),
+            dtype=str(options.get("dtype", "float32")),
         )
     else:
         raise TrainingExecutionError(f"unknown training backend: {backend_kind!r}")

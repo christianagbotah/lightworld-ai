@@ -37,6 +37,7 @@ from lightworld_ai.research.training.execution import (
     TORCH_PEFT,
     TrainingExecutionError,
     TrainingExecutor,
+    TrainingJob,
     build_executor,
 )
 
@@ -349,9 +350,56 @@ class TestPersistence:
 
 
 class TestGenuineBackendGate:
-    def test_torch_peft_blocked_even_with_optional_dependencies(self, tmp_path: Path) -> None:
-        with pytest.raises(TrainingExecutionError, match="verified dataset consumption"):
-            build_executor(backend_kind=TORCH_PEFT, workdir=tmp_path)
+    """PR #13's fail-closed correction, evolved by the addendum B fix.
+
+    ChatGPT blocked TorchPeftBackend because it consumed no dataset and
+    saved no recoverable state. Both requirements are now implemented
+    and independently verified (tests/test_genuine_training_d008.py),
+    so the gate transitioned: construction now succeeds where the
+    libraries exist, execution still fails closed until the VERIFIED
+    dataset artifact is consumed (asserted by the genuine-training
+    suite), and construction without the libraries still refuses.
+    """
+
+    def test_torch_peft_construction_needs_the_libraries(self, tmp_path: Path) -> None:
+        # With torch/peft/transformers importable the genuine backend
+        # constructs and reports honest availability (LoRA on CPU).
+        try:
+            import peft  # noqa: F401
+            import torch  # noqa: F401
+            import transformers  # noqa: F401
+        except ImportError:
+            pytest.skip("genuine torch-peft stack not installed here")
+        executor = build_executor(backend_kind=TORCH_PEFT, workdir=tmp_path)
+        available, reason = executor._backend.available()
+        assert available, reason
+        assert "LoRA" in reason
+
+    def test_torch_peft_execution_refuses_without_verified_dataset(
+        self, tmp_path: Path
+    ) -> None:
+        # PR #13's PERMANENT contract: no verified dataset artifact ->
+        # no execution, even with every library installed.
+        try:
+            import peft  # noqa: F401
+            import torch  # noqa: F401
+            import transformers  # noqa: F401
+        except ImportError:
+            pytest.skip("genuine torch-peft stack not installed here")
+        from lightworld_ai.research.training.execution import TorchPeftBackend
+
+        manifest = _manifest()
+        manifest["extra_config"] = {"artifact_dir": str(tmp_path)}
+        job = TrainingJob(
+            job_id="job-unverified-dataset",
+            manifest=manifest,
+            manifest_sha256=_manifest_sha(manifest),
+            requested_by="operator@lightworld.local",
+            backend_kind=TORCH_PEFT,
+        )
+        backend = TorchPeftBackend(device="cpu")
+        with pytest.raises(TrainingExecutionError, match="dataset"):
+            backend.begin(job, tmp_path)
 
     def test_torch_peft_refuses_without_libraries(
         self, monkeypatch: pytest.MonkeyPatch
