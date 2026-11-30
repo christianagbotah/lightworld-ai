@@ -109,6 +109,15 @@ class Settings(BaseSettings):
     hubtel_sandbox_client_secret: str | None = None
     hubtel_sandbox_callback_url: str | None = None
     hubtel_sandbox_enabled: bool = Field(default=False)
+    # DIRECTIVE 009 Task 6: the Hubtel PRODUCTION provider is doubly gated
+    # - full production credentials + webhook secret + the explicit
+    # enable flag here, PLUS the recorded, approved contract-verification
+    # review (billing/compliance.py) enforced by the subscribe path.
+    hubtel_production_client_id: str | None = None
+    hubtel_production_client_secret: str | None = None
+    hubtel_production_webhook_secret: str | None = None
+    hubtel_production_callback_url: str | None = None
+    hubtel_production_enabled: bool = Field(default=False)
     # DIRECTIVE 005 Task 3 (embedding provider abstraction): external
     # embedding endpoints are opt-in with the SAME fail-closed gates as the
     # chat provider - full endpoint/key/model configuration plus the
@@ -287,6 +296,29 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "payment_provider=hubtel-sandbox requires "
                     "hubtel_sandbox_client_id and hubtel_sandbox_client_secret"
+                )
+        if self.payment_provider == "hubtel-production":
+            if not self.hubtel_production_enabled:
+                raise ValueError(
+                    "payment_provider=hubtel-production is disabled until "
+                    "LIGHTWORLD_HUBTEL_PRODUCTION_ENABLED=true is set by an "
+                    "operator with production credentials AND the approved "
+                    "contract-verification review recorded"
+                )
+            if not (
+                self.hubtel_production_client_id
+                and self.hubtel_production_client_secret
+            ):
+                raise ValueError(
+                    "payment_provider=hubtel-production requires "
+                    "hubtel_production_client_id and "
+                    "hubtel_production_client_secret"
+                )
+            if not self.hubtel_production_webhook_secret:
+                raise ValueError(
+                    "payment_provider=hubtel-production requires "
+                    "hubtel_production_webhook_secret (settlement is only "
+                    "ever confirmed through an HMAC-verified webhook)"
                 )
         if self.code_sandbox_url and not self.code_sandbox_verified:
             raise ValueError(

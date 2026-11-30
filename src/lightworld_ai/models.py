@@ -459,6 +459,42 @@ class BenchmarkQualificationModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class HubtelReadinessModel(Base):
+    """DIRECTIVE 009 Task 6: Hubtel production contract-verification reviews.
+
+    One row per commercial-readiness review decision (append-only): the
+    Hubtel contract reference, the verified merchant/settlement accounts,
+    the configured webhook secret + verified signature, the reviewed
+    rates and fees, the confirmed support and dispute contacts and the
+    reviewed data-processing terms. Production paid checkouts are gated
+    on the LATEST decision being an approval (a later refusal
+    re-closes payments immediately); with no review recorded the gate
+    stays closed - production payments are never enabled by default.
+    """
+
+    __tablename__ = "hubtel_readiness_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    contract_reference: Mapped[str] = mapped_column(String(255))
+    decision: Mapped[str] = mapped_column(String(16))  # approved/refused
+    merchant_account_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    settlement_account_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    webhook_secret_configured: Mapped[bool] = mapped_column(Boolean, default=False)
+    webhook_signature_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    rates_and_fees_reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    support_and_dispute_contacts_confirmed: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    data_processing_terms_reviewed: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    reviewed_by: Mapped[str] = mapped_column(String(255), default="")
+    notes: Mapped[str] = mapped_column(String(1024), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
 class PasswordResetTokenModel(Base):
     """DIRECTIVE 005 Task 5: account recovery tokens.
 

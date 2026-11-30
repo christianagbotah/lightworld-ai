@@ -14,6 +14,7 @@ bodies can never supply it.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -808,3 +809,87 @@ async def admin_reconcile_documents(
     )
     await session.commit()
     return summary
+
+
+# ----------------------------------------------------------------------
+# DIRECTIVE 009 Task 6: Hubtel production contract verification.
+# ----------------------------------------------------------------------
+class HubtelReadinessRequest(BaseModel):
+    """Record one commercial-readiness review (platform admin only).
+
+    Approval requires every checklist item to be explicitly True; an
+    approved request with gaps is converted to a refusal naming them.
+    """
+
+    contract_reference: str = Field(min_length=3, max_length=255)
+    decision: str = Field(pattern="^(approved|refused)$")
+    merchant_account_verified: bool = False
+    settlement_account_verified: bool = False
+    webhook_secret_configured: bool = False
+    webhook_signature_verified: bool = False
+    rates_and_fees_reviewed: bool = False
+    support_and_dispute_contacts_confirmed: bool = False
+    data_processing_terms_reviewed: bool = False
+    notes: str = Field(default="", max_length=1024)
+
+
+@router.post("/billing/hubtel/readiness", status_code=status.HTTP_201_CREATED)
+async def admin_record_hubtel_readiness(
+    body: HubtelReadinessRequest,
+    admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Record the Hubtel contract-verification review decision.
+
+    The reviewer identity is the authenticated platform-admin principal,
+    never the request body. Production paid checkouts stay closed until
+    the LATEST decision is an approval.
+    """
+    from lightworld_ai.billing.compliance import (
+        ComplianceError,
+        HubtelReadinessInput,
+        readiness_state,
+        record_hubtel_readiness,
+    )
+
+    try:
+        payload = HubtelReadinessInput(
+            contract_reference=body.contract_reference,
+            decision=body.decision,
+            merchant_account_verified=body.merchant_account_verified,
+            settlement_account_verified=body.settlement_account_verified,
+            webhook_secret_configured=body.webhook_secret_configured,
+            webhook_signature_verified=body.webhook_signature_verified,
+            rates_and_fees_reviewed=body.rates_and_fees_reviewed,
+            support_and_dispute_contacts_confirmed=(
+                body.support_and_dispute_contacts_confirmed
+            ),
+            data_processing_terms_reviewed=body.data_processing_terms_reviewed,
+            notes=body.notes,
+        )
+        record = await record_hubtel_readiness(
+            session, reviewed_by=admin.email, payload=payload
+        )
+    except ComplianceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await session.commit()
+    state = await readiness_state(session)
+    return {
+        "id": record.id,
+        "decision": record.decision,
+        "contract_reference": record.contract_reference,
+        "reviewed_by": record.reviewed_by,
+        "notes": record.notes,
+        "production_payments_allowed": state["production_payments_allowed"],
+    }
+
+
+@router.get("/billing/hubtel/readiness")
+async def admin_get_hubtel_readiness(
+    _admin: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """The current commercial-readiness gate state (administrative)."""
+    from lightworld_ai.billing.compliance import readiness_state
+
+    return await readiness_state(session)
