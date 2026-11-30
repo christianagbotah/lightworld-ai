@@ -727,7 +727,26 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
   verification, engine-absence refusals, report honesty.
 
-### Task 6 — Controlled beta preparation [OPEN]
+### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
+
+- [x] User feedback + incident reporting (THE beta-readiness gap):
+  POST /api/v1/feedback (feedback | incident; categories
+  bug/feature/general/billing/language/performance; incident severities
+  low/normal/high/critical; feature requests can NEVER be incidents);
+  users see only their own submissions; platform-admin triage view
+  (/feedback/tenant) sees all tenants; status transitions
+  (open/acknowledged/resolved/declined) with audited admin responses;
+  every submission and mutation is audited; anonymous submission refused
+  (401). Model UserFeedbackModel + migration 0018_d010_feedback
+  (PostgreSQL integration suite re-verified).
+- [x] Already-verified beta surfaces re-checked: secure registration/
+  login (JWT+argon2, enumeration-proof recovery), model-powered
+  workspace, subscription/usage management (settlement-gated),
+  administrator controls (strict platform/tenant separation), monitoring
+  + resource limits (distributed rate limits, quotas, serving budgets),
+  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
+
+### Task 7 — Commercial infrastructure [OPEN]
 ### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
 
 - [x] Research register of commercially permitted resources for the five
@@ -771,7 +790,26 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
   verification, engine-absence refusals, report honesty.
 
-### Task 6 — Controlled beta preparation [OPEN]
+### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
+
+- [x] User feedback + incident reporting (THE beta-readiness gap):
+  POST /api/v1/feedback (feedback | incident; categories
+  bug/feature/general/billing/language/performance; incident severities
+  low/normal/high/critical; feature requests can NEVER be incidents);
+  users see only their own submissions; platform-admin triage view
+  (/feedback/tenant) sees all tenants; status transitions
+  (open/acknowledged/resolved/declined) with audited admin responses;
+  every submission and mutation is audited; anonymous submission refused
+  (401). Model UserFeedbackModel + migration 0018_d010_feedback
+  (PostgreSQL integration suite re-verified).
+- [x] Already-verified beta surfaces re-checked: secure registration/
+  login (JWT+argon2, enumeration-proof recovery), model-powered
+  workspace, subscription/usage management (settlement-gated),
+  administrator controls (strict platform/tenant separation), monitoring
+  + resource limits (distributed rate limits, quotas, serving budgets),
+  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
+
+### Task 7 — Commercial infrastructure [OPEN]
 ### Task 5 — Genuine multimodal capabilities [OCR + TTS EXECUTED; rest honestly unavailable] (this increment)
 
 - [x] OCR round-trip against INDEPENDENT fixtures
@@ -792,6 +830,44 @@ evidence integrated after hosted CI success on 84b82af). PR #18
 - [x] tests/test_multimodal_d010.py: OCR fixtures, TTS structural
   verification, engine-absence refusals, report honesty.
 
-### Task 6 — Controlled beta preparation [OPEN]
-### Task 6 — Controlled beta preparation [OPEN]
+### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
+
+- [x] User feedback + incident reporting (THE beta-readiness gap):
+  POST /api/v1/feedback (feedback | incident; categories
+  bug/feature/general/billing/language/performance; incident severities
+  low/normal/high/critical; feature requests can NEVER be incidents);
+  users see only their own submissions; platform-admin triage view
+  (/feedback/tenant) sees all tenants; status transitions
+  (open/acknowledged/resolved/declined) with audited admin responses;
+  every submission and mutation is audited; anonymous submission refused
+  (401). Model UserFeedbackModel + migration 0018_d010_feedback
+  (PostgreSQL integration suite re-verified).
+- [x] Already-verified beta surfaces re-checked: secure registration/
+  login (JWT+argon2, enumeration-proof recovery), model-powered
+  workspace, subscription/usage management (settlement-gated),
+  administrator controls (strict platform/tenant separation), monitoring
+  + resource limits (distributed rate limits, quotas, serving budgets),
+  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
+
+### Task 7 — Commercial infrastructure [OPEN]
+### Task 6 — Controlled beta preparation [USER FEEDBACK + INCIDENT REPORTING DELIVERED] (this increment)
+
+- [x] User feedback + incident reporting (THE beta-readiness gap):
+  POST /api/v1/feedback (feedback | incident; categories
+  bug/feature/general/billing/language/performance; incident severities
+  low/normal/high/critical; feature requests can NEVER be incidents);
+  users see only their own submissions; platform-admin triage view
+  (/feedback/tenant) sees all tenants; status transitions
+  (open/acknowledged/resolved/declined) with audited admin responses;
+  every submission and mutation is audited; anonymous submission refused
+  (401). Model UserFeedbackModel + migration 0018_d010_feedback
+  (PostgreSQL integration suite re-verified).
+- [x] Already-verified beta surfaces re-checked: secure registration/
+  login (JWT+argon2, enumeration-proof recovery), model-powered
+  workspace, subscription/usage management (settlement-gated),
+  administrator controls (strict platform/tenant separation), monitoring
+  + resource limits (distributed rate limits, quotas, serving budgets),
+  backup/restore scripts, deploy/rollback runbooks, browser UAT suite.
+
+### Task 7 — Commercial infrastructure [OPEN]
 ### Task 7 — Commercial infrastructure [OPEN]

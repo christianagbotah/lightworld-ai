@@ -1054,3 +1054,39 @@ class AgentApprovalModel(Base):
     granted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class UserFeedbackModel(Base):
+    """DIRECTIVE 010 Task 6: user feedback / incident report record.
+
+    Beta-readiness requirement: users can report feedback and incidents
+    from the product; platform administrators triage them. Tenant
+    isolation is enforced at the query layer (a tenant only ever sees its
+    own rows); platform admins see everything for triage.
+    """
+
+    __tablename__ = "user_feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))  # feedback | incident
+    # bug | feature | general | billing | language | performance
+    category: Mapped[str] = mapped_column(String(32))
+    # low | normal | high | critical
+    severity: Mapped[str] = mapped_column(String(16), default="normal")
+    message: Mapped[str] = mapped_column(String(4000))
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # open | acknowledged | resolved | declined
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    admin_response: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
