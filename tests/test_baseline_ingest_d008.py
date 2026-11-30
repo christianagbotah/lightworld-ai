@@ -31,6 +31,9 @@ from lightworld_ai.models import (
 from lightworld_ai.research.baseline_ingest import (
     BASELINE_DATASET_ID,
     BASELINE_MODEL_ID,
+    QWEN_BASELINE,
+    QWEN_BASELINE_MODEL_ID,
+    SMOLLM_BASELINE,
     BaselineEvidenceError,
     compute_baseline_artifact_sha256,
     ingest_hosted_baseline_result,
@@ -69,7 +72,7 @@ class TestEvidenceChainVerification:
 
         with tempfile.TemporaryDirectory() as tmp:
             tampered_dir = Path(tmp)
-            for name in ("result.json", "environment.txt"):
+            for name in ("result.json", "environment.txt", "runner.py"):
                 shutil.copy(_EVIDENCE / name, tampered_dir / name)
             (tampered_dir / "snapshot.json").write_text(json.dumps(snapshot))
             with pytest.raises(BaselineEvidenceError, match="snapshot manifest"):
@@ -92,7 +95,7 @@ class TestEvidenceChainVerification:
         result["score"]["correct"] = 24  # dishonest inflation
         with tempfile.TemporaryDirectory() as tmp:
             tampered_dir = Path(tmp)
-            for name in ("snapshot.json", "environment.txt"):
+            for name in ("snapshot.json", "environment.txt", "runner.py"):
                 shutil.copy(_EVIDENCE / name, tampered_dir / name)
             (tampered_dir / "result.json").write_text(json.dumps(result))
             with pytest.raises(BaselineEvidenceError, match="per-domain"):
@@ -109,7 +112,7 @@ class TestEvidenceChainVerification:
         )
         with tempfile.TemporaryDirectory() as tmp:
             tampered_dir = Path(tmp)
-            for name in ("result.json", "environment.txt"):
+            for name in ("result.json", "environment.txt", "runner.py"):
                 shutil.copy(_EVIDENCE / name, tampered_dir / name)
             (tampered_dir / "snapshot.json").write_text(json.dumps(snapshot))
             # Re-pin the recorded manifest hash to the tampered canonical
@@ -247,3 +250,171 @@ class TestIngestIntoCentralRegistry:
                     session, actor="a@lightworld.local"
                 )
             await session.rollback()
+
+
+class TestQwenBaselineEvidence:
+    """DIRECTIVE 008 addendum D: LUMI-BASELINE-002 preserved + ingested.
+
+    ChatGPT's Qwen3-0.6B comparison baseline (PR #11, hosted run
+    46329044465) is preserved as evidence and integrated through the same
+    fail-closed ingest gate. The negative qualification result (5/24,
+    20.83%) is recorded EXACTLY; the model is NOT approved for production.
+    """
+
+    def test_qwen_evidence_chain_verifies(self) -> None:
+        verified = verify_baseline_evidence(spec=QWEN_BASELINE)
+        result = verified["result"]
+        assert verified["spec"].tag == "LUMI-BASELINE-002"
+        assert result["score"]["correct"] == 5
+        assert result["score"]["total"] == 24
+        assert result["device"] == "cpu"
+        assert "not production qualification" in result["scope"]
+        assert result["model"] == "Qwen/Qwen3-0.6B"
+        assert result["revision"].startswith("c1899de")
+
+    def test_qwen_artifact_hash_is_canonical_and_stable(self) -> None:
+        verified = verify_baseline_evidence(spec=QWEN_BASELINE)
+        sizes = _qwen_pinned_sizes()
+        assert (
+            compute_baseline_artifact_sha256(
+                verified["snapshot"], pinned_sizes=sizes
+            )
+            == verified["artifact_sha256"]
+        )
+
+    def test_both_baselines_share_one_benchmark_suite(self) -> None:
+        b1 = verify_baseline_evidence(spec=SMOLLM_BASELINE)
+        b2 = verify_baseline_evidence(spec=QWEN_BASELINE)
+        assert (
+            b1["result"]["benchmark_sha256"]
+            == b2["result"]["benchmark_sha256"]
+        ), "both hosted runs must bind the same frozen public suite"
+
+    def test_qwen_runner_chain_binds_preserved_runner(self, tmp_path: Path) -> None:
+        import shutil
+
+        verified = verify_baseline_evidence(spec=QWEN_BASELINE)
+        # Copy the evidence; drop the preserved runner -> the chain must
+        # refuse rather than silently trusting a mutable live runner.
+        for name in ("result.json", "snapshot.json", "environment.txt"):
+            shutil.copy(verified["spec"].evidence_dir / name, tmp_path / name)
+        with pytest.raises(BaselineEvidenceError, match=r"runner\.py missing"):
+            verify_baseline_evidence(evidence_dir=tmp_path)
+
+    def test_qwen_tampered_runner_refused(self, tmp_path: Path) -> None:
+        import shutil
+
+        verified = verify_baseline_evidence(spec=QWEN_BASELINE)
+        for name in ("result.json", "snapshot.json", "environment.txt"):
+            shutil.copy(verified["spec"].evidence_dir / name, tmp_path / name)
+        (tmp_path / "runner.py").write_text("# tampered runner\n")
+        with pytest.raises(BaselineEvidenceError, match="runner hash mismatch"):
+            verify_baseline_evidence(evidence_dir=tmp_path)
+
+
+def _qwen_pinned_sizes() -> dict[str, int]:
+    from lightworld_ai.research.baseline_ingest import _pinned_file_sizes
+
+    return _pinned_file_sizes(QWEN_BASELINE)
+
+
+class TestQwenIngestIntoCentralRegistry:
+    async def test_ingestion_creates_bound_records(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            model, dataset, run = await ingest_hosted_baseline_result(
+                session, actor="research-ops@lightworld.local", spec=QWEN_BASELINE
+            )
+            await session.commit()
+
+        assert model.model_id == QWEN_BASELINE_MODEL_ID
+        assert model.family == "Qwen3"
+        assert model.weights_source == "open-weights-upstream"
+        assert (
+            model.artifact_sha256
+            == verify_baseline_evidence(spec=QWEN_BASELINE)["artifact_sha256"]
+        )
+        assert model.parameters["commercial_model"] is False
+        assert model.parameters["upstream_revision"].startswith("c1899de")
+        assert "FAILED" in model.parameters["qualification"]
+        assert "5/24" in model.parameters["qualification"]
+
+        # Both baselines bind the SAME frozen public dataset record.
+        assert dataset.dataset_id == BASELINE_DATASET_ID
+        assert dataset.synthetic is True
+        assert dataset.item_count == 24
+
+        assert run.provider == "hosted-cpu-runner"
+        assert run.model_artifact_sha256 == model.artifact_sha256
+        assert (run.execution_config or {}).get("external_execution") is True
+        assert run.cases_total == 24
+        assert run.cases_passed == 5
+        assert run.passed is False  # qualification FAILED, recorded honestly
+        assert run.metrics["strict_exact_match"] == round(5 / 24, 4)
+        assert len(run.case_results or []) == 24
+
+    async def test_qwen_run_can_never_promote(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            model, _dataset, run = await ingest_hosted_baseline_result(
+                session, actor="research-ops@lightworld.local", spec=QWEN_BASELINE
+            )
+            await session.commit()
+        async with factory() as session:
+            decision = await request_promotion(
+                session,
+                model_id=model.model_id,
+                eval_run_id=run.eval_run_id,
+                reviewer="reviewer@lightworld.local",
+                actor="reviewer@lightworld.local",
+                stage="research",
+            )
+            await session.commit()
+        assert decision.decision == "rejected"
+        async with factory() as session:
+            record = await session.get(ModelRecordModel, QWEN_BASELINE_MODEL_ID)
+            assert record.status == "registered"
+
+    async def test_qwen_and_smollm_both_registered_and_unqualified(
+        self, app
+    ) -> None:
+        factory = app.state.session_factory
+        async with factory() as session:
+            await ingest_hosted_baseline_result(session, actor="a@lightworld.local")
+            await ingest_hosted_baseline_result(
+                session, actor="a@lightworld.local", spec=QWEN_BASELINE
+            )
+            await session.commit()
+        async with factory() as session:
+            smollm = await session.get(ModelRecordModel, BASELINE_MODEL_ID)
+            qwen = await session.get(ModelRecordModel, QWEN_BASELINE_MODEL_ID)
+            assert smollm is not None and qwen is not None
+            assert "FAILED" in smollm.parameters["qualification"]
+            assert "FAILED" in qwen.parameters["qualification"]
+            assert smollm.artifact_sha256 != qwen.artifact_sha256
+
+    async def test_qwen_audit_event_persisted(self, app) -> None:  # type: ignore[no-untyped-def]
+        factory = app.state.session_factory
+        async with factory() as session:
+            await ingest_hosted_baseline_result(
+                session, actor="research-ops@lightworld.local", spec=QWEN_BASELINE
+            )
+            await session.commit()
+        async with factory() as session:
+            events = (
+                (
+                    await session.execute(
+                        select(AuditEventModel).where(
+                            AuditEventModel.action == "research.hosted_baseline_ingested"
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        assert events
+        detail = events[0].detail
+        assert detail["strict_exact_match"] == "5/24"
+        assert detail["qualification"] == "FAILED"
+        assert detail["evidence_tag"] == "LUMI-BASELINE-002"
+        assert detail["source"] == "research/qwen3-small-baseline (PR #11)"
