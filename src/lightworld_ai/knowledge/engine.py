@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -195,20 +196,19 @@ def compute_index_delta(
     no counterpart are REMOVED. Document order is preserved by ordinal
     reassignment in :func:`apply_incremental_index`.
     """
-    existing_hashes: dict[str, int] = {}
+    existing_hashes: dict[str, deque[int]] = defaultdict(deque)
     for ordinal, content in enumerate(existing):
-        existing_hashes.setdefault(_chunk_hash(content), ordinal)
+        existing_hashes[_chunk_hash(content)].append(ordinal)
     kept: list[int] = []
     added: list[int] = []
-    matched_existing: set[int] = set()
     for ordinal, content in enumerate(new_chunks):
-        digest = _chunk_hash(content)
-        if digest in existing_hashes:
+        matches = existing_hashes[_chunk_hash(content)]
+        if matches:
+            matches.popleft()
             kept.append(ordinal)
-            matched_existing.add(existing_hashes[digest])
         else:
             added.append(ordinal)
-    removed = len(existing) - len(matched_existing)
+    removed = sum(len(matches) for matches in existing_hashes.values())
     return IndexDelta(
         kept=tuple(kept),
         added=tuple(added),
@@ -248,40 +248,30 @@ async def apply_incremental_index(
         .scalars()
         .all()
     )
-    existing_contents = [row.content for row in rows]
-    delta = compute_index_delta(existing_contents, new_chunks)
-    # Hash -> row (first occurrence wins, matching compute_index_delta).
-    row_by_hash: dict[str, SourceChunkModel] = {}
+    rows = sorted(rows, key=lambda row: (row.ordinal, row.id))
+    delta = compute_index_delta([row.content for row in rows], new_chunks)
+    by_hash: dict[str, deque[SourceChunkModel]] = defaultdict(deque)
     for row in rows:
-        row_by_hash.setdefault(_chunk_hash(row.content), row)
+        by_hash[_chunk_hash(row.content)].append(row)
 
-    kept_rows: list[SourceChunkModel] = []
-    to_embed: list[str] = []
-    for content in new_chunks:
-        found: SourceChunkModel | None = row_by_hash.get(_chunk_hash(content))
-        if found is not None:
-            kept_rows.append(found)
+    for ordinal, content in enumerate(new_chunks):
+        matches = by_hash[_chunk_hash(content)]
+        if matches:
+            row = matches.popleft()
+            row.ordinal = ordinal
         else:
-            to_embed.append(content)
-    # Delete rows not retained, then renumber kept rows and insert new.
-    retained_ids = {row.id for row in kept_rows}
-    for row in rows:
-        if row.id not in retained_ids:
-            await session.delete(row)
-    for ordinal, row in enumerate(kept_rows):
-        row.ordinal = ordinal
-        session.add(row)
-    base = len(kept_rows)
-    for offset, content in enumerate(to_embed):
-        session.add(
-            SourceChunkModel(
-                source_id=source.source_id,
-                ordinal=base + offset,
-                content=content,
-                embedding=embedder.embed(content),
-                created_at=now,
+            session.add(
+                SourceChunkModel(
+                    source_id=source.source_id,
+                    ordinal=ordinal,
+                    content=content,
+                    embedding=embedder.embed(content),
+                    created_at=now,
+                )
             )
-        )
+    for matches in by_hash.values():
+        for row in matches:
+            await session.delete(row)
     await session.flush()
     return delta
 

@@ -180,6 +180,68 @@ class TestIncrementalIndexing:
         assert delta.removed == 1  # alpha vanished
         assert delta.preserved_embeddings == 2
 
+    def test_duplicate_occurrences_are_matched_one_to_one(self) -> None:
+        delta = compute_index_delta(["a", "a", "b"], ["a", "b", "a", "a"])
+        assert delta.kept == (0, 1, 2)
+        assert delta.added == (3,)
+        assert delta.removed == 0
+
+    async def test_interleaved_new_passages_preserve_order(self, app) -> None:  # type: ignore[no-untyped-def]
+        async with app.state.session_factory() as session:
+            source = await _make_source(session, "src-interleaved")
+            embedder = HashingEmbedder()
+            await apply_incremental_index(
+                session, source=source, new_chunks=["alpha", "beta"], embedder=embedder
+            )
+            await session.commit()
+            delta = await apply_incremental_index(
+                session, source=source,
+                new_chunks=["new", "alpha", "middle", "beta", "alpha"], embedder=embedder
+            )
+            await session.flush()
+            rows = (
+                await session.execute(
+                    select(SourceChunkModel)
+                    .where(SourceChunkModel.source_id == source.source_id)
+                    .order_by(SourceChunkModel.ordinal)
+                )
+            ).scalars().all()
+            assert [row.content for row in rows] == ["new", "alpha", "middle", "beta", "alpha"]
+            assert delta.unchanged == 2
+            assert len(delta.added) == 3
+
+    async def test_ingest_refresh_preserves_unchanged_passage(self, app) -> None:  # type: ignore[no-untyped-def]
+        from lightworld_ai.knowledge.ingestion import ingest_document
+
+        async with app.state.session_factory() as session:
+            source = await _make_source(session, "src-refresh")
+            source.status = "approved"
+            source.approved_uses = ["retrieval"]
+            first = "The fictional library maintains an inventory of reference books."
+            old = "The sample farm recorded twenty baskets of harvested vegetables."
+            new = "The experimental workshop assembled a prototype solar lantern."
+            embedder = HashingEmbedder()
+            for passages in ((first, old), (new, first)):
+                result = await ingest_document(
+                    session=session, source=source, kind="text",
+                    raw="\n\n".join(passages), embedder=embedder,
+                    operator="reviewer@example.com",
+                )
+                assert not result.quarantined
+                await session.commit()
+                rows = (
+                    await session.execute(
+                        select(SourceChunkModel)
+                        .where(SourceChunkModel.source_id == source.source_id)
+                        .order_by(SourceChunkModel.ordinal)
+                    )
+                ).scalars().all()
+                assert [row.content for row in rows] == list(passages)
+                if passages[0] == first:
+                    original_id = rows[0].id
+                else:
+                    assert rows[1].id == original_id
+
     def test_identical_documents_keep_everything(self) -> None:
         chunks = ["one", "two", "three"]
         delta = compute_index_delta(chunks, list(chunks))
