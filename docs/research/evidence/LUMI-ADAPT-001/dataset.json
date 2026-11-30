@@ -1,0 +1,338 @@
+{
+  "train": [
+    {
+      "id": "train-100",
+      "prompt": "Synthetic ledger: entry T100; amount 319; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-101",
+      "prompt": "Synthetic ledger: entry T101; amount 322; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-102",
+      "prompt": "Synthetic ledger: entry T102; amount 325; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-103",
+      "prompt": "Synthetic ledger: entry T103; amount 328; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-104",
+      "prompt": "Synthetic ledger: entry T104; amount 331; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-105",
+      "prompt": "Synthetic ledger: entry T105; amount 334; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-106",
+      "prompt": "Synthetic ledger: entry T106; amount 337; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-107",
+      "prompt": "Synthetic ledger: entry T107; amount 340; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-108",
+      "prompt": "Synthetic ledger: entry T108; amount 343; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-109",
+      "prompt": "Synthetic ledger: entry T109; amount 346; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-110",
+      "prompt": "Synthetic ledger: entry T110; amount 349; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-111",
+      "prompt": "Synthetic ledger: entry T111; amount 352; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-112",
+      "prompt": "Synthetic ledger: entry T112; amount 355; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-113",
+      "prompt": "Synthetic ledger: entry T113; amount 358; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-114",
+      "prompt": "Synthetic ledger: entry T114; amount 361; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-115",
+      "prompt": "Synthetic ledger: entry T115; amount 364; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-116",
+      "prompt": "Synthetic ledger: entry T116; amount 367; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-117",
+      "prompt": "Synthetic ledger: entry T117; amount 370; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-118",
+      "prompt": "Synthetic ledger: entry T118; amount 373; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-119",
+      "prompt": "Synthetic ledger: entry T119; amount 376; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-120",
+      "prompt": "Synthetic ledger: entry T120; amount 379; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-121",
+      "prompt": "Synthetic ledger: entry T121; amount 382; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-122",
+      "prompt": "Synthetic ledger: entry T122; amount 385; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-123",
+      "prompt": "Synthetic ledger: entry T123; amount 388; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-124",
+      "prompt": "Synthetic ledger: entry T124; amount 391; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-125",
+      "prompt": "Synthetic ledger: entry T125; amount 394; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-126",
+      "prompt": "Synthetic ledger: entry T126; amount 397; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-127",
+      "prompt": "Synthetic ledger: entry T127; amount 400; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-128",
+      "prompt": "Synthetic ledger: entry T128; amount 403; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-129",
+      "prompt": "Synthetic ledger: entry T129; amount 406; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-130",
+      "prompt": "Synthetic ledger: entry T130; amount 409; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-131",
+      "prompt": "Synthetic ledger: entry T131; amount 412; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-132",
+      "prompt": "Synthetic ledger: entry T132; amount 415; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "train-133",
+      "prompt": "Synthetic ledger: entry T133; amount 418; status paid. Return the Lumi ledger code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "train-134",
+      "prompt": "Synthetic ledger: entry T134; amount 421; status pending. Return the Lumi ledger code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "train-135",
+      "prompt": "Synthetic ledger: entry T135; amount 424; status cancelled. Return the Lumi ledger code only.",
+      "answer": "LUMI_VOID"
+    }
+  ],
+  "validation": [
+    {
+      "id": "validation-300",
+      "prompt": "Classify demo invoice V300, marked paid, with a total of 919. Provide only its Lumi ledger code.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "validation-301",
+      "prompt": "Classify demo invoice V301, marked pending, with a total of 922. Provide only its Lumi ledger code.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "validation-302",
+      "prompt": "Classify demo invoice V302, marked cancelled, with a total of 925. Provide only its Lumi ledger code.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "validation-303",
+      "prompt": "Classify demo invoice V303, marked paid, with a total of 928. Provide only its Lumi ledger code.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "validation-304",
+      "prompt": "Classify demo invoice V304, marked pending, with a total of 931. Provide only its Lumi ledger code.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "validation-305",
+      "prompt": "Classify demo invoice V305, marked cancelled, with a total of 934. Provide only its Lumi ledger code.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "validation-306",
+      "prompt": "Classify demo invoice V306, marked paid, with a total of 937. Provide only its Lumi ledger code.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "validation-307",
+      "prompt": "Classify demo invoice V307, marked pending, with a total of 940. Provide only its Lumi ledger code.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "validation-308",
+      "prompt": "Classify demo invoice V308, marked cancelled, with a total of 943. Provide only its Lumi ledger code.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "validation-309",
+      "prompt": "Classify demo invoice V309, marked paid, with a total of 946. Provide only its Lumi ledger code.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "validation-310",
+      "prompt": "Classify demo invoice V310, marked pending, with a total of 949. Provide only its Lumi ledger code.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "validation-311",
+      "prompt": "Classify demo invoice V311, marked cancelled, with a total of 952. Provide only its Lumi ledger code.",
+      "answer": "LUMI_VOID"
+    }
+  ],
+  "test": [
+    {
+      "id": "test-700",
+      "prompt": "Demo receipt H700: payment state=paid; value=2119. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-701",
+      "prompt": "Demo receipt H701: payment state=pending; value=2122. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-702",
+      "prompt": "Demo receipt H702: payment state=cancelled; value=2125. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "test-703",
+      "prompt": "Demo receipt H703: payment state=paid; value=2128. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-704",
+      "prompt": "Demo receipt H704: payment state=pending; value=2131. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-705",
+      "prompt": "Demo receipt H705: payment state=cancelled; value=2134. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "test-706",
+      "prompt": "Demo receipt H706: payment state=paid; value=2137. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-707",
+      "prompt": "Demo receipt H707: payment state=pending; value=2140. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-708",
+      "prompt": "Demo receipt H708: payment state=cancelled; value=2143. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "test-709",
+      "prompt": "Demo receipt H709: payment state=paid; value=2146. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-710",
+      "prompt": "Demo receipt H710: payment state=pending; value=2149. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-711",
+      "prompt": "Demo receipt H711: payment state=cancelled; value=2152. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "test-712",
+      "prompt": "Demo receipt H712: payment state=paid; value=2155. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-713",
+      "prompt": "Demo receipt H713: payment state=pending; value=2158. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-714",
+      "prompt": "Demo receipt H714: payment state=cancelled; value=2161. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    },
+    {
+      "id": "test-715",
+      "prompt": "Demo receipt H715: payment state=paid; value=2164. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_CLEAR"
+    },
+    {
+      "id": "test-716",
+      "prompt": "Demo receipt H716: payment state=pending; value=2167. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_WAIT"
+    },
+    {
+      "id": "test-717",
+      "prompt": "Demo receipt H717: payment state=cancelled; value=2170. Which Lumi ledger code applies? Code only.",
+      "answer": "LUMI_VOID"
+    }
+  ]
+}

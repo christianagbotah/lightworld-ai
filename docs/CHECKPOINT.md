@@ -946,3 +946,14 @@ any merge. PR #18 (LUMI-ADAPT-001) and PR #3 remain OPEN and untouched.
 Constant rules unchanged: no paid GPU services, no live payments, no
 unauthorized datasets, no confidential held-out data published, no
 fabricated results, no unverified production deployments.
+
+### Independent research: LUMI-ADAPT-001 complete
+Actual pretrained Qwen3-0.6B LoRA adaptation succeeded on hosted CPU run
+46370927956 (c7155da). 72 steps; 36/12/18 synthetic examples in separate
+templates; 0/18 before, 18/18 after; validation loss 7.467457 to 0.003570.
+112 adapter tensors changed. Adapter digest recorded but weights not retained.
+Result is narrow synthetic format learning, not Ghana expertise or a
+production-qualified model. Evidence and independent verification script
+preserved in PR #18; integration requires hosted CI. No historical baseline
+evidence altered. Next research gate: broader task generalization, regression
+on untouched capability cases, and measured inference cost.
