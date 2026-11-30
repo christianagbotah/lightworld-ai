@@ -684,8 +684,54 @@ evidence integrated after hosted CI success on 84b82af). PR #18
   synthetic development results alone can never qualify a model.
 - [x] Confidential held-out data never published (tests enforce).
 
-### Task 4 — Ghanaian language intelligence [OPEN]
-### Task 4 — Ghanaian language intelligence [OPEN]
+### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
+
+- [x] Research register of commercially permitted resources for the five
+  priority languages (src/lightworld_ai/languages/resources.py):
+  Common Voice Twi = CC0 (commercially permitted, 996 clips recorded);
+  FLORES+ = CC BY-SA 4.0 share-alike, EVALUATION-ONLY per its card;
+  GhanaNLP corpora = CC BY-NC 4.0 (non-commercial only); KASA-42 and
+  mGhana-ST = license UNVERIFIED (nothing may be used). Coverage report
+  is honest: only Twi has a permitted resource today.
+- [x] Measurable evaluations implemented
+  (src/lightworld_ai/languages/capability_eval.py):
+  tokenizer fertility + unknown-word rate against a genuine local
+  tokenizer; chrF + exact-match translation scoring; genuine WER/CER
+  (verified on classic examples); multiple-choice comprehension scoring;
+  TTS round-trip contract (requires BOTH real providers; honest
+  unavailable otherwise).
+- [x] NO fabrication: Ga/Fante/Dagbani translation references are
+  REFUSED until native-speaker-authored references exist; every result
+  records reference_origin and native_review_claimed=False; speech
+  status reports unavailability with reasons.
+- [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
+  Common Voice Twi ingestion remains gated by the acquisition workflow.
+
+### Task 5 — Genuine multimodal capabilities [OPEN]
+### Task 4 — Ghanaian language intelligence [EVALUATION HARNESS COMPLETE; native review pending] (this increment)
+
+- [x] Research register of commercially permitted resources for the five
+  priority languages (src/lightworld_ai/languages/resources.py):
+  Common Voice Twi = CC0 (commercially permitted, 996 clips recorded);
+  FLORES+ = CC BY-SA 4.0 share-alike, EVALUATION-ONLY per its card;
+  GhanaNLP corpora = CC BY-NC 4.0 (non-commercial only); KASA-42 and
+  mGhana-ST = license UNVERIFIED (nothing may be used). Coverage report
+  is honest: only Twi has a permitted resource today.
+- [x] Measurable evaluations implemented
+  (src/lightworld_ai/languages/capability_eval.py):
+  tokenizer fertility + unknown-word rate against a genuine local
+  tokenizer; chrF + exact-match translation scoring; genuine WER/CER
+  (verified on classic examples); multiple-choice comprehension scoring;
+  TTS round-trip contract (requires BOTH real providers; honest
+  unavailable otherwise).
+- [x] NO fabrication: Ga/Fante/Dagbani translation references are
+  REFUSED until native-speaker-authored references exist; every result
+  records reference_origin and native_review_claimed=False; speech
+  status reports unavailability with reasons.
+- [ ] Native-speaker reference authoring (gaa/fat/dag) - external;
+  Common Voice Twi ingestion remains gated by the acquisition workflow.
+
+### Task 5 — Genuine multimodal capabilities [OPEN]
 ### Task 5 — Genuine multimodal capabilities [OPEN]
 ### Task 6 — Controlled beta preparation [OPEN]
 ### Task 7 — Commercial infrastructure [OPEN]

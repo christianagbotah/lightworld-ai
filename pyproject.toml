@@ -67,6 +67,9 @@ ignore = [
 # operators the calculator accepts; eʋe is the correct Ewe autonym.
 "src/lightworld_ai/routing/*" = ["RUF001", "RUF002", "RUF003"]
 "tests/test_routing_d008.py" = ["RUF001", "RUF002", "RUF003"]
+# Genuine-inference test files import the shared tiny-artifact builder
+# after the torch/transformers importorskip guards (intentional order).
+"tests/test_language_capability_d010.py" = ["E402"]
 # Training reference backend: seeded random.Random produces deterministic
 # pseudo-training data (loss/tokens) - explicitly NOT cryptographic use.
 "src/lightworld_ai/research/training/execution.py" = ["S311"]
