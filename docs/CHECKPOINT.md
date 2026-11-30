@@ -957,3 +957,27 @@ production-qualified model. Evidence and independent verification script
 preserved in PR #18; integration requires hosted CI. No historical baseline
 evidence altered. Next research gate: broader task generalization, regression
 on untouched capability cases, and measured inference cost.
+
+## DIRECTIVE 011 checkpoint (2026-11-30, session close)
+
+- main: 0567564 -> e8b2ae7 (PR #21 merged: Task 1 commercial integrity
+  + ChatGPT PR #20 integrated; PR #18 evidence preserved at bc33418).
+- Task 1 COMPLETE (hosted-verified): duplicate-period guards, exact
+  intent binding, Numeric(12,2) money, refunds + credit notes,
+  production sandbox rejection, beta concurrency fixes, genuine-PG
+  concurrency suite; UoW flush-order defect found + fixed.
+- Task 2 protocol complete; benchmark NOT RUN (llama.cpp clone stalled
+  in sandbox; zero numbers claimed). Operator procedure in STATUS.md.
+- Tasks 4-6 protocol/package docs complete (PR #23): language
+  evaluation protocol, qualification protocol (six gates), beta
+  deployment package with blocking capacity gate.
+- Task 7 audit + fixes complete (PR #22): honest partial-workspace
+  labels, composer hint, DocumentsPanel API_ROOT defect, 2FA + API-only
+  labels. Remaining UX backlog recorded.
+- Migrations: head 0020_d011_commercial_integrity.
+- Open PRs at close: #22, #23, #24 (Foundation CI running); #25 (this
+  checkpoint).
+- Next session: merge open PRs after hosted green; measure CPU
+  optimization on a network-capable host; stand up confidential
+  language corpora + reviewer panel; capacity review before any beta
+  deployment.
