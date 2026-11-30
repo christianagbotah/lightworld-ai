@@ -13,15 +13,28 @@ implementation is actually wired:
 
   * Lumi Chat       - available: the grounded chat vertical (sessions,
                       streaming, citations, integrity) is implemented.
-  * Lumi Documents  - partial: secure upload/validation/malware-scan
-                      interfaces/parsing/injection-protected extraction are
-                      implemented (DIRECTIVE 006 Task 2); AI-assisted
-                      document analysis over parsed text is not yet wired
-                      into the chat pipeline.
-  * Lumi Research   - partial: dataset registry, evaluation runs,
-                      LumiBench-GH items, promotion gates are implemented;
-                      hosted long-running research execution is not.
-  * Lumi Code       - unavailable: no code execution runtime exists.
+  * Lumi Documents  - partial: the interactive workspace UI exists for
+                      tenant-isolated upload, validation, malware-scan
+                      interfaces, bounded parsing, injection-protected
+                      extraction and DETERMINISTIC analysis (summary,
+                      comparison, structured extraction, spreadsheet
+                      calculations, document QA driven by the backend's
+                      honest provider verdict); model-powered document
+                      question-answering is still refused honestly when no
+                      provider is wired.
+  * Lumi Research   - partial: the interactive workspace UI exists for
+                      research sessions, deterministic approved-registry
+                      discovery, source credibility metadata, evidence
+                      comparison with conflict detection, report assembly
+                      and markdown export; hosted long-running research
+                      execution and model-written report prose are not
+                      implemented and external web discovery refuses
+                      honestly.
+  * Lumi Code       - partial: the interactive workspace UI exists for
+                      multi-file project persistence, revision history,
+                      diff previews, static syntax checks and language
+                      detection; model code generation/explanation, sandboxed
+                      execution and GitHub import refuse honestly.
   * Lumi Vision     - unavailable: no vision model gateway; image documents
                       are metadata-only (no OCR configured).
   * Lumi Studio     - unavailable: no creative media generation exists.
@@ -57,15 +70,17 @@ def _documents_availability() -> WorkspaceDescriptor:
         tagline="Secure upload, bounded parsing and deterministic analysis.",
         availability=Availability.PARTIAL,
         availability_label=(
-            "Available: tenant-isolated upload, validation, malware-scan "
-            "interfaces, bounded parsing (PDF/Word/Excel/CSV/text, image "
-            "metadata) with decompression-bomb guards, injection-protected "
-            "extraction, orphan reconciliation and DETERMINISTIC analysis "
-            "(extractive summary, document comparison, structured "
-            "extraction, spreadsheet calculations, keyword lookup). Not yet "
-            "available: model-powered document question-answering - no "
-            "document-QA provider is wired; the interface refuses honestly "
-            "instead of simulating."
+            "Available: the interactive workspace UI with tenant-isolated "
+            "upload, validation, malware-scan interfaces, bounded parsing "
+            "(PDF/Word/Excel/CSV/text, image metadata) with "
+            "decompression-bomb guards, injection-protected extraction, "
+            "orphan reconciliation and DETERMINISTIC analysis (extractive "
+            "summary, document comparison, structured extraction, "
+            "spreadsheet calculations, keyword lookup and document QA driven "
+            "by the live provider verdict). Not yet available: "
+            "model-powered document question-answering - no document-QA "
+            "provider is wired; the interface refuses honestly instead of "
+            "simulating."
         ),
     )
 
@@ -77,16 +92,16 @@ def _code_availability() -> WorkspaceDescriptor:
         tagline="Multi-file projects, diff previews and deterministic code analysis.",
         availability=Availability.PARTIAL,
         availability_label=(
-            "Available: multi-file project persistence with bounded revision "
-            "history, language detection, unified diff previews, git-style "
-            "patch export, static syntax checks (Python AST, bracket "
-            "scanner) and test scaffolding (Python AST, JS heuristic). "
-            "Interfaces that refuse honestly: model code generation and "
-            "explanation (no code-capable model provider is wired), "
-            "sandboxed execution (the platform never runs tenant code in "
-            "its own process; an external operator-verified sandbox is "
-            "required), GitHub import (read-only public metadata, disabled "
-            "by default)."
+            "Available: the interactive workspace UI with multi-file "
+            "project persistence with bounded revision history, language "
+            "detection, unified diff previews, git-style patch export, "
+            "static syntax checks (Python AST, bracket scanner) and test "
+            "scaffolding (Python AST, JS heuristic). Interfaces that "
+            "refuse honestly: model code generation and explanation (no "
+            "code-capable model provider is wired), sandboxed execution (the "
+            "platform never runs tenant code in its own process; an "
+            "external operator-verified sandbox is required), GitHub import "
+            "(read-only public metadata, disabled by default)."
         ),
     )
 
@@ -98,14 +113,15 @@ def _research_availability() -> WorkspaceDescriptor:
         tagline="Research sessions, evidence workflow and deterministic reports.",
         availability=Availability.PARTIAL,
         availability_label=(
-            "Available: research sessions and collections, approved-registry "
-            "source discovery (deterministic), source credibility metadata, "
-            "citation formatting, evidence comparison with conflict "
-            "detection, report assembly and markdown export. External web "
-            "discovery is an interface that refuses honestly until a "
-            "verified search provider is configured - references are never "
-            "fabricated. Not yet available: hosted long-running research "
-            "execution and model-written report prose."
+            "Available: the interactive workspace UI with research sessions "
+            "and collections, approved-registry source discovery "
+            "(deterministic), source credibility metadata, citation "
+            "formatting, evidence comparison with conflict detection, report "
+            "assembly and markdown export. External web discovery is an "
+            "interface that refuses honestly until a verified search "
+            "provider is configured - references are never fabricated. "
+            "Not yet available: hosted long-running research execution and "
+            "model-written report prose."
         ),
     )
 

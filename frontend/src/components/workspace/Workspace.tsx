@@ -8,7 +8,10 @@ import { AdminBillingPanel } from './AdminBillingPanel';
 import { BillingPanel } from './BillingPanel';
 import { ChatPane } from './ChatPane';
 import { setComposerUploadToken } from './Composer';
+import { CodeWorkspace } from './CodeWorkspace';
 import { DocumentsPanel } from './DocumentsPanel';
+import { FeedbackPanel } from './FeedbackPanel';
+import { ResearchWorkspace } from './ResearchWorkspace';
 import { WorkspacesPanel } from './WorkspacesPanel';
 import { GateError, GateSplash } from './GateStates';
 import { OnboardingOverlay } from './OnboardingOverlay';
@@ -49,6 +52,11 @@ export function Workspace() {
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
+  // DIRECTIVE 011 Task 6: the Lumi Code / Lumi Research surfaces and the
+  // feedback + incident reporting surface.
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [onboardingVisible, setOnboardingVisible] = useState(false);
   const [highlightSourceId, setHighlightSourceId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -236,6 +244,7 @@ export function Workspace() {
         onOpenWorkspaces={() => setWorkspacesOpen(true)}
         onOpenAccount={() => setAccountOpen(true)}
         onOpenBilling={() => setBillingOpen(true)}
+        onOpenFeedback={() => setFeedbackOpen(true)}
         onLogout={handleLogout}
         onClose={() => setSidebarOpen(false)}
       />
@@ -270,6 +279,8 @@ export function Workspace() {
             onOpenWorkspace={(workspaceId) => {
               setWorkspacesOpen(false);
               if (workspaceId === 'documents') setDocumentsOpen(true);
+              if (workspaceId === 'code') setCodeOpen(true);
+              if (workspaceId === 'research') setResearchOpen(true);
               // 'chat' simply returns to the current workspace.
             }}
           />
@@ -278,6 +289,18 @@ export function Workspace() {
 
       <DialogShell open={documentsOpen} onClose={() => setDocumentsOpen(false)} title="Lumi Documents" wide>
         {token !== null && <DocumentsPanel token={token} />}
+      </DialogShell>
+
+      <DialogShell open={codeOpen} onClose={() => setCodeOpen(false)} title="Lumi Code" wide>
+        {token !== null && <CodeWorkspace token={token} />}
+      </DialogShell>
+
+      <DialogShell open={researchOpen} onClose={() => setResearchOpen(false)} title="Lumi Research" wide>
+        {token !== null && <ResearchWorkspace token={token} />}
+      </DialogShell>
+
+      <DialogShell open={feedbackOpen} onClose={() => setFeedbackOpen(false)} title="Feedback and incidents" wide>
+        {token !== null && <FeedbackPanel token={token} />}
       </DialogShell>
 
       <DialogShell open={accountOpen} onClose={() => setAccountOpen(false)} title="Account and security" wide>

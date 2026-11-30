@@ -32,6 +32,7 @@ export interface SidebarProps {
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenBilling: () => void;
+  onOpenFeedback: () => void;
   onLogout: () => void;
   onClose: () => void;
 }
@@ -51,6 +52,7 @@ export function Sidebar({
   onOpenSettings,
   onOpenAccount,
   onOpenBilling,
+  onOpenFeedback,
   onLogout,
   onClose,
 }: SidebarProps) {
@@ -184,6 +186,15 @@ export function Sidebar({
           </span>
           <IconButton label="Re-check backend health" icon="refresh" size="sm" onClick={health.recheck} />
         </div>
+        <button
+          type="button"
+          data-testid="open-feedback"
+          onClick={onOpenFeedback}
+          className="flex h-11 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-2"
+        >
+          <Icon name="send" size="sm" />
+          Send feedback
+        </button>
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 p-2">
           <span
             aria-hidden="true"
