@@ -9,7 +9,7 @@ import time
 
 from bench import ROOT, read_rows, score
 
-ALLOWED = {"HuggingFaceTB/SmolLM2-135M-Instruct", "Qwen/Qwen3-4B", "Qwen/Qwen3-8B"}
+ALLOWED = {"HuggingFaceTB/SmolLM2-135M-Instruct", "Qwen/Qwen3-0.6B", "Qwen/Qwen3-4B", "Qwen/Qwen3-8B"}
 PROMPT_PREFIX = "Follow the requested answer format exactly. Return only the answer.\n"
 
 
