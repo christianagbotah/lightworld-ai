@@ -113,14 +113,38 @@ def main():
                 require(error.code == 401, "generation endpoint auth failed")
             else:
                 raise RuntimeError("unauthenticated generation accepted")
+            out = work / "evidence"
+            out.mkdir(exist_ok=False)
             ref_ids = {}
             actual_ids = {}
+            diagnostic = {}
             for text in PROBE_SET:
                 ref_ids[text] = tokenizer(text, add_special_tokens=False)["input_ids"]
+                # Plain text is not a trusted chat template. Measure both
+                # parsing modes explicitly and require a consistent policy,
+                # rather than picking whichever matches for each individual string.
                 actual_ids[text] = json_request("/tokenize", {
+                    "content": text, "add_special": False, "parse_special": False
+                })["tokens"]
+                with_special = json_request("/tokenize", {
                     "content": text, "add_special": False, "parse_special": True
                 })["tokens"]
-            require(ref_ids == actual_ids, "reference/runtime tokenizer mismatch")
+                diagnostic[text] = {
+                    "reference": ref_ids[text], "plain": actual_ids[text],
+                    "parse_special": with_special,
+                }
+            (out / "tokenizer_diagnostic.json").write_text(json.dumps({
+                "probe_sha256": probe_sha256(), "gguf_sha256": GGUF_SHA,
+                "reference_revision": BASE_REV, "runtime_archive_sha256": RELEASE_SHA,
+                "probes": diagnostic, "plain_all_match": ref_ids == actual_ids,
+                "special_all_match": all(v["reference"] == v["parse_special"]
+                                         for v in diagnostic.values()),
+            }, indent=2, ensure_ascii=False))
+            if ref_ids != actual_ids:
+                for text, comparison in diagnostic.items():
+                    if comparison["reference"] != comparison["plain"]:
+                        print("TOKENIZER MISMATCH", repr(text), comparison, flush=True)
+            require(ref_ids == actual_ids, "reference/runtime plain-text tokenizer mismatch")
 
             def measure(case):
                 messages = [{"role": "user", "content": PREFIX + case["prompt"]}]
@@ -131,6 +155,8 @@ def main():
                 runtime_ids = json_request("/tokenize", {
                     "content": rendered, "add_special": False, "parse_special": True
                 })["tokens"]
+                if runtime_ids != ids:
+                    print("FULL PROMPT TOKENIZER MISMATCH", case["id"], ids, runtime_ids, flush=True)
                 require(runtime_ids == ids, "full prompt tokenizer mismatch")
                 start = time.perf_counter()
                 first = None
@@ -186,6 +212,7 @@ def main():
                 "runner_sha256": sha(Path(__file__)), "benchmark_sha256": sha(LAB / "cases.jsonl"),
                 "reference_files": {p.name: sha(p) for p in sorted((work / "reference").iterdir())},
                 "tokenizer_probe_sha256": probe_sha256(), "tokenizer_verified": True,
+                "plain_probe_parse_special": False, "trusted_template_parse_special": True,
                 "reference_probe_ids": ref_ids, "runtime_probe_ids": actual_ids,
                 "authenticated_models_and_completion": True,
                 "threads": 2, "parallel_slots": 2, "context_size": 2048, "max_new_tokens": 24,
@@ -201,8 +228,6 @@ def main():
                                    p["generated_tokens"] for p in concurrent
                                ) / concurrent_elapsed},
             }
-            out = work / "evidence"
-            out.mkdir(exist_ok=False)
             (out / "result.json").write_text(json.dumps(report, indent=2))
             print(json.dumps({k: v for k, v in report.items() if k not in (
                 "predictions", "reference_probe_ids", "runtime_probe_ids", "concurrent"
