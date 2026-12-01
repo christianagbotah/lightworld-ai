@@ -1,0 +1,51 @@
+name: Lumi multitask pretrained adaptation
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/lumi-adapt-002]
+    paths:
+      - .github/workflows/lumi-multitask-adaptation.yml
+      - research/lumi_lab/adaptation_v2/**
+permissions:
+  contents: read
+jobs:
+  cpu-adaptation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [20261201, 20261202]
+    env:
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned audited ML runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements-ml.txt)"
+          python -m pip install -r requirements-ml.txt
+      - name: Materialize and verify pinned public weights
+        run: |
+          mkdir -p "$RUNNER_TEMP/lumi-adapt-evidence"
+          python research/lumi_lab/v1/fetch_qwen_small.py "$RUNNER_TEMP/lumi-adapt-model" "$RUNNER_TEMP/lumi-adapt-evidence/snapshot.json"
+          python research/lumi_lab/adaptation_v2/dataset.py > "$RUNNER_TEMP/lumi-adapt-evidence/dataset.json"
+      - name: Execute genuine pretrained adaptation
+        run: |
+          python research/lumi_lab/adaptation_v2/train.py "$RUNNER_TEMP/lumi-adapt-model" "$RUNNER_TEMP/lumi-adapt-evidence/snapshot.json" "$RUNNER_TEMP/lumi-adapt-evidence/result.json" --seed ${{ matrix.seed }}
+          python -m pip freeze > "$RUNNER_TEMP/lumi-adapt-evidence/environment.txt"
+      - name: Retain evidence but never weights or adapter tensors
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumi-adapt-002-seed-${{ matrix.seed }}
+          path: |
+            ${{ runner.temp }}/lumi-adapt-evidence/result.json
+            ${{ runner.temp }}/lumi-adapt-evidence/snapshot.json
+            ${{ runner.temp }}/lumi-adapt-evidence/dataset.json
+            ${{ runner.temp }}/lumi-adapt-evidence/environment.txt
+          retention-days: 1
+          if-no-files-found: error
