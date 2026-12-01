@@ -498,7 +498,12 @@ async def test_invoice_cross_tenant_read_is_refused() -> None:
 
 
 async def test_invoice_number_sequence_is_per_month() -> None:
-    """Second invoice in the same month is -00002; plan prices carry."""
+    """Same-month sequence increments; the next billing month resets it."""
+    # Fixed UTC billing periods: never depend on the wall clock near midnight
+    # or month/year boundaries. Include an explicit December-to-January rollover.
+    start = datetime(2026, 12, 31, 20, tzinfo=UTC)
+    boundary = datetime(2026, 12, 31, 22, tzinfo=UTC)
+    next_month = datetime(2027, 1, 1, tzinfo=UTC)
     async with make_app_session() as (app, session):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://t") as client:
@@ -516,7 +521,10 @@ async def test_invoice_number_sequence_is_per_month() -> None:
             tenant_id, _ = await _tenant_and_user(session, "seq@example.com")
             first = await client.post(
                 "/api/v1/commercial/invoices/generate",
-                json=_generate_body(tenant_id, plan_code="pro"),
+                json=_generate_body(
+                    tenant_id, plan_code="pro",
+                    period_start=_iso(start), period_end=_iso(boundary),
+                ),
                 headers=admin_headers,
             )
             # boundary-touching periods are legal (half-open ranges) and
@@ -526,14 +534,27 @@ async def test_invoice_number_sequence_is_per_month() -> None:
                 json=_generate_body(
                     tenant_id,
                     plan_code="pro",
-                    period_start=_iso(PERIOD_END),
-                    period_end=_iso(PERIOD_END + timedelta(hours=2)),
+                    period_start=_iso(boundary),
+                    period_end=_iso(next_month),
                 ),
                 headers=admin_headers,
             )
+            third = await client.post(
+                "/api/v1/commercial/invoices/generate",
+                json=_generate_body(
+                    tenant_id,
+                    plan_code="pro",
+                    period_start=_iso(next_month),
+                    period_end=_iso(next_month + timedelta(hours=2)),
+                ),
+                headers=admin_headers,
+            )
+            assert first.status_code == 201, first.text
             assert second.status_code == 201, second.text
-            assert first.json()["invoice_number"].endswith("-00001")
-            assert second.json()["invoice_number"].endswith("-00002")
+            assert third.status_code == 201, third.text
+            assert first.json()["invoice_number"] == "INV-202612-00001"
+            assert second.json()["invoice_number"] == "INV-202612-00002"
+            assert third.json()["invoice_number"] == "INV-202701-00001"
             assert first.json()["subtotal_ghs"] == 49.0
 
 
