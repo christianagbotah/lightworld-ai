@@ -1000,3 +1000,6 @@ so the fixed two-seed favorable-signal gate cannot pass. Numerical and
 grounded-answer weaknesses persist. Raw evidence and diagnostics preserved;
 seed 20261201 pending. No model promotion, no deployment. Main dd3488c
 post-merge Foundation CI 46573948288 and rehearsal 46573948382 passed.
+
+### LUMI-ADAPT-002 final verification
+Both seeds completed successfully in hosted workflow 46574180217. Seed 20261201 new 11/24 -> 11/24, legacy 5/24 -> 10/24; validation loss 1.25604 -> 2.63470. Two-seed preregistered acceptance gate failed; preserved both raw results and verification. No qualification or deployment.

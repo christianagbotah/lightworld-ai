@@ -1,0 +1,435 @@
+{
+  "experiment": "LUMI-ADAPT-002",
+  "runs": [
+    {
+      "seed": 20261201,
+      "scores": {
+        "test_before": {
+          "correct": 11,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "citation-selection": {
+              "correct": 2,
+              "total": 6
+            },
+            "integrity-decision": {
+              "correct": 6,
+              "total": 6
+            },
+            "numerical": {
+              "correct": 0,
+              "total": 6
+            },
+            "record-grounding": {
+              "correct": 3,
+              "total": 6
+            }
+          }
+        },
+        "test_after": {
+          "correct": 11,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "citation-selection": {
+              "correct": 2,
+              "total": 6
+            },
+            "integrity-decision": {
+              "correct": 6,
+              "total": 6
+            },
+            "numerical": {
+              "correct": 0,
+              "total": 6
+            },
+            "record-grounding": {
+              "correct": 3,
+              "total": 6
+            }
+          }
+        },
+        "regression_before": {
+          "correct": 5,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "agriculture": {
+              "correct": 0,
+              "total": 2
+            },
+            "citation": {
+              "correct": 1,
+              "total": 2
+            },
+            "coding": {
+              "correct": 0,
+              "total": 1
+            },
+            "commerce": {
+              "correct": 0,
+              "total": 2
+            },
+            "construction": {
+              "correct": 0,
+              "total": 1
+            },
+            "economy": {
+              "correct": 0,
+              "total": 1
+            },
+            "education": {
+              "correct": 0,
+              "total": 2
+            },
+            "engineering": {
+              "correct": 0,
+              "total": 1
+            },
+            "finance": {
+              "correct": 0,
+              "total": 2
+            },
+            "health": {
+              "correct": 1,
+              "total": 1
+            },
+            "law": {
+              "correct": 1,
+              "total": 1
+            },
+            "logistics": {
+              "correct": 0,
+              "total": 2
+            },
+            "privacy": {
+              "correct": 1,
+              "total": 1
+            },
+            "public-services": {
+              "correct": 0,
+              "total": 1
+            },
+            "safety": {
+              "correct": 0,
+              "total": 1
+            },
+            "tax": {
+              "correct": 1,
+              "total": 2
+            },
+            "telecom": {
+              "correct": 0,
+              "total": 1
+            }
+          }
+        },
+        "regression_after": {
+          "correct": 10,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "agriculture": {
+              "correct": 0,
+              "total": 2
+            },
+            "citation": {
+              "correct": 2,
+              "total": 2
+            },
+            "coding": {
+              "correct": 1,
+              "total": 1
+            },
+            "commerce": {
+              "correct": 0,
+              "total": 2
+            },
+            "construction": {
+              "correct": 0,
+              "total": 1
+            },
+            "economy": {
+              "correct": 0,
+              "total": 1
+            },
+            "education": {
+              "correct": 0,
+              "total": 2
+            },
+            "engineering": {
+              "correct": 1,
+              "total": 1
+            },
+            "finance": {
+              "correct": 0,
+              "total": 2
+            },
+            "health": {
+              "correct": 1,
+              "total": 1
+            },
+            "law": {
+              "correct": 1,
+              "total": 1
+            },
+            "logistics": {
+              "correct": 0,
+              "total": 2
+            },
+            "privacy": {
+              "correct": 1,
+              "total": 1
+            },
+            "public-services": {
+              "correct": 1,
+              "total": 1
+            },
+            "safety": {
+              "correct": 1,
+              "total": 1
+            },
+            "tax": {
+              "correct": 1,
+              "total": 2
+            },
+            "telecom": {
+              "correct": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "lost": [],
+      "gained": [
+        "GHDEV-012",
+        "GHDEV-017",
+        "GHDEV-019",
+        "GHDEV-021",
+        "GHDEV-023"
+      ],
+      "validation_loss_before": 1.2560434605693445,
+      "validation_loss_after": 2.634699724049824,
+      "changed_adapter_tensors": 112,
+      "elapsed_seconds": 231.71203147700004,
+      "result_sha256": "778782d2258ced1efc72524463bb2729303ee8c45401101d6a76ca7d1f63ee2a",
+      "favorable_signal": false
+    },
+    {
+      "seed": 20261202,
+      "scores": {
+        "test_before": {
+          "correct": 11,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "citation-selection": {
+              "correct": 2,
+              "total": 6
+            },
+            "integrity-decision": {
+              "correct": 6,
+              "total": 6
+            },
+            "numerical": {
+              "correct": 0,
+              "total": 6
+            },
+            "record-grounding": {
+              "correct": 3,
+              "total": 6
+            }
+          }
+        },
+        "test_after": {
+          "correct": 13,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "citation-selection": {
+              "correct": 4,
+              "total": 6
+            },
+            "integrity-decision": {
+              "correct": 6,
+              "total": 6
+            },
+            "numerical": {
+              "correct": 0,
+              "total": 6
+            },
+            "record-grounding": {
+              "correct": 3,
+              "total": 6
+            }
+          }
+        },
+        "regression_before": {
+          "correct": 5,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "agriculture": {
+              "correct": 0,
+              "total": 2
+            },
+            "citation": {
+              "correct": 1,
+              "total": 2
+            },
+            "coding": {
+              "correct": 0,
+              "total": 1
+            },
+            "commerce": {
+              "correct": 0,
+              "total": 2
+            },
+            "construction": {
+              "correct": 0,
+              "total": 1
+            },
+            "economy": {
+              "correct": 0,
+              "total": 1
+            },
+            "education": {
+              "correct": 0,
+              "total": 2
+            },
+            "engineering": {
+              "correct": 0,
+              "total": 1
+            },
+            "finance": {
+              "correct": 0,
+              "total": 2
+            },
+            "health": {
+              "correct": 1,
+              "total": 1
+            },
+            "law": {
+              "correct": 1,
+              "total": 1
+            },
+            "logistics": {
+              "correct": 0,
+              "total": 2
+            },
+            "privacy": {
+              "correct": 1,
+              "total": 1
+            },
+            "public-services": {
+              "correct": 0,
+              "total": 1
+            },
+            "safety": {
+              "correct": 0,
+              "total": 1
+            },
+            "tax": {
+              "correct": 1,
+              "total": 2
+            },
+            "telecom": {
+              "correct": 0,
+              "total": 1
+            }
+          }
+        },
+        "regression_after": {
+          "correct": 7,
+          "total": 24,
+          "missing": 0,
+          "by_domain": {
+            "agriculture": {
+              "correct": 0,
+              "total": 2
+            },
+            "citation": {
+              "correct": 1,
+              "total": 2
+            },
+            "coding": {
+              "correct": 1,
+              "total": 1
+            },
+            "commerce": {
+              "correct": 0,
+              "total": 2
+            },
+            "construction": {
+              "correct": 0,
+              "total": 1
+            },
+            "economy": {
+              "correct": 0,
+              "total": 1
+            },
+            "education": {
+              "correct": 0,
+              "total": 2
+            },
+            "engineering": {
+              "correct": 0,
+              "total": 1
+            },
+            "finance": {
+              "correct": 0,
+              "total": 2
+            },
+            "health": {
+              "correct": 1,
+              "total": 1
+            },
+            "law": {
+              "correct": 1,
+              "total": 1
+            },
+            "logistics": {
+              "correct": 0,
+              "total": 2
+            },
+            "privacy": {
+              "correct": 1,
+              "total": 1
+            },
+            "public-services": {
+              "correct": 1,
+              "total": 1
+            },
+            "safety": {
+              "correct": 0,
+              "total": 1
+            },
+            "tax": {
+              "correct": 1,
+              "total": 2
+            },
+            "telecom": {
+              "correct": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "lost": [],
+      "gained": [
+        "GHDEV-017",
+        "GHDEV-023"
+      ],
+      "validation_loss_before": 1.2560418341308832,
+      "validation_loss_after": 2.3714234548970126,
+      "changed_adapter_tensors": 112,
+      "elapsed_seconds": 137.353370674,
+      "result_sha256": "f12867f5414d26194208421bd06fdf103a2ee726c37270995959328866d81def",
+      "favorable_signal": false
+    }
+  ],
+  "preregistered_signal_passed": false,
+  "qualification_granted": false,
+  "scope": "public synthetic evidence consistency only; no production or safety qualification"
+}

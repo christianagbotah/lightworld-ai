@@ -901,7 +901,7 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
 - [x] PRs #22–26 integrated; main dd3488c.
 - [x] PR #26 head hosted Foundation CI 46571705323 passed, 1,025 test
   executions across five suites; post-merge staging rehearsal 46573948382
-  passed. Post-merge Foundation CI 46573948288 pending at this checkpoint.
+  passed. Post-merge Foundation CI 46573948288 passed.
 - [ ] Recover original seven-commit runtime branch at 4b15d2e plus
   integration commit e1ca4f2; neither branch present remotely.
   Required artifact: lightworld-ai-integration.bundle and matching SHA256SUMS.
@@ -915,6 +915,10 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
   outstanding.
 - [ ] No model deployment on shared VPS; capacity review and qualification
   required before beta.
-- [ ] LUMI-ADAPT-002 two-seed independent public synthetic experiment, PR #27,
-  hosted run 46574180217; preserve all results including failures, verify
-  regression retention. Never use synthetic results to qualify beta/production.
+- [x] LUMI-ADAPT-002 two-seed independent public synthetic experiment,
+  hosted run 46574180217: both jobs completed; both raw results independently
+  verified and preserved in PR #27. Preregistered favorable-signal gate
+  FAILED. No qualification or deployment.
+- [ ] Analyze follow-up dataset design and bounded tool-grounded reasoning
+  experiments without tuning to the existing test results. Recover and review
+  Z.ai's runtime integration first.
