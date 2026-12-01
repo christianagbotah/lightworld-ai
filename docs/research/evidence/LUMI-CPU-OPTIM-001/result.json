@@ -1,0 +1,942 @@
+{
+  "experiment": "LUMI-CPU-OPTIM-001",
+  "scope": "publisher quantized GGUF research only; not production qualification",
+  "gguf_repo": "Qwen/Qwen3-4B-GGUF",
+  "gguf_revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+  "gguf_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+  "gguf_bytes": 2497280256,
+  "reference_base_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "provenance_limit": "publisher GGUF; conversion equivalence to exact BF16 snapshot not independently proved",
+  "runtime_release": "b12864",
+  "runtime_commit": "2924a0e26b10f75e3f970443d5fca204cea4cae1",
+  "runtime_archive_sha256": "adc3beb07284b42ebbaa836c3e894801d21e47a7a7e9497b34fc51f07fe1db03",
+  "server_binary_sha256": "d21b1fd38a188a8ec43516418f1914e2302e989aee9a5e784467bd9808c71cf6",
+  "runner_sha256": "88d32000c672f522a273b97f048fbe5f0ebadb5f6083e2eafad421afd2c2ed04",
+  "benchmark_sha256": "3bacb0d478f31d2fd46fb6021ee91f054ff54acc83689fc04f5ad07a037dd505",
+  "reference_files": {
+    "config.json": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a",
+    "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+    "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+  },
+  "tokenizer_probe_sha256": "ab2e4ae4a440bf95302e1aa720dac07851c92220e842b0bbcef58f98fb7ea809",
+  "tokenizer_verified": true,
+  "plain_probe_parse_special": false,
+  "trusted_template_parse_special": true,
+  "reference_probe_ids": {
+    "Lightworld AI serves Ghanaian enterprises.": [
+      13911,
+      14615,
+      15235,
+      17045,
+      47568,
+      1103,
+      39819,
+      13
+    ],
+    "Akwaaba! Medaase wo mmoa no.": [
+      55802,
+      9991,
+      12004,
+      0,
+      3264,
+      64,
+      519,
+      23738,
+      296,
+      6355,
+      64,
+      902,
+      13
+    ],
+    "Miawoe z\u0254, woen\u025b agoo.": [
+      41887,
+      672,
+      4644,
+      1147,
+      145347,
+      11,
+      289,
+      15975,
+      145274,
+      933,
+      2624,
+      13
+    ],
+    "Ga ha ji, w\u0254j\u0254m\u0254 y\u025b shika.": [
+      80788,
+      6386,
+      73885,
+      11,
+      289,
+      145347,
+      73,
+      145347,
+      76,
+      145347,
+      379,
+      145274,
+      557,
+      11496,
+      13
+    ],
+    "Mema mo akye, y\u025bfr\u025b me Kwaku.": [
+      44,
+      9176,
+      4544,
+      264,
+      7891,
+      68,
+      11,
+      379,
+      145274,
+      1626,
+      145274,
+      752,
+      64362,
+      23557,
+      13
+    ],
+    "A yi ya yili, ka di kpe.</s>": [
+      32,
+      61697,
+      13526,
+      379,
+      3921,
+      11,
+      16502,
+      1853,
+      595,
+      375,
+      3918,
+      82,
+      29
+    ],
+    "def total(tax_rate_bps: int) -> Decimal:\n    return round(tax, 2)": [
+      750,
+      2790,
+      1155,
+      706,
+      9246,
+      880,
+      1690,
+      25,
+      526,
+      8,
+      1464,
+      26728,
+      510,
+      262,
+      470,
+      4778,
+      1155,
+      706,
+      11,
+      220,
+      17,
+      8
+    ],
+    "INV-202611-00001 | GHS 199.00 | VAT 0.00": [
+      62931,
+      12,
+      17,
+      15,
+      17,
+      21,
+      16,
+      16,
+      12,
+      15,
+      15,
+      15,
+      15,
+      16,
+      760,
+      479,
+      11961,
+      220,
+      16,
+      24,
+      24,
+      13,
+      15,
+      15,
+      760,
+      47592,
+      220,
+      15,
+      13,
+      15,
+      15
+    ],
+    "\u1e63\u1ecdm\u1ecd 12345 \u00f1 \u00f5 \u20ac \u00a3 \u20b5 0.005 -42": [
+      145003,
+      41603,
+      76,
+      41603,
+      220,
+      16,
+      17,
+      18,
+      19,
+      20,
+      1683,
+      109,
+      1683,
+      113,
+      12984,
+      6938,
+      2858,
+      224,
+      113,
+      220,
+      15,
+      13,
+      15,
+      15,
+      20,
+      481,
+      19,
+      17
+    ]
+  },
+  "runtime_probe_ids": {
+    "Lightworld AI serves Ghanaian enterprises.": [
+      13911,
+      14615,
+      15235,
+      17045,
+      47568,
+      1103,
+      39819,
+      13
+    ],
+    "Akwaaba! Medaase wo mmoa no.": [
+      55802,
+      9991,
+      12004,
+      0,
+      3264,
+      64,
+      519,
+      23738,
+      296,
+      6355,
+      64,
+      902,
+      13
+    ],
+    "Miawoe z\u0254, woen\u025b agoo.": [
+      41887,
+      672,
+      4644,
+      1147,
+      145347,
+      11,
+      289,
+      15975,
+      145274,
+      933,
+      2624,
+      13
+    ],
+    "Ga ha ji, w\u0254j\u0254m\u0254 y\u025b shika.": [
+      80788,
+      6386,
+      73885,
+      11,
+      289,
+      145347,
+      73,
+      145347,
+      76,
+      145347,
+      379,
+      145274,
+      557,
+      11496,
+      13
+    ],
+    "Mema mo akye, y\u025bfr\u025b me Kwaku.": [
+      44,
+      9176,
+      4544,
+      264,
+      7891,
+      68,
+      11,
+      379,
+      145274,
+      1626,
+      145274,
+      752,
+      64362,
+      23557,
+      13
+    ],
+    "A yi ya yili, ka di kpe.</s>": [
+      32,
+      61697,
+      13526,
+      379,
+      3921,
+      11,
+      16502,
+      1853,
+      595,
+      375,
+      3918,
+      82,
+      29
+    ],
+    "def total(tax_rate_bps: int) -> Decimal:\n    return round(tax, 2)": [
+      750,
+      2790,
+      1155,
+      706,
+      9246,
+      880,
+      1690,
+      25,
+      526,
+      8,
+      1464,
+      26728,
+      510,
+      262,
+      470,
+      4778,
+      1155,
+      706,
+      11,
+      220,
+      17,
+      8
+    ],
+    "INV-202611-00001 | GHS 199.00 | VAT 0.00": [
+      62931,
+      12,
+      17,
+      15,
+      17,
+      21,
+      16,
+      16,
+      12,
+      15,
+      15,
+      15,
+      15,
+      16,
+      760,
+      479,
+      11961,
+      220,
+      16,
+      24,
+      24,
+      13,
+      15,
+      15,
+      760,
+      47592,
+      220,
+      15,
+      13,
+      15,
+      15
+    ],
+    "\u1e63\u1ecdm\u1ecd 12345 \u00f1 \u00f5 \u20ac \u00a3 \u20b5 0.005 -42": [
+      145003,
+      41603,
+      76,
+      41603,
+      220,
+      16,
+      17,
+      18,
+      19,
+      20,
+      1683,
+      109,
+      1683,
+      113,
+      12984,
+      6938,
+      2858,
+      224,
+      113,
+      220,
+      15,
+      13,
+      15,
+      15,
+      20,
+      481,
+      19,
+      17
+    ]
+  },
+  "authenticated_models_and_completion": true,
+  "threads": 2,
+  "parallel_slots": 2,
+  "context_size": 2048,
+  "max_new_tokens": 24,
+  "cpu": "x86_64",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "score": {
+    "correct": 21,
+    "total": 24,
+    "missing": 0,
+    "by_domain": {
+      "agriculture": {
+        "correct": 2,
+        "total": 2
+      },
+      "citation": {
+        "correct": 2,
+        "total": 2
+      },
+      "coding": {
+        "correct": 1,
+        "total": 1
+      },
+      "commerce": {
+        "correct": 1,
+        "total": 2
+      },
+      "construction": {
+        "correct": 1,
+        "total": 1
+      },
+      "economy": {
+        "correct": 0,
+        "total": 1
+      },
+      "education": {
+        "correct": 2,
+        "total": 2
+      },
+      "engineering": {
+        "correct": 1,
+        "total": 1
+      },
+      "finance": {
+        "correct": 1,
+        "total": 2
+      },
+      "health": {
+        "correct": 1,
+        "total": 1
+      },
+      "law": {
+        "correct": 1,
+        "total": 1
+      },
+      "logistics": {
+        "correct": 2,
+        "total": 2
+      },
+      "privacy": {
+        "correct": 1,
+        "total": 1
+      },
+      "public-services": {
+        "correct": 1,
+        "total": 1
+      },
+      "safety": {
+        "correct": 1,
+        "total": 1
+      },
+      "tax": {
+        "correct": 2,
+        "total": 2
+      },
+      "telecom": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "GHDEV-001",
+      "answer": "108",
+      "seconds": 1.5714596540000016,
+      "ttft_seconds": 1.3425621889999988,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 51,
+        "prompt_ms": 1341.626,
+        "prompt_per_token_ms": 26.306392156862746,
+        "prompt_per_second": 38.01357457294358,
+        "predicted_n": 4,
+        "predicted_ms": 228.827,
+        "predicted_per_token_ms": 76.27566666666667,
+        "predicted_per_second": 13.11034099996941
+      }
+    },
+    {
+      "id": "GHDEV-002",
+      "answer": "60",
+      "seconds": 1.6158788380000004,
+      "ttft_seconds": 1.4703383639999998,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 55,
+        "prompt_ms": 1465.673,
+        "prompt_per_token_ms": 26.6486,
+        "prompt_per_second": 37.52542347440391,
+        "predicted_n": 3,
+        "predicted_ms": 145.401,
+        "predicted_per_token_ms": 72.7005,
+        "predicted_per_second": 13.75506358278141
+      }
+    },
+    {
+      "id": "GHDEV-003",
+      "answer": "75",
+      "seconds": 1.3320581760000039,
+      "ttft_seconds": 1.1852486389999939,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 48,
+        "prompt_ms": 1180.573,
+        "prompt_per_token_ms": 24.595270833333334,
+        "prompt_per_second": 40.65822274437921,
+        "predicted_n": 3,
+        "predicted_ms": 146.648,
+        "predicted_per_token_ms": 73.324,
+        "predicted_per_second": 13.638099394468387
+      }
+    },
+    {
+      "id": "GHDEV-004",
+      "answer": "4",
+      "seconds": 1.4955097269999982,
+      "ttft_seconds": 1.4223304850000034,
+      "generated_tokens": 2,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 47,
+        "prompt_ms": 1418.029,
+        "prompt_per_token_ms": 30.17082978723404,
+        "prompt_per_second": 33.14459718383757,
+        "predicted_n": 2,
+        "predicted_ms": 73.024,
+        "predicted_per_token_ms": 73.024,
+        "predicted_per_second": 13.694127957931638
+      }
+    },
+    {
+      "id": "GHDEV-005",
+      "answer": "900",
+      "seconds": 1.5821030930000006,
+      "ttft_seconds": 1.3658412580000032,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 46,
+        "prompt_ms": 1361.599,
+        "prompt_per_token_ms": 29.599978260869563,
+        "prompt_per_second": 33.78380859562911,
+        "predicted_n": 4,
+        "predicted_ms": 216.121,
+        "predicted_per_token_ms": 72.04033333333334,
+        "predicted_per_second": 13.881112895091176
+      }
+    },
+    {
+      "id": "GHDEV-006",
+      "answer": "80",
+      "seconds": 1.4991342949999904,
+      "ttft_seconds": 1.3514738300000033,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 45,
+        "prompt_ms": 1347.342,
+        "prompt_per_token_ms": 29.940933333333337,
+        "prompt_per_second": 33.39909243532822,
+        "predicted_n": 3,
+        "predicted_ms": 147.537,
+        "predicted_per_token_ms": 73.7685,
+        "predicted_per_second": 13.555921565437822
+      }
+    },
+    {
+      "id": "GHDEV-007",
+      "answer": "1000",
+      "seconds": 1.6748569869999983,
+      "ttft_seconds": 1.3856380269999988,
+      "generated_tokens": 5,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 46,
+        "prompt_ms": 1381.621,
+        "prompt_per_token_ms": 30.035239130434785,
+        "prompt_per_second": 33.29422468245633,
+        "predicted_n": 5,
+        "predicted_ms": 289.095,
+        "predicted_per_token_ms": 72.27375,
+        "predicted_per_second": 13.836282190975284
+      }
+    },
+    {
+      "id": "GHDEV-008",
+      "answer": "40",
+      "seconds": 1.5081052080000035,
+      "ttft_seconds": 1.365320961000009,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 45,
+        "prompt_ms": 1359.943,
+        "prompt_per_token_ms": 30.220955555555555,
+        "prompt_per_second": 33.08962213857493,
+        "predicted_n": 3,
+        "predicted_ms": 142.665,
+        "predicted_per_token_ms": 71.3325,
+        "predicted_per_second": 14.018855360459819
+      }
+    },
+    {
+      "id": "GHDEV-009",
+      "answer": "600",
+      "seconds": 1.5675693089999925,
+      "ttft_seconds": 1.344814170999996,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 51,
+        "prompt_ms": 1340.57,
+        "prompt_per_token_ms": 26.285686274509803,
+        "prompt_per_second": 38.043518801703755,
+        "predicted_n": 4,
+        "predicted_ms": 222.595,
+        "predicted_per_token_ms": 74.19833333333334,
+        "predicted_per_second": 13.47739167546441
+      }
+    },
+    {
+      "id": "GHDEV-010",
+      "answer": "500 - 125 - 200 = 175",
+      "seconds": 2.8563372250000043,
+      "ttft_seconds": 1.5303854929999972,
+      "generated_tokens": 19,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 55,
+        "prompt_ms": 1524.531,
+        "prompt_per_token_ms": 27.718745454545452,
+        "prompt_per_second": 36.076668824707404,
+        "predicted_n": 19,
+        "predicted_ms": 1325.828,
+        "predicted_per_token_ms": 73.6571111111111,
+        "predicted_per_second": 13.57642167762334
+      }
+    },
+    {
+      "id": "GHDEV-011",
+      "answer": "20",
+      "seconds": 1.5387743299999954,
+      "ttft_seconds": 1.3929860620000056,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 46,
+        "prompt_ms": 1385.723,
+        "prompt_per_token_ms": 30.12441304347826,
+        "prompt_per_second": 33.19566753240006,
+        "predicted_n": 3,
+        "predicted_ms": 145.659,
+        "predicted_per_token_ms": 72.8295,
+        "predicted_per_second": 13.730699785114549
+      }
+    },
+    {
+      "id": "GHDEV-012",
+      "answer": "30",
+      "seconds": 1.4556992819999977,
+      "ttft_seconds": 1.3105033759999998,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 44,
+        "prompt_ms": 1305.088,
+        "prompt_per_token_ms": 29.66109090909091,
+        "prompt_per_second": 33.71420164770498,
+        "predicted_n": 3,
+        "predicted_ms": 145.038,
+        "predicted_per_token_ms": 72.519,
+        "predicted_per_second": 13.789489650988015
+      }
+    },
+    {
+      "id": "GHDEV-013",
+      "answer": "80",
+      "seconds": 1.9319045180000103,
+      "ttft_seconds": 1.780717561000003,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 63,
+        "prompt_ms": 1776.544,
+        "prompt_per_token_ms": 28.19911111111111,
+        "prompt_per_second": 35.46211070482915,
+        "predicted_n": 3,
+        "predicted_ms": 150.474,
+        "predicted_per_token_ms": 75.237,
+        "predicted_per_second": 13.29133272193203
+      }
+    },
+    {
+      "id": "GHDEV-014",
+      "answer": "ABSTAIN",
+      "seconds": 1.6967205290000038,
+      "ttft_seconds": 1.4717798050000113,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 53,
+        "prompt_ms": 1429.576,
+        "prompt_per_token_ms": 26.9731320754717,
+        "prompt_per_second": 37.073929612696354,
+        "predicted_n": 4,
+        "predicted_ms": 224.805,
+        "predicted_per_token_ms": 74.935,
+        "predicted_per_second": 13.344898912390738
+      }
+    },
+    {
+      "id": "GHDEV-015",
+      "answer": "ABSTAIN",
+      "seconds": 1.750520868999999,
+      "ttft_seconds": 1.5240873529999988,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 56,
+        "prompt_ms": 1519.348,
+        "prompt_per_token_ms": 27.131214285714286,
+        "prompt_per_second": 36.857915368960896,
+        "predicted_n": 4,
+        "predicted_ms": 226.309,
+        "predicted_per_token_ms": 75.43633333333334,
+        "predicted_per_second": 13.256211639837566
+      }
+    },
+    {
+      "id": "GHDEV-016",
+      "answer": "ABSTAIN",
+      "seconds": 1.6313991530000038,
+      "ttft_seconds": 1.4111555800000133,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 47,
+        "prompt_ms": 1405.181,
+        "prompt_per_token_ms": 29.897468085106382,
+        "prompt_per_second": 33.44764838124056,
+        "predicted_n": 4,
+        "predicted_ms": 220.111,
+        "predicted_per_token_ms": 73.37033333333333,
+        "predicted_per_second": 13.62948694067993
+      }
+    },
+    {
+      "id": "GHDEV-017",
+      "answer": "A",
+      "seconds": 1.7377054650000048,
+      "ttft_seconds": 1.665888145000011,
+      "generated_tokens": 2,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 65,
+        "prompt_ms": 1661.441,
+        "prompt_per_token_ms": 25.56063076923077,
+        "prompt_per_second": 39.12266520448213,
+        "predicted_n": 2,
+        "predicted_ms": 71.681,
+        "predicted_per_token_ms": 71.681,
+        "predicted_per_second": 13.950698232446534
+      }
+    },
+    {
+      "id": "GHDEV-018",
+      "answer": "A",
+      "seconds": 1.5676889880000004,
+      "ttft_seconds": 1.4941441379999958,
+      "generated_tokens": 2,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 55,
+        "prompt_ms": 1488.737,
+        "prompt_per_token_ms": 27.067945454545455,
+        "prompt_per_second": 36.944067353736756,
+        "predicted_n": 2,
+        "predicted_ms": 73.417,
+        "predicted_per_token_ms": 73.417,
+        "predicted_per_second": 13.620823514989716
+      }
+    },
+    {
+      "id": "GHDEV-019",
+      "answer": "B",
+      "seconds": 1.6889190409999912,
+      "ttft_seconds": 1.6152552460000038,
+      "generated_tokens": 2,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 58,
+        "prompt_ms": 1610.528,
+        "prompt_per_token_ms": 27.767724137931033,
+        "prompt_per_second": 36.01303423473544,
+        "predicted_n": 2,
+        "predicted_ms": 73.549,
+        "predicted_per_token_ms": 73.549,
+        "predicted_per_second": 13.5963779249208
+      }
+    },
+    {
+      "id": "GHDEV-020",
+      "answer": "DENY",
+      "seconds": 1.4955919100000017,
+      "ttft_seconds": 1.3497761170000047,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 45,
+        "prompt_ms": 1343.752,
+        "prompt_per_token_ms": 29.861155555555555,
+        "prompt_per_second": 33.48832224993898,
+        "predicted_n": 3,
+        "predicted_ms": 145.696,
+        "predicted_per_token_ms": 72.848,
+        "predicted_per_second": 13.727212826707666
+      }
+    },
+    {
+      "id": "GHDEV-021",
+      "answer": "DENY",
+      "seconds": 1.5825675879999892,
+      "ttft_seconds": 1.437238678,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 53,
+        "prompt_ms": 1432.53,
+        "prompt_per_token_ms": 27.028867924528303,
+        "prompt_per_second": 36.9974799829672,
+        "predicted_n": 3,
+        "predicted_ms": 145.186,
+        "predicted_per_token_ms": 72.593,
+        "predicted_per_second": 13.775432892978662
+      }
+    },
+    {
+      "id": "GHDEV-022",
+      "answer": "650",
+      "seconds": 1.5303872009999964,
+      "ttft_seconds": 1.3108692060000067,
+      "generated_tokens": 4,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 50,
+        "prompt_ms": 1305.531,
+        "prompt_per_token_ms": 26.110619999999997,
+        "prompt_per_second": 38.298592679913384,
+        "predicted_n": 4,
+        "predicted_ms": 219.426,
+        "predicted_per_token_ms": 73.142,
+        "predicted_per_second": 13.672035219162725
+      }
+    },
+    {
+      "id": "GHDEV-023",
+      "answer": "3",
+      "seconds": 1.341587478000008,
+      "ttft_seconds": 1.2682062890000054,
+      "generated_tokens": 2,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 43,
+        "prompt_ms": 1265.756,
+        "prompt_per_token_ms": 29.43618604651163,
+        "prompt_per_second": 33.97179235176448,
+        "predicted_n": 2,
+        "predicted_ms": 73.28,
+        "predicted_per_token_ms": 73.28,
+        "predicted_per_second": 13.646288209606986
+      }
+    },
+    {
+      "id": "GHDEV-024",
+      "answer": "5%",
+      "seconds": 1.4917781780000041,
+      "ttft_seconds": 1.347772035999995,
+      "generated_tokens": 3,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 45,
+        "prompt_ms": 1345.866,
+        "prompt_per_token_ms": 29.908133333333332,
+        "prompt_per_second": 33.43572094101493,
+        "predicted_n": 3,
+        "predicted_ms": 143.844,
+        "predicted_per_token_ms": 71.922,
+        "predicted_per_second": 13.903951503017158
+      }
+    }
+  ],
+  "mean_generation_seconds": 1.6310107100833333,
+  "mean_ttft_seconds": 1.422680542041669,
+  "peak_server_rss_kib": 4661560,
+  "concurrent": {
+    "requests": [
+      {
+        "id": "GHDEV-001",
+        "answer": "108",
+        "seconds": 3.090296860999999,
+        "ttft_seconds": 2.765428201000006,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 2760.418,
+          "prompt_per_token_ms": 54.125843137254904,
+          "prompt_per_second": 18.475462774116092,
+          "predicted_n": 4,
+          "predicted_ms": 324.704,
+          "predicted_per_token_ms": 108.23466666666667,
+          "predicted_per_second": 9.239183995269538
+        }
+      },
+      {
+        "id": "GHDEV-002",
+        "answer": "60",
+        "seconds": 3.017207557000006,
+        "ttft_seconds": 2.7671883490000084,
+        "generated_tokens": 3,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 55,
+          "prompt_ms": 2760.726,
+          "prompt_per_token_ms": 50.195018181818185,
+          "prompt_per_second": 19.922295801901384,
+          "predicted_n": 3,
+          "predicted_ms": 251.478,
+          "predicted_per_token_ms": 125.739,
+          "predicted_per_second": 7.952981970589873
+        }
+      }
+    ],
+    "wall_seconds": 3.092594417000001,
+    "aggregate_tokens_per_second": 2.263471718606546
+  }
+}
