@@ -18,6 +18,7 @@ RUNNER = LAB.parent / "adaptation_v2" / "train.py"
 BUILDER = RUNNER.with_name("dataset.py")
 SEEDS = (20261201, 20261202)
 REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
+SNAPSHOT_SHA = "5c2accd1e691af14498db00c9625f07aedaf8df97bd3048ae94eb281d25c2278"
 DATASET_SHA = "beb8b37869113fa7c576dca807e3c17ec96e2f1e463571c412434e13a44ff598"
 REGRESSION_SHA = "3bacb0d478f31d2fd46fb6021ee91f054ff54acc83689fc04f5ad07a037dd505"
 
@@ -58,7 +59,8 @@ def verify_one(root, seed):
     require(r["model"] == snapshot["model_id"] == "Qwen/Qwen3-0.6B", "model identity")
     require(r["revision"] == snapshot["revision"] == REVISION, "revision identity")
     require(snapshot["license"] == "Apache-2.0", "license identity")
-    require(canonical(snapshot) == r["snapshot_manifest_sha256"], "snapshot digest")
+    require(canonical(snapshot) == r["snapshot_manifest_sha256"] == SNAPSHOT_SHA,
+            "snapshot digest")
     require(snapshot["files"].get("model.safetensors") ==
             "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
             "pinned weight digest")

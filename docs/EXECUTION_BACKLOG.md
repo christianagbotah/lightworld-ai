@@ -839,7 +839,7 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
   PostgreSQL concurrency suite green; hosted Foundation CI green on the
   PR (run 2026-11-30T15:05Z); merged e8b2ae7.
 
-## Task 2 - Inference optimization (PROTOCOL COMPLETE; benchmark NOT RUN)
+## Task 2 - Inference optimization (CPU benchmark verified; integrated runtime pending)
 
 - [x] Measured protocol (research/lumi_lab/v1/inference_optimization/):
   immutable weight identity, tokenizer verification (frozen Ghanaian
@@ -848,10 +848,14 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
   concurrent throughput), independent accuracy comparison.
 - [x] Refusal gates proven by unit suite; no code path synthesizes
   numbers.
-- [ ] BENCHMARK NOT RUN (honest): llama.cpp clone stalled in the sandbox
-  (git transfer path); no build, no GGUF conversion, no numbers.
-  STATUS.md records the operator procedure. NO performance figures
-  claimed anywhere.
+- [x] LUMI-CPU-OPTIM-001 actual hosted CPU run 46463724166: publisher
+  Qwen3-4B Q4_K_M, 21/24 exact, 1.631s mean short-answer latency,
+  4.446 GiB server RSS; authenticated endpoints and tokenizer probes
+  passed. PR #26 merged at dd3488c; preserved evidence under
+  docs/research/evidence/LUMI-CPU-OPTIM-001. Not model qualification or
+  a controlled quantization-only comparison.
+- [ ] Integrated llama.cpp runtime and realistic load testing: Z.ai
+  reports local execution; recovery and independent hosted review pending.
 
 ## Task 4 - Language evaluation (PROTOCOL COMPLETE; corpora pending)
 
@@ -879,7 +883,7 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
 - [ ] Shared VPS remains BLOCKED until a signed CAPACITY_REVIEW.md with
   measured host numbers exists.
 
-## Task 7 - User experience (AUDIT + FIXES COMPLETE, PR open)
+## Task 7 - User experience (initial audit fixes merged; follow-up pending)
 
 - [x] Full workspace audit (19 workspace components vs 17 backend route
   modules): journeys mapped, misleading controls identified.
@@ -887,13 +891,30 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
   workspace UI not yet built"; composer attachment hint de-over-promised;
   DocumentsPanel split-origin fetch defect (API_ROOT); explicit 2FA
   unavailability label; API-only handler labels; off-topic footnote
-  removed. eslint + tsc clean. (PR open: Task 7 branch.)
+  removed. eslint + tsc clean. PR #22 merged.
 - [ ] Backlog from audit: feedback UI (backend ready), coding/research
   workspace UIs, document-analysis UI surfaces, attachment_document_ids
   wiring.
 
-## Open PRs at checkpoint
+## Directive 011 continuation — verified checkpoint
 
-- PR #22 (Task 7 UX fixes) - Foundation CI in progress.
-- PR #23 (Tasks 4-6 protocols + beta package) - Foundation CI in progress.
-- PR #24 (Task 2 protocol) - Foundation CI in progress.
+- [x] PRs #22–26 integrated; main dd3488c.
+- [x] PR #26 head hosted Foundation CI 46571705323 passed, 1,025 test
+  executions across five suites; post-merge staging rehearsal 46573948382
+  passed. Post-merge Foundation CI 46573948288 pending at this checkpoint.
+- [ ] Recover original seven-commit runtime branch at 4b15d2e plus
+  integration commit e1ca4f2; neither branch present remotely.
+  Required artifact: lightworld-ai-integration.bundle and matching SHA256SUMS.
+  Do not reconstruct, force-push or expose credentials/private held-out data.
+- [ ] Review recovered changes, preserve exact original commits, run combined
+  Foundation CI and new beta-overlay rehearsal before integration.
+- [ ] Independently verify reported HELDOUT-RUN-001/002 aggregate results;
+  no production qualification. Investigate safety/citation failures without
+  public disclosure of confidential items.
+- [ ] Ghanaian corpus permissions and native-speaker review panel still
+  outstanding.
+- [ ] No model deployment on shared VPS; capacity review and qualification
+  required before beta.
+- [ ] LUMI-ADAPT-002 two-seed independent public synthetic experiment, PR #27,
+  hosted run 46574180217; preserve all results including failures, verify
+  regression retention. Never use synthetic results to qualify beta/production.
