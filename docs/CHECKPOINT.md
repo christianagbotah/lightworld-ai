@@ -1003,3 +1003,12 @@ post-merge Foundation CI 46573948288 and rehearsal 46573948382 passed.
 
 ### LUMI-ADAPT-002 final verification
 Both seeds completed successfully in hosted workflow 46574180217. Seed 20261201 new 11/24 -> 11/24, legacy 5/24 -> 10/24; validation loss 1.25604 -> 2.63470. Two-seed preregistered acceptance gate failed; preserved both raw results and verification. No qualification or deployment.
+
+### LUMI-TOOL-001 final result
+Run 46578729404 passed execution. Direct 8/24 strict exact; assisted 19/24,
+answerable 0/16 -> 11/16, missing 8/8 in both. Four assisted answerable
+refusals and one wrong verified calculation (discount added). Pre-registered
+gate FAILED. Evidence independently recomputed and preserved in PR #28.
+Next: semantic operation verification on a new preregistered suite, not
+retuning the frozen benchmark. Main 06485a4 post-merge CI and rehearsal
+passed. Runtime recovery bundle remains blocking.
