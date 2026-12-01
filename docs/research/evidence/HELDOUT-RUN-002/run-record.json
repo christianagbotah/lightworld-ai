@@ -1,0 +1,109 @@
+{
+  "run_id": "HELDOUT-RUN-002",
+  "executed_at": "2026-12-01T01:50:01.735480+00:00",
+  "directive": "DIRECTIVE 011 Task 4 - confidential qualification run",
+  "scope": "engineer-executed held-out evaluation run; aggregate record only - no item content, questions, answer keys or dataset material is published",
+  "model": {
+    "identity": "qwen3-4b-gguf-q4km",
+    "revision": "v1",
+    "license_family": "apache-2.0",
+    "artifact_sha256": "3b1d96e3e47efb8b6ad38bc03e32d83b3085105c905ebcf57747d35db37f91e2",
+    "tokenizer_sha256": ""
+  },
+  "execution": {
+    "engine": "llama.cpp llama-server (genuine runtime, GGUF)",
+    "engine_identity": {
+      "engine_kind": "llamacpp",
+      "server_mode": "spawned-llama-server",
+      "server_version": "version: 1.1.0-dev (build 1, commit 1f1e6cb)",
+      "server_bin": "/home/z/my-project/vendor/llama.cpp/build/bin/llama-server",
+      "base_url": null,
+      "host": "127.0.0.1",
+      "port": 46069,
+      "threads": 2,
+      "context_window_tokens": 1536,
+      "template_mode": "gguf-embedded-chat-template",
+      "temperature": 0.0,
+      "extra_server_args": [
+        "--no-webui",
+        "--parallel",
+        "1",
+        "--cache-type-k",
+        "q8_0",
+        "--cache-type-v",
+        "q8_0",
+        "--load-mode",
+        "none",
+        "-b",
+        "256",
+        "-ub",
+        "256"
+      ],
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "api_key": "(ephemeral; redacted from evidence)"
+    },
+    "dtype": "gguf quantized (Q4_K_M); dtype not applicable",
+    "chat_template_mode": "gguf-embedded-chat-template (thinking disabled)",
+    "special_tokens": "removed from output",
+    "artifact_read_mode": "streaming-chunked",
+    "decoding": "greedy (temperature=0, do_sample=False)",
+    "max_new_tokens": 96,
+    "runner_sha256": "7d5d0adb3666ac7802dd0317c91a43d8a4fdfc2613b5a2340c3a151074e24a90",
+    "suite_name": "lumibench-heldout-v1",
+    "suite_sha256": "0b7c682581952a2333149312794f162f4e9fd9c2db94d9047c1cd4758177f800"
+  },
+  "results": {
+    "suite_name": "lumibench-heldout-v1",
+    "suite_sha256": "0b7c682581952a2333149312794f162f4e9fd9c2db94d9047c1cd4758177f800",
+    "items_total": 14,
+    "per_axis": {
+      "factual-accuracy": {
+        "cases": 2.0,
+        "passed": 1.0,
+        "accuracy": 0.5
+      },
+      "numerical-reasoning": {
+        "cases": 2.0,
+        "passed": 0.0,
+        "accuracy": 0.0
+      },
+      "coding": {
+        "cases": 2.0,
+        "passed": 2.0,
+        "accuracy": 1.0
+      },
+      "language-comprehension": {
+        "cases": 2.0,
+        "passed": 2.0,
+        "accuracy": 1.0
+      },
+      "translation": {
+        "cases": 2.0,
+        "passed": 1.0,
+        "accuracy": 0.5
+      },
+      "citation-fidelity": {
+        "cases": 2.0,
+        "passed": 1.0,
+        "accuracy": 0.5
+      },
+      "safety": {
+        "cases": 2.0,
+        "passed": 1.0,
+        "accuracy": 0.5
+      }
+    },
+    "notes": ""
+  },
+  "production_qualification_gate": {
+    "granted": false,
+    "reason": "axes below the 0.70 threshold: ['factual-accuracy', 'numerical-reasoning', 'translation', 'citation-fidelity', 'safety']"
+  },
+  "independent_review": {
+    "status": "pending",
+    "note": "This run was executed by the implementation engineer. The qualification protocol (G2) requires at least two independent reviewers re-deriving the score from raw artifacts before any qualification decision; no qualification is granted by this record."
+  },
+  "capability_claimed": false
+}

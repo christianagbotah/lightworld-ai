@@ -59,6 +59,7 @@ from lightworld_ai.research.lumibench.heldout import (  # noqa: E402
     score_heldout_item,
 )
 from lightworld_ai.serving.engines import TransformersEngine  # noqa: E402
+from lightworld_ai.serving.llamacpp import LlamaCppEngine  # noqa: E402
 
 
 def _sha256_file(path: Path) -> str:
@@ -67,6 +68,14 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _free_port() -> int:
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
 
 
 def _fail(message: str) -> None:
@@ -94,11 +103,40 @@ async def execute_run(args: argparse.Namespace) -> dict[str, object]:
         _fail("artifact hash does not match its manifest (drift or tampering)")
 
     # ---- the CORRECTED operational runtime engine -----------------------
-    engine = TransformersEngine(
-        device="cpu",
-        dtype="auto",  # native precision: BF16 stays BF16
-        stream_timeout_seconds=float(args.stream_timeout),
-    )
+    # The engine follows the artifact manifest: "transformers" (safetensors
+    # snapshot, native precision) or "llamacpp" (the genuine llama.cpp
+    # runtime serving the verified GGUF). Both paths carry the DIRECTIVE
+    # 011 corrections: streaming artifact hashing, native chat-template
+    # rendering with Qwen thinking mode disabled, special-token-free
+    # streamed output and greedy decoding.
+    engine_kind = str(manifest.get("engine", "transformers"))
+    if engine_kind == "llamacpp":
+        engine = LlamaCppEngine(
+            server_bin=str(manifest["llama_server_bin"]),
+            port=_free_port(),
+            threads=int(manifest.get("llama_threads", 2)),
+            context_window_tokens=int(
+                manifest.get("context_window_tokens", 4096)
+            ),
+            extra_server_args=[
+                arg
+                for arg in str(manifest.get("llama_extra_args", "")).split()
+                if arg
+            ],
+            disable_thinking=True,
+            temperature=0.0,
+            startup_timeout_seconds=900.0,
+            request_timeout_seconds=float(args.stream_timeout),
+        )
+    elif engine_kind == "transformers":
+        engine = TransformersEngine(
+            device="cpu",
+            dtype="auto",  # native precision: BF16 stays BF16
+            stream_timeout_seconds=float(args.stream_timeout),
+        )
+    else:
+        _fail(f"unknown engine kind in manifest: {engine_kind!r}")
+        raise AssertionError("unreachable")  # pragma: no cover
     evidence = engine.load(artifact_dir)
     if evidence.combined_sha256 != str(manifest["artifact_sha256"]):
         _fail("engine loaded-bytes hash disagrees with the manifest")
@@ -133,6 +171,16 @@ async def execute_run(args: argparse.Namespace) -> dict[str, object]:
     suite_sha = _sha256_file(suite_path)
     record = aggregate_heldout_run(suite_name, suite_sha, items, answers)
     gate_ok, gate_reason = heldout_run_supports_production_qualification(record)
+    if engine_kind == "llamacpp":
+        engine_identity = dict(getattr(engine, "server_identity", {}) or {})
+        engine_label = "llama.cpp llama-server (genuine runtime, GGUF)"
+        template_mode = engine.last_template_mode or "gguf-embedded-chat-template"
+        dtype_label = "gguf quantized (Q4_K_M); dtype not applicable"
+    else:
+        engine_identity = {}
+        engine_label = "transformers (operational runtime, DIRECTIVE 011 corrections)"
+        template_mode = "model-native (thinking disabled)"
+        dtype_label = engine.loaded_dtype
 
     run_record: dict[str, object] = {
         "run_id": args.run_id,
@@ -146,17 +194,18 @@ async def execute_run(args: argparse.Namespace) -> dict[str, object]:
         "model": {
             "identity": str(manifest["model_identity"]),
             "revision": str(manifest["model_version"]),
-            "license_family": str(manifest["license_family"]),
+            "license_family": str(manifest.get("license_family", "")),
             "artifact_sha256": str(manifest["artifact_sha256"]),
             "tokenizer_sha256": str(manifest["tokenizer_sha256"]),
         },
         "execution": {
-            "engine": "transformers (operational runtime, DIRECTIVE 011 corrections)",
-            "dtype": engine.loaded_dtype,
-            "chat_template_mode": "model-native (thinking disabled)",
-            "special_tokens": "removed from output (skip_special_tokens=True)",
+            "engine": engine_label,
+            "engine_identity": engine_identity,
+            "dtype": dtype_label,
+            "chat_template_mode": f"{template_mode} (thinking disabled)",
+            "special_tokens": "removed from output",
             "artifact_read_mode": evidence.artifact_read_mode,
-            "decoding": "greedy (do_sample=False)",
+            "decoding": "greedy (temperature=0, do_sample=False)",
             "max_new_tokens": int(args.max_tokens),
             "runner_sha256": _sha256_file(Path(__file__)),
             "suite_name": suite_name,
@@ -181,6 +230,7 @@ async def execute_run(args: argparse.Namespace) -> dict[str, object]:
     }
 
     # ---- per-item answers stay OUTSIDE the repository --------------------
+    engine.unload()
     answers_path = Path(args.answers_output)
     if str(answers_path).startswith(str(REPO_ROOT)):
         _fail(

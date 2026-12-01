@@ -83,7 +83,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from lightworld_ai.gateway.weight_verification import (
     TOKENIZER_SUFFIXES,
@@ -93,6 +93,7 @@ from lightworld_ai.gateway.weight_verification import (
 
 ARTIFACT_HASH_ENGINE = "artifact-hash-deterministic"
 TRANSFORMERS_ENGINE = "transformers"
+LLAMACPP_ENGINE = "llamacpp"
 
 # How an engine physically read the artifact bytes (honesty label in the
 # loaded-bytes evidence; the hash is identical either way).
@@ -800,11 +801,44 @@ def build_engine(engine_kind: str, **kwargs: object) -> ServingEngineProtocol:
             context_window_tokens=int(str(kwargs.get("context_window_tokens", 4096))),
             dtype=str(kwargs.get("dtype", "auto")),
         )
+    if engine_kind == LLAMACPP_ENGINE:
+        # Lazy import: the engine module is only needed for llama.cpp
+        # serving (no import cost or failure surface for other kinds).
+        from lightworld_ai.serving.llamacpp import LlamaCppEngine
+
+        raw_server_bin = kwargs.get("server_bin")
+        server_bin = (
+            Path(str(raw_server_bin)) if raw_server_bin is not None else None
+        )
+        extra_args_raw = kwargs.get("extra_server_args", ()) or ()
+        return LlamaCppEngine(
+            server_bin=server_bin,
+            host=str(kwargs.get("host", "127.0.0.1")),
+            port=int(str(kwargs.get("port", 8022))),
+            threads=int(str(kwargs.get("threads", 2))),
+            context_window_tokens=int(
+                str(kwargs.get("context_window_tokens", 4096))
+            ),
+            api_key=str(kwargs.get("api_key", "")),
+            extra_server_args=tuple(
+                str(arg) for arg in cast("tuple[object, ...]", extra_args_raw)
+            ),
+            disable_thinking=bool(kwargs.get("disable_thinking", True)),
+            temperature=float(str(kwargs.get("temperature", 0.0))),
+            startup_timeout_seconds=float(
+                str(kwargs.get("startup_timeout_seconds", 900.0))
+            ),
+            request_timeout_seconds=float(
+                str(kwargs.get("request_timeout_seconds", 300.0))
+            ),
+            base_url=str(kwargs.get("base_url", "") or ""),
+        )
     raise ServingEngineError(f"unknown engine kind: {engine_kind!r}")
 
 
 __all__ = [
     "ARTIFACT_HASH_ENGINE",
+    "LLAMACPP_ENGINE",
     "READ_MODE_STREAMING",
     "READ_MODE_WHOLE_FILE",
     "TRANSFORMERS_ENGINE",

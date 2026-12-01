@@ -509,6 +509,18 @@ class ModelServingRuntime:
 
     def health(self) -> dict[str, object]:
         """Liveness payload: the process is up (artifact may not be loaded)."""
+        # DIRECTIVE 011 recovery integration: engines that serve through a
+        # real subprocess runtime (llama.cpp) report the subprocess memory
+        # through optional process_rss_kib/process_peak_rss_kib hooks - the
+        # heaviest memory consumer is the engine process, not this app.
+        engine_rss: int | None = None
+        engine_peak: int | None = None
+        rss_hook = getattr(self._engine, "process_rss_kib", None)
+        peak_hook = getattr(self._engine, "process_peak_rss_kib", None)
+        if callable(rss_hook):
+            engine_rss = rss_hook()
+        if callable(peak_hook):
+            engine_peak = peak_hook()
         return {
             "status": "alive",
             "uptime_seconds": round(time.time() - self._started_at, 1),
@@ -517,6 +529,8 @@ class ModelServingRuntime:
             # staged journey measurements (never estimated, never cached).
             "process_rss_kib": self._process_rss_kib(),
             "peak_rss_kib": self._process_peak_rss_kib(),
+            "engine_process_rss_kib": engine_rss,
+            "engine_process_peak_rss_kib": engine_peak,
         }
 
     def ready(self) -> tuple[bool, dict[str, object]]:

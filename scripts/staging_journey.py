@@ -253,9 +253,21 @@ def _launch_serving_runtime(
     weights = hash_weight_files(artifact_dir)
     if weights["combined_sha256"] != manifest["artifact_sha256"]:
         step.fail("artifact drift detected before launch")
-    tokenizer = hash_tokenizer_files(artifact_dir)
-    if tokenizer["combined_sha256"] != manifest["tokenizer_sha256"]:
-        step.fail("tokenizer drift detected before launch")
+    engine_kind = str(manifest.get("engine", "transformers"))
+    if engine_kind == "llamacpp":
+        # GGUF artifact: the tokenizer is EMBEDDED in the model file itself;
+        # there is no separate tokenizer artifact set to hash (honestly
+        # recorded, never faked). The weight verification above already
+        # covers the whole GGUF. A manifest claiming a separate tokenizer
+        # hash for a GGUF is a fabrication and is refused.
+        if str(manifest.get("tokenizer_sha256", "")):
+            step.fail(
+                "llamacpp manifest must not claim a separate tokenizer hash"
+            )
+    else:
+        tokenizer = hash_tokenizer_files(artifact_dir)
+        if tokenizer["combined_sha256"] != manifest["tokenizer_sha256"]:
+            step.fail("tokenizer drift detected before launch")
 
     port = _free_port()
     env = os.environ.copy()
@@ -263,26 +275,57 @@ def _launch_serving_runtime(
         {
             "LUMI_SERVING_ARTIFACT_DIR": str(artifact_dir),
             "LUMI_SERVING_ARTIFACT_SHA256": str(manifest["artifact_sha256"]),
-            "LUMI_SERVING_ENGINE": "transformers",
             "LUMI_SERVING_ALIAS": str(manifest["model_identity"]),
             "LUMI_SERVING_IDENTITY": str(manifest["model_identity"]),
             "LUMI_SERVING_VERSION": str(manifest["model_version"]),
             "LUMI_SERVING_TOKENIZER_REVISION": str(manifest["tokenizer_revision"]),
-            "LUMI_SERVING_TOKENIZER_SHA256": str(manifest["tokenizer_sha256"]),
+            "LUMI_SERVING_TOKENIZER_SHA256": str(manifest.get("tokenizer_sha256", "")),
             "LUMI_SERVING_HOST": "127.0.0.1",
             "LUMI_SERVING_PORT": str(port),
             "LUMI_SERVING_MAX_CONCURRENT": "3",
+            "LUMI_SERVING_CONTEXT_WINDOW": str(
+                manifest.get("context_window_tokens", 4096)
+            ),
             "LUMI_SERVING_MAX_TOKENS": "64",
             "LUMI_SERVING_TIMEOUT_SECONDS": "120",
+            "LUMI_SERVING_MAX_ARTIFACT_BYTES": str(
+                manifest.get("max_artifact_bytes", 2 * 1024**3)
+            ),
             "LUMI_SERVING_DEVICE": "cpu",
-            # DIRECTIVE 011 correction: load the checkpoint's NATIVE precision
-            # (BF16 stays BF16) instead of silently upcasting to FP32.
-            "LUMI_SERVING_DTYPE": "auto",
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
             "TOKENIZERS_PARALLELISM": "false",
         }
     )
+    if engine_kind == "llamacpp":
+        # The genuine llama.cpp runtime: llama-server spawns from the
+        # operator-provisioned binary (explicit argv, authenticated with an
+        # ephemeral key, GGUF embedded chat template via --jinja).
+        env.update(
+            {
+                "LUMI_SERVING_ENGINE": "llamacpp",
+                "LUMI_SERVING_DTYPE": "not-applicable-gguf",
+                "LUMI_LLAMA_SERVER_BIN": str(manifest["llama_server_bin"]),
+                "LUMI_LLAMA_SERVER_PORT": str(_free_port()),
+                "LUMI_LLAMA_THREADS": str(manifest.get("llama_threads", 2)),
+                "LUMI_LLAMA_EXTRA_ARGS": str(
+                    manifest.get("llama_extra_args", "--no-webui")
+                ),
+                "LUMI_LLAMA_STARTUP_TIMEOUT": str(
+                    manifest.get("llama_startup_timeout", 900)
+                ),
+                "LUMI_LLAMA_REQUEST_TIMEOUT": "300",
+            }
+        )
+    else:
+        env.update(
+            {
+                "LUMI_SERVING_ENGINE": "transformers",
+                # DIRECTIVE 011 correction: load the checkpoint's NATIVE
+                # precision (BF16 stays BF16) instead of silently upcasting.
+                "LUMI_SERVING_DTYPE": "auto",
+            }
+        )
     process = subprocess.Popen(
         [sys.executable, str(REPO_ROOT / "scripts" / "serve_local_model.py")],
         env=env,
@@ -456,13 +499,24 @@ def run_journey(args: argparse.Namespace) -> dict[str, object]:
         health = httpx.get(f"{serving_base}/health", timeout=10.0).json()
         rss_kib = health.get("process_rss_kib")
         peak_kib = health.get("peak_rss_kib")
+        # The llama.cpp engine reports its SUBPROCESS memory (the heaviest
+        # consumer) alongside this app's own RSS - never estimated.
+        engine_rss_kib = health.get("engine_process_rss_kib")
+        engine_peak_kib = health.get("engine_process_peak_rss_kib")
         step.finish(
             True,
             process_rss_kib=rss_kib,
             peak_rss_kib=peak_kib,
+            engine_process_rss_kib=engine_rss_kib,
+            engine_process_peak_rss_kib=engine_peak_kib,
             engine_loaded=health.get("loaded"),
         )
-        evidence["serving_process_memory"] = {"rss_kib": rss_kib, "peak_kib": peak_kib}
+        evidence["serving_process_memory"] = {
+            "rss_kib": rss_kib,
+            "peak_kib": peak_kib,
+            "engine_process_rss_kib": engine_rss_kib,
+            "engine_process_peak_rss_kib": engine_peak_kib,
+        }
         record(step)
 
         # ---- 4. registration + login ------------------------------------

@@ -1,0 +1,1462 @@
+{
+  "measurement_id": "LLAMACPP-PERF-001",
+  "directive": "DIRECTIVE 011 Task 6 - llama.cpp runtime measurements",
+  "executed_at": "2026-12-01T01:52:12.300350+00:00",
+  "model_identity": "qwen3-4b-gguf-q4km",
+  "artifact_sha256": "3b1d96e3e47efb8b6ad38bc03e32d83b3085105c905ebcf57747d35db37f91e2",
+  "environment": {
+    "host": "constrained rehearsal sandbox",
+    "vcpu": 2,
+    "ram_gib": 3.9,
+    "cgroup_limit_bytes": 4294967296,
+    "llama_cpp_commit": "1f1e6cb26a478c772d8d1c1d456f62ecd1a3be6c",
+    "server_version": "(recorded per phase from the engine identity)",
+    "kv_cache": "q8_0",
+    "batch_buffers": "256 (bounded)",
+    "note": "NOT comparable to production-class hosts; every number is measured on this exact constrained host and is reproducible only with the recorded argv."
+  },
+  "phases": {
+    "long_response": {
+      "max_tokens_budget": 512,
+      "runs": [
+        {
+          "prompt_chars": 135,
+          "prompt_tokens": 26,
+          "generated_chars": 2293,
+          "generated_tokens": 512,
+          "chunks_streamed": 512,
+          "time_to_first_delta_seconds": 1.448,
+          "total_seconds": 120.324,
+          "decode_seconds": 118.875,
+          "decode_tokens_per_second": 4.307,
+          "total_tokens_per_second": 4.255
+        },
+        {
+          "prompt_chars": 118,
+          "prompt_tokens": 20,
+          "generated_chars": 2213,
+          "generated_tokens": 512,
+          "chunks_streamed": 512,
+          "time_to_first_delta_seconds": 0.817,
+          "total_seconds": 115.733,
+          "decode_seconds": 114.916,
+          "decode_tokens_per_second": 4.455,
+          "total_tokens_per_second": 4.424
+        },
+        {
+          "prompt_chars": 100,
+          "prompt_tokens": 19,
+          "generated_chars": 2309,
+          "generated_tokens": 512,
+          "chunks_streamed": 512,
+          "time_to_first_delta_seconds": 0.785,
+          "total_seconds": 114.346,
+          "decode_seconds": 113.561,
+          "decode_tokens_per_second": 4.509,
+          "total_tokens_per_second": 4.478
+        }
+      ],
+      "resource": {
+        "samples": [
+          {
+            "t": 5376.61,
+            "rss_kib": 2993760,
+            "peak_rss_kib": 2993760
+          },
+          {
+            "t": 5378.61,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5380.61,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5382.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5384.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5386.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5388.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5390.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5392.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5394.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5396.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5398.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5400.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5402.62,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5404.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5406.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5408.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5410.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5412.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5414.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5416.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5418.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5420.63,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5422.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5424.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5426.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5428.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5430.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5432.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5434.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5436.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5438.64,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5440.65,
+            "rss_kib": 2999340,
+            "peak_rss_kib": 2999340
+          },
+          {
+            "t": 5442.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5444.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5446.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5448.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5450.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5452.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5454.65,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5456.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5458.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5460.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5462.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5464.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5466.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5468.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5470.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5472.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5474.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5476.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5478.66,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5480.67,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5482.67,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5484.69,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5486.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5488.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5490.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5492.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5494.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5496.7,
+            "rss_kib": 2999728,
+            "peak_rss_kib": 2999728
+          },
+          {
+            "t": 5498.7,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5500.7,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5502.7,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5504.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5506.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5508.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5510.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5512.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5514.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5516.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5518.71,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5520.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5522.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5524.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5526.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5528.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5530.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5532.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5534.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5536.72,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5538.73,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5540.73,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5542.73,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5544.73,
+            "rss_kib": 3041704,
+            "peak_rss_kib": 3041704
+          },
+          {
+            "t": 5546.73,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5548.73,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5550.73,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5552.73,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5554.73,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5556.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5558.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5560.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5562.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5564.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5566.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5568.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5570.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5572.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5574.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5576.74,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5578.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5580.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5582.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5584.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5586.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5588.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5590.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5592.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5594.75,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5596.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5598.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5600.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5602.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5604.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5606.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5608.76,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5610.77,
+            "rss_kib": 3042144,
+            "peak_rss_kib": 3042144
+          },
+          {
+            "t": 5612.77,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5614.77,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5616.77,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5618.77,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5620.79,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5622.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5624.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5626.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5628.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5630.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5632.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5634.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5636.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5638.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5640.8,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5642.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5644.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5646.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5648.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5650.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5652.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5654.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5656.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5658.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5660.81,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5662.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5664.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5666.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5668.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5670.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5672.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5674.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5676.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5678.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5680.82,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5682.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5684.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5686.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5688.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5690.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5692.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5694.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5696.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5698.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5700.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5702.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5704.83,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5706.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5708.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5710.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5712.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5714.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5716.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5718.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5720.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5722.84,
+            "rss_kib": 3083856,
+            "peak_rss_kib": 3083856
+          },
+          {
+            "t": 5724.84,
+            "rss_kib": 3084116,
+            "peak_rss_kib": 3084116
+          },
+          {
+            "t": 5726.85,
+            "rss_kib": 3084116,
+            "peak_rss_kib": 3084116
+          }
+        ],
+        "rss_kib_min": 2993760,
+        "rss_kib_max": 3084116,
+        "vmhwm_kib": 3084116,
+        "loadavg_last": [
+          1.0,
+          1.33,
+          0.86
+        ]
+      },
+      "server_identity": {
+        "engine_kind": "llamacpp",
+        "server_mode": "spawned-llama-server",
+        "server_version": "version: 1.1.0-dev (build 1, commit 1f1e6cb)",
+        "server_bin": "/home/z/my-project/vendor/llama.cpp/build/bin/llama-server",
+        "base_url": null,
+        "host": "127.0.0.1",
+        "port": 37323,
+        "threads": 2,
+        "context_window_tokens": 1536,
+        "template_mode": "gguf-embedded-chat-template",
+        "temperature": 0.0,
+        "extra_server_args": [
+          "--no-webui",
+          "--parallel",
+          "1",
+          "--cache-type-k",
+          "q8_0",
+          "--cache-type-v",
+          "q8_0",
+          "--load-mode",
+          "none",
+          "-b",
+          "256",
+          "-ub",
+          "256"
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "api_key": "(ephemeral; redacted from evidence)"
+      }
+    },
+    "larger_contexts": {
+      "context_window_tokens": 1536,
+      "ladder_targets": [
+        200,
+        600,
+        1100
+      ],
+      "runs": [
+        {
+          "prompt_chars": 707,
+          "prompt_tokens": 135,
+          "generated_chars": 165,
+          "generated_tokens": 31,
+          "chunks_streamed": 31,
+          "time_to_first_delta_seconds": 4.104,
+          "total_seconds": 10.654,
+          "decode_seconds": 6.55,
+          "decode_tokens_per_second": 4.733,
+          "total_tokens_per_second": 2.91
+        },
+        {
+          "prompt_chars": 2357,
+          "prompt_tokens": 445,
+          "generated_chars": 158,
+          "generated_tokens": 29,
+          "chunks_streamed": 29,
+          "time_to_first_delta_seconds": 11.796,
+          "total_seconds": 18.341,
+          "decode_seconds": 6.545,
+          "decode_tokens_per_second": 4.431,
+          "total_tokens_per_second": 1.581
+        },
+        {
+          "prompt_chars": 4337,
+          "prompt_tokens": 817,
+          "generated_chars": 158,
+          "generated_tokens": 29,
+          "chunks_streamed": 29,
+          "time_to_first_delta_seconds": 19.378,
+          "total_seconds": 26.569,
+          "decode_seconds": 7.192,
+          "decode_tokens_per_second": 4.032,
+          "total_tokens_per_second": 1.091
+        }
+      ],
+      "over_window_boundary": {
+        "probe_tokens": 6004,
+        "exceeds_window": true,
+        "enforcement": "operational runtime refuses a single oversized message instead of silently truncating (verified in the engine contract tests)"
+      },
+      "resource": {
+        "samples": [
+          {
+            "t": 5733.71,
+            "rss_kib": 2991940,
+            "peak_rss_kib": 2991940
+          },
+          {
+            "t": 5735.71,
+            "rss_kib": 3013032,
+            "peak_rss_kib": 3013032
+          },
+          {
+            "t": 5737.71,
+            "rss_kib": 3013032,
+            "peak_rss_kib": 3013032
+          },
+          {
+            "t": 5739.71,
+            "rss_kib": 3013032,
+            "peak_rss_kib": 3013032
+          },
+          {
+            "t": 5741.71,
+            "rss_kib": 3013032,
+            "peak_rss_kib": 3013032
+          },
+          {
+            "t": 5743.71,
+            "rss_kib": 3013032,
+            "peak_rss_kib": 3013032
+          },
+          {
+            "t": 5745.72,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5747.72,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5749.72,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5751.72,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5753.72,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5755.73,
+            "rss_kib": 3027800,
+            "peak_rss_kib": 3027800
+          },
+          {
+            "t": 5757.73,
+            "rss_kib": 3028768,
+            "peak_rss_kib": 3028768
+          },
+          {
+            "t": 5759.73,
+            "rss_kib": 3028768,
+            "peak_rss_kib": 3028768
+          },
+          {
+            "t": 5761.73,
+            "rss_kib": 3028768,
+            "peak_rss_kib": 3028768
+          },
+          {
+            "t": 5763.73,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5765.73,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5767.73,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5769.74,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5771.74,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5773.74,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5775.74,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5777.74,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5779.75,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5781.75,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5783.75,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5785.75,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          },
+          {
+            "t": 5787.75,
+            "rss_kib": 3029712,
+            "peak_rss_kib": 3029712
+          }
+        ],
+        "rss_kib_min": 2991940,
+        "rss_kib_max": 3029712,
+        "vmhwm_kib": 3031492,
+        "loadavg_last": [
+          0.86,
+          1.21,
+          0.85
+        ]
+      },
+      "server_identity": {
+        "engine_kind": "llamacpp",
+        "server_mode": "spawned-llama-server",
+        "server_version": "version: 1.1.0-dev (build 1, commit 1f1e6cb)",
+        "server_bin": "/home/z/my-project/vendor/llama.cpp/build/bin/llama-server",
+        "base_url": null,
+        "host": "127.0.0.1",
+        "port": 33061,
+        "threads": 2,
+        "context_window_tokens": 1536,
+        "template_mode": "gguf-embedded-chat-template",
+        "temperature": 0.0,
+        "extra_server_args": [
+          "--no-webui",
+          "--parallel",
+          "1",
+          "--cache-type-k",
+          "q8_0",
+          "--cache-type-v",
+          "q8_0",
+          "--load-mode",
+          "none",
+          "-b",
+          "256",
+          "-ub",
+          "256"
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "api_key": "(ephemeral; redacted from evidence)"
+      }
+    },
+    "sustained_concurrency": {
+      "clients": 2,
+      "server_slots": 2,
+      "max_tokens_per_request": 64,
+      "sustain_seconds": 60.0,
+      "requests_completed": 6,
+      "tokens_generated": 384,
+      "wall_seconds": 74.049,
+      "aggregate_tokens_per_second": 5.186,
+      "resource": {
+        "samples": [
+          {
+            "t": 5796.02,
+            "rss_kib": 2991464,
+            "peak_rss_kib": 2991464
+          },
+          {
+            "t": 5798.02,
+            "rss_kib": 2997256,
+            "peak_rss_kib": 2997256
+          },
+          {
+            "t": 5800.02,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5802.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5804.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5806.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5808.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5810.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5812.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5814.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5816.03,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5818.04,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5820.04,
+            "rss_kib": 2997520,
+            "peak_rss_kib": 2997520
+          },
+          {
+            "t": 5822.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5824.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5826.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5828.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5830.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5832.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5834.04,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5836.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5838.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5840.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5842.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5844.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5846.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5848.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5850.05,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5852.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5854.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5856.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5858.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5860.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5862.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5864.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5866.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          },
+          {
+            "t": 5868.06,
+            "rss_kib": 3010188,
+            "peak_rss_kib": 3010188
+          }
+        ],
+        "rss_kib_min": 2991464,
+        "rss_kib_max": 3010188,
+        "vmhwm_kib": 3010188,
+        "loadavg_last": [
+          1.68,
+          1.39,
+          0.94
+        ]
+      },
+      "server_identity": {
+        "engine_kind": "llamacpp",
+        "server_mode": "spawned-llama-server",
+        "server_version": "version: 1.1.0-dev (build 1, commit 1f1e6cb)",
+        "server_bin": "/home/z/my-project/vendor/llama.cpp/build/bin/llama-server",
+        "base_url": null,
+        "host": "127.0.0.1",
+        "port": 33581,
+        "threads": 2,
+        "context_window_tokens": 1536,
+        "template_mode": "gguf-embedded-chat-template",
+        "temperature": 0.0,
+        "extra_server_args": [
+          "--no-webui",
+          "--parallel",
+          "1",
+          "--cache-type-k",
+          "q8_0",
+          "--cache-type-v",
+          "q8_0",
+          "--load-mode",
+          "none",
+          "-b",
+          "256",
+          "-ub",
+          "256",
+          "--parallel",
+          "2"
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "api_key": "(ephemeral; redacted from evidence)"
+      }
+    }
+  },
+  "completed_at": "2026-12-01T02:00:31.287493+00:00"
+}

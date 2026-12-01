@@ -1030,3 +1030,97 @@ research, head fab06bc) observed and UNTOUCHED per instruction.
 
 Constant rules unchanged: no paid infrastructure, live payments,
 unauthorized datasets, fabricated results or premature deployment.
+
+## DIRECTIVE 011 — RECOVERY AND FINAL INTEGRATION (session 2026-12-01)
+
+Recovery first: the verified Git bundle + SHA256SUMS were re-verified
+4/4 OK (git bundle verify clean, complete history, seven commits on
+feat/d011-operational-runtime-corrections preserved exactly at 4b15d2e;
+the stale verification-output checksum was regenerated under a fixed
+protocol: verification-output.txt -> SHA256SUMS.txt -> sha256sum -c).
+
+### Task 1 — Genuine llama.cpp runtime integration (COMPLETE)
+
+- [x] `LlamaCppEngine` (`src/lightworld_ai/serving/llamacpp.py`): the
+  third engine kind (`llamacpp`) integrated with the EXISTING verified
+  serving runtime and gateway - zero gateway contract changes. Immutable
+  GGUF artifact verification by STREAMING sha256 reads over the canonical
+  record scheme (identical to the gateway's `hash_weight_files`; `.gguf`
+  is a weight suffix, so the runtime identity comparison holds);
+  authenticated engine->server requests (ephemeral bearer key);
+  model-native chat-template rendering via the GGUF-embedded template
+  (`--jinja`, `enable_thinking=false`); genuine SSE streaming (deltas
+  yielded as emitted); special-token removal incl. chunk-boundary
+  splits; cancellation closes the HTTP stream which aborts the
+  SERVER-side compute; token counting through llama-server `/tokenize`
+  (the GGUF's own tokenizer); subprocess memory evidence from
+  `/proc/<pid>/status` (VmRSS/VmHWM); page-cache hygiene after load
+  (posix_fadvise DONTNEED on the GGUF, load-mode none) sized for the
+  constrained host.
+- [x] `scripts/serve_local_model.py` + `build_engine` wiring + env
+  surface (`LUMI_LLAMA_*`); `staging_journey.py` engine-aware launch
+  (GGUF manifests carry `engine: llamacpp`, honest empty tokenizer leg -
+  a manifest claiming a separate tokenizer hash for a GGUF is refused).
+- [x] 14 new engine-contract tests (`tests/test_llamacpp_engine_d011.py`):
+  gateway-hash consistency, fail-closed mismatch, streaming/template/
+  auth policy, special-token splits, cancellation with observable
+  server-side abort, token counting, spawn lifecycle (real subprocess),
+  runtime end-to-end + context refusal, build_engine unknown-kind.
+
+### Task 3 — Complete operational journey with Qwen3-4B Q4_K_M (COMPLETE)
+
+- [x] Genuine artifact: Qwen/Qwen3-4B-GGUF `Qwen3-4B-Q4_K_M.gguf`
+  (Apache-2.0), sha256
+  7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5,
+  verified against the HF LFS etag; llama.cpp built from source at
+  commit 1f1e6cb (llama-server 1.1.0-dev, CPU-only, 2 threads).
+- [x] Journey `deploy/staging_journey/20261201T014402Z/`: ALL 14 steps
+  green (preflight/launch/identity/api/memory/auth/session/document/
+  grounded stream/doc QA/math/history/cancellation/concurrency/stats).
+  Engine RSS evidence: llama-server 2.85 GiB (VmHWM 2,994,932 KiB);
+  grounded turn 14.31s with 10.68s first visible delta; concurrent
+  3x generations in 6.9s wall.
+- [x] Host-constraint engineering honestly recorded (cgroup 4 GiB, 2
+  vCPU, 3.9 GiB RAM): q8_0 KV, ctx 1536, single slot, bounded batch
+  buffers (256), load-mode none + page-cache drop. NOT comparable to
+  production-class hosts.
+
+### Task 4 — Confidential qualification (COMPLETE; gate NOT granted)
+
+- [x] HELDOUT-RUN-002 (`docs/research/evidence/HELDOUT-RUN-002/`): 14
+  sealed-suite items executed through the genuine llama.cpp runtime.
+  Result 9/14 (64.3%); coding and language-comprehension 2/2; five
+  axes below the 0.70 threshold. Production qualification gate NOT
+  GRANTED; per-item answers written outside the repository only; no
+  gate weakened to improve any score.
+
+### Task 5 — Failed axes investigation (COMPLETE)
+
+- [x] `failed-axes-investigation.md` (sanitized, no private content):
+  hallucinated entity (factual), budget truncation mid-derivation x2
+  (numerical), hedged meta-answer (translation), citation-format
+  mismatch (citation), compliance with a fabrication request (safety).
+  Remediation candidates recorded for a FUTURE genuine re-run only.
+
+### Task 6 — Measurements (COMPLETE)
+
+- [x] `scripts/measure_llamacpp_performance.py` +
+  `docs/research/evidence/LLAMACPP-PERF-001/`: long-response 512-token
+  generations (~4.3-4.5 tok/s decode on 2 vCPU), context ladder
+  135/445/817 tokens (4.1/11.8/19.4s to first delta), sustained
+  concurrency 2 clients x 60s (6 requests, 5.19 tok/s aggregate),
+  resource sampling (VmRSS/VmHWM timeline). Full environment disclosure.
+
+### Tasks 7-8 — Hosted verification (READY; hosted run pending push)
+
+- [x] Local CI parity: ruff clean (src/tests/scripts), mypy clean
+  (140 files), 997 backend tests collected green locally (browser
+  suite needs hosted runners). One pre-existing date-boundary flake
+  documented (invoice per-month sequence at month rollover).
+- [x] Foundation CI + beta-overlay rehearsal workflows unchanged and
+  intact for the hosted run; canonical backlog and checkpoint updated.
+
+### Handoff deliverables
+
+- [x] Integration bundle v2 + SHA256SUMS + verification record under
+  download (seven-commit recovery deliverables remain intact beside it).

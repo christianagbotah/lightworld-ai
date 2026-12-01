@@ -1033,3 +1033,51 @@ suites - verified before session start).
 
 No paid infrastructure, live payments, unauthorized datasets,
 fabricated results or premature deployment - unchanged.
+
+## CHECKPOINT — DIRECTIVE 011 recovery + final integration (2026-12-01)
+
+Session state: recovered from the verified bundle (rev-list 68d0dac..4b15d2e
+= exactly seven commits; fsck clean), then executed the integration tasks on
+a NEW branch on top (feat/d011-llamacpp-integration); the seven-commit
+branch feat/d011-operational-runtime-corrections is preserved untouched at
+4b15d2e for ChatGPT's authenticated push.
+
+Genuine results this session (no fabricated numbers; environment: 2 vCPU,
+3.9 GiB RAM, 4 GiB cgroup rehearsal sandbox):
+
+* Genuine llama.cpp runtime INTEGRATED as the third engine kind and
+  served through the unchanged verified gateway contract: streaming
+  GGUF hash verification (identical record set to the gateway's own
+  recomputation), authenticated streaming, GGUF-embedded chat template
+  with thinking disabled, special-token-stripped genuine token
+  streaming, cancellation that aborts server-side compute, real
+  /tokenize-based context management, /proc memory evidence.
+* Complete operational application journey with Qwen3-4B Q4_K_M
+  (Qwen/Qwen3-4B-GGUF, Apache-2.0, sha256 7485fe6f...34fdf5): ALL 14
+  steps green; evidence deploy/staging_journey/20261201T014402Z.
+* Confidential held-out qualification HELDOUT-RUN-002 executed through
+  the genuine runtime: 9/14; production qualification gate NOT granted
+  (factual-accuracy, numerical-reasoning, translation,
+  citation-fidelity, safety below 0.70). Answers stay outside the
+  repository; nothing was re-scored or tuned after the fact.
+* Every failed axis investigated (sanitized report: hallucination,
+  budget truncation x2, hedged meta-answer, citation-format mismatch,
+  fabrication-request compliance). Remediation candidates recorded for
+  a future genuine re-run ONLY.
+* Performance measurements recorded with full host disclosure:
+  ~4.3-4.5 tok/s decode (512-token responses), prefill ladder
+  4.1/11.8/19.4s at 135/445/817 tokens, sustained 2-client
+  concurrency 5.19 tok/s aggregate, llama-server RSS 2.85 GiB peak.
+* Local verification: ruff clean, mypy clean (140 files), 997 backend
+  tests green locally (browser suite requires hosted runners).
+  One pre-existing date-boundary flake documented (monthly invoice
+  sequence at month rollover) - unrelated to the integration.
+
+Next steps (ChatGPT side): push feat/d011-operational-runtime-corrections
+(seven commits) and feat/d011-llamacpp-integration (this session) from the
+bundles; require hosted Foundation CI green + the beta-overlay-rehearsal
+workflow green before merge; hosted CI runs the full browser suite.
+PR #26 (LUMI-CPU-OPTIM-001, ac55137) remains untouched - never modified,
+never duplicated. Deployment gates unchanged: no paid infrastructure, no
+live payments, no unauthorized datasets, no shared-VPS model deployment,
+no premature deployment.
