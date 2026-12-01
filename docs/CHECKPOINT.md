@@ -1231,3 +1231,21 @@ beta resource checks use the complete overlay, restore verifies a disposable
 document proof file, SQL restore fails on errors, teardown runs on failure.
 Mandatory CI floors raised to 15 PostgreSQL and 13 browser cases. Hosted
 execution and independent qualification remain pending; no VPS deployment.
+
+### D012 hosted verification and mathematical result
+Exact integration head 72135a3: Foundation CI PR 46709907853 passed
+1106 SQLite (8 skipped), 29 genuine AI, 15 PostgreSQL, 13 browser, 43
+research test executions; staging 46709895057 passed. Beta rehearsal
+46709895105 reached HTTPS, fresh migrations, resource limits and
+unpublished ports, but stopped at uninvited registration HTTP 422.
+Fixture used .invalid email domains rejected by EmailStr; replaced
+fixture domains with example.com (the existing unit fixture convention),
+paced requests to the real proxy limit, preserved refusal expectations.
+Renewed hosted verification required. LUMI-MATH-001 executed in
+46709895103: 4/24 direct and assisted, 6/6 vs 0/6 honest missing-info
+refusal, 3 wrong verified arithmetic results; frozen and independent
+gates failed. Independently recomputed all raw tool outcomes, hashes,
+and scores; preserve evidence under docs/research/evidence/LUMI-MATH-001.
+No retuning or production qualification. Next math improvement requires
+a new preregistered suite with explicit input roles, separate refusal
+evaluation, and no per-case oracle skeleton in a deployable verifier.

@@ -154,12 +154,14 @@ jobs:
         run: |
           export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
           BASE="https://localhost"
+          curl() { sleep 2.1; command curl "$@"; }
           # 1. Registration is INVITATION-ONLY under the enforced gate.
           CODE=$(curl -s -o /tmp/reg.json -w '%{http_code}' -k \
             -X POST "$BASE/api/v1/auth/register" \
             -H 'Content-Type: application/json' \
-            -d '{"email":"stranger@beta.invalid","password":"Stranger-011!x","display_name":"Stranger"}')
+            -d '{"email":"stranger@example.com","password":"Stranger-011!x","display_name":"Stranger"}')
           echo "uninvited registration: ${CODE}"
+          if [ "$CODE" != "403" ]; then python3 -c 'import json; r=json.load(open("/tmp/reg.json")); print("registration response fields:", sorted(r)); print("validation locations:", [x.get("loc") for x in r.get("detail", []) if isinstance(x,dict)] if isinstance(r.get("detail"),list) else [])'; fi
           grep -q "invitation-only" /tmp/reg.json
           test "$CODE" = "403"
 
@@ -167,14 +169,15 @@ jobs:
           echo "Rehearsal-Admin-011!" | docker compose -p "$PROJECT" \
             -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
             run --rm -T api python scripts/provision_platform_admin.py \
-            --email ops@beta-rehearsal.invalid
+            --email ops-beta-rehearsal@example.com
 
           # 3. Admin login (login is exempt from the gate).
           ADMIN_TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
             -H 'Content-Type: application/json' \
-            -d '{"email":"ops@beta-rehearsal.invalid","password":"Rehearsal-Admin-011!"}' \
+            -d '{"email":"ops-beta-rehearsal@example.com","password":"Rehearsal-Admin-011!"}' \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
           test -n "${ADMIN_TOKEN}"
+          echo "::add-mask::${ADMIN_TOKEN}"
 
           # 4. The admin mints one invitation.
           INVITE=$(curl -fsS -k -X POST "$BASE/api/v1/commercial/beta/invites" \
@@ -185,17 +188,18 @@ jobs:
           INVITE_ID=$(echo "${INVITE}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
           echo "invite minted: ${INVITE_ID}"
           test -n "${INVITE_CODE}"
+          echo "::add-mask::${INVITE_CODE}"
 
           # 5. Invited registration succeeds; login issues a token.
           CODE=$(curl -s -o /tmp/reg2.json -w '%{http_code}' -k \
             -X POST "$BASE/api/v1/auth/register" \
             -H 'Content-Type: application/json' \
-            -d "{\"email\":\"participant@beta.invalid\",\"password\":\"Participant-011!x\",\"display_name\":\"Participant\",\"beta_invite_code\":\"${INVITE_CODE}\"}")
+            -d "{\"email\":\"participant@example.com\",\"password\":\"Participant-011!x\",\"display_name\":\"Participant\",\"beta_invite_code\":\"${INVITE_CODE}\"}")
           echo "invited registration: ${CODE}"
           test "$CODE" = "201"
           TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
             -H 'Content-Type: application/json' \
-            -d '{"email":"participant@beta.invalid","password":"Participant-011!x"}' \
+            -d '{"email":"participant@example.com","password":"Participant-011!x"}' \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 
           # 6. WITHOUT redemption the gate refuses every product path.
@@ -301,7 +305,7 @@ jobs:
           BASE="https://localhost"
           TOKEN=$(curl -fsS -k -X POST "$BASE/api/v1/auth/login" \
             -H 'Content-Type: application/json' \
-            -d '{"email":"participant@beta.invalid","password":"Participant-011!x"}' \
+            -d '{"email":"participant@example.com","password":"Participant-011!x"}' \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
           CODE=$(curl -s -o /tmp/post-restore.json -w '%{http_code}' -k \
             "$BASE/api/v1/sessions" -H "Authorization: Bearer ${TOKEN}")
