@@ -131,12 +131,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.media_provider_registry = MediaProviderRegistry()
     app.state.documents_storage_root = Path(settings.documents_storage_root)
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(settings.cors_origin_list),
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
-    )
+    # DIRECTIVE 012 CORS correction: CORSMiddleware must be the OUTERMOST
+    # middleware. Starlette runs middleware in reverse registration order,
+    # so middleware registered LATER wraps everything registered EARLIER.
+    # Registering CORS here (first) used to put the rate limiter and the
+    # beta admission gate OUTSIDE the CORS layer, which meant:
+    #   * cross-origin OPTIONS preflights hit the global rate limiter and
+    #     could be answered 429 WITHOUT CORS headers (opaque browser
+    #     failures instead of a legible refusal);
+    #   * 429 and beta-gate refusals left the API with no CORS headers at
+    #     all, so browser clients could not even read the error body.
+    # The registration now happens LAST (see the beta-gate block below) so
+    # CORS wraps every response, including refusals from inner middleware.
+    # Credentials stay explicitly disabled: origins are an explicit list
+    # (no wildcard), bearer tokens ride the Authorization header, and
+    # credentialed wildcard CORS is a browser-security anti-pattern.
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -182,6 +191,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.middleware("http")(
             beta_access_dispatch(settings, session_factory)
         )
+
+    # DIRECTIVE 012 CORS correction (continued): registered LAST so the
+    # CORS layer is OUTERMOST and every response - including rate-limit
+    # 429s and beta-gate refusals - carries the correct CORS headers, and
+    # preflight OPTIONS never reaches the inner middleware stack.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origin_list),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
