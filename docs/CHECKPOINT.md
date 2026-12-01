@@ -984,3 +984,10 @@ on untouched capability cases, and measured inference cost.
 
 ### Independent research: LUMI-CPU-OPTIM-001 completed
 Run 46463724166 at fab06bc succeeded: Qwen3-4B publisher Q4_K_M, 21/24 exact (87.5%), mean 1.631s generation, 1.423s first visible content, 4.446 GiB peak server RSS, 13.645 tokens/s mean decoding. Nine plain probes and benchmark prompt tokenization matched; protected endpoints required authentication. Evidence, scripts and SHA256SUMS preserved. Not a controlled precision-only comparison or production qualification. No shared VPS deployment.
+
+### Independent research: LUMI-ADAPT-002 preregistered
+Two-seed original synthetic multitask LoRA experiment on pinned Qwen3-0.6B,
+48/16/24 rows, 96 fixed steps per seed. Grounding, arithmetic, source selection
+and explicit integrity classification; pre/post legacy public benchmark and
+per-case forgetting checks. No confidential evaluation contents used, no
+production qualification, no paid GPU. Actual results pending hosted execution.
