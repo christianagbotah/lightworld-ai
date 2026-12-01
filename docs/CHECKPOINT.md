@@ -1081,3 +1081,34 @@ PR #26 (LUMI-CPU-OPTIM-001, ac55137) remains untouched - never modified,
 never duplicated. Deployment gates unchanged: no paid infrastructure, no
 live payments, no unauthorized datasets, no shared-VPS model deployment,
 no premature deployment.
+
+### Independent research: LUMI-CPU-OPTIM-001 completed
+Run 46463724166 at fab06bc succeeded: Qwen3-4B publisher Q4_K_M, 21/24 exact (87.5%), mean 1.631s generation, 1.423s first visible content, 4.446 GiB peak server RSS, 13.645 tokens/s mean decoding. Nine plain probes and benchmark prompt tokenization matched; protected endpoints required authentication. Evidence, scripts and SHA256SUMS preserved. Not a controlled precision-only comparison or production qualification. No shared VPS deployment.
+
+### Independent research: LUMI-ADAPT-002 preregistered
+Two-seed original synthetic multitask LoRA experiment on pinned Qwen3-0.6B,
+48/16/24 rows, 96 fixed steps per seed. Grounding, arithmetic, source selection
+and explicit integrity classification; pre/post legacy public benchmark and
+per-case forgetting checks. No confidential evaluation contents used, no
+production qualification, no paid GPU. Actual results pending hosted execution.
+
+### Independent research: LUMI-ADAPT-002 first verified result
+Seed 20261202 hosted execution succeeded (96 steps, 112 changed tensors).
+Synthetic strict accuracy 11/24 -> 13/24; prior public benchmark 5/24 ->
+7/24, no lost correct IDs. Validation loss worsened 1.25604 -> 2.37142,
+so the fixed two-seed favorable-signal gate cannot pass. Numerical and
+grounded-answer weaknesses persist. Raw evidence and diagnostics preserved;
+seed 20261201 pending. No model promotion, no deployment. Main dd3488c
+post-merge Foundation CI 46573948288 and rehearsal 46573948382 passed.
+
+### LUMI-ADAPT-002 final verification
+Both seeds completed successfully in hosted workflow 46574180217. Seed 20261201 new 11/24 -> 11/24, legacy 5/24 -> 10/24; validation loss 1.25604 -> 2.63470. Two-seed preregistered acceptance gate failed; preserved both raw results and verification. No qualification or deployment.
+
+### LUMI-TOOL-001 final result
+Run 46578729404 passed execution. Direct 8/24 strict exact; assisted 19/24,
+answerable 0/16 -> 11/16, missing 8/8 in both. Four assisted answerable
+refusals and one wrong verified calculation (discount added). Pre-registered
+gate FAILED. Evidence independently recomputed and preserved in PR #28.
+Next: semantic operation verification on a new preregistered suite, not
+retuning the frozen benchmark. Main 06485a4 post-merge CI and rehearsal
+passed. Runtime recovery bundle remains blocking.
