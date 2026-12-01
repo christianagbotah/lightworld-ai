@@ -991,3 +991,12 @@ Two-seed original synthetic multitask LoRA experiment on pinned Qwen3-0.6B,
 and explicit integrity classification; pre/post legacy public benchmark and
 per-case forgetting checks. No confidential evaluation contents used, no
 production qualification, no paid GPU. Actual results pending hosted execution.
+
+### Independent research: LUMI-ADAPT-002 first verified result
+Seed 20261202 hosted execution succeeded (96 steps, 112 changed tensors).
+Synthetic strict accuracy 11/24 -> 13/24; prior public benchmark 5/24 ->
+7/24, no lost correct IDs. Validation loss worsened 1.25604 -> 2.37142,
+so the fixed two-seed favorable-signal gate cannot pass. Numerical and
+grounded-answer weaknesses persist. Raw evidence and diagnostics preserved;
+seed 20261201 pending. No model promotion, no deployment. Main dd3488c
+post-merge Foundation CI 46573948288 and rehearsal 46573948382 passed.
