@@ -95,11 +95,15 @@ export function WorkspacesPanel({ token, onOpenWorkspace }: WorkspacesPanelProps
             </div>
           )}
           {selected.availability === 'partial' && (
-            <p className="text-xs leading-relaxed text-muted">
-              Backend API only — workspace UI not yet built. The endpoints
-              exist and are served; this workspace has no interactive surface
-              yet.
-            </p>
+            <div>
+              <Button size="sm" variant="primary" onClick={() => onOpenWorkspace(selected.id)}>
+                Open {selected.name}
+              </Button>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                The interactive workspace opens for the implemented capabilities. The
+                model-dependent parts remain honestly unavailable with their reasons shown inside.
+              </p>
+            </div>
           )}
           {selected.availability === 'unavailable' && (
             <p className="text-[11px] italic leading-relaxed text-muted">

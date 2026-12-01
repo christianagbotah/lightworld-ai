@@ -32,7 +32,7 @@ they build on the fail-closed permission contract already enforced by
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from itertools import combinations, pairwise
 
@@ -513,6 +513,7 @@ class RetrievalEvidence:
     conflicts: list[EvidenceConflict]
     rerank_applied: bool
     candidate_count: int
+    injection_findings: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -534,6 +535,14 @@ class RetrievalEvidence:
             ],
             "rerank_applied": self.rerank_applied,
             "candidate_count": self.candidate_count,
+            # DIRECTIVE 012 Task 5: retrieved content is UNTRUSTED input.
+            # Injection findings are surfaced with the evidence so no
+            # downstream surface can silently launder an injected
+            # instruction into a research report or an answer.
+            "injection_findings": list(self.injection_findings),
+            "injection_flagged_sources": sorted(
+                {finding["source_id"] for finding in self.injection_findings}
+            ),
         }
 
 
@@ -564,6 +573,13 @@ async def retrieve_with_evidence(
         chunks = rerank(query, chunks)
     provenance = build_provenance(chunks)
     conflicts = detect_conflicts(chunks)
+    # DIRECTIVE 012 Task 5: evidence-grounded retrieval screens the
+    # retrieved chunks for prompt-injection payloads (same detector as
+    # document processing). Findings are advisory metadata attached to
+    # the evidence - recorded and reported, never silently laundered.
+    from lightworld_ai.lumiguard import screen_retrieved_content
+
+    screening = screen_retrieved_content(chunks)
     return RetrievalEvidence(
         query=query,
         chunks=chunks,
@@ -571,6 +587,7 @@ async def retrieve_with_evidence(
         conflicts=conflicts,
         rerank_applied=bool(rerank_enabled and chunks),
         candidate_count=candidate_count,
+        injection_findings=list(screening.flagged),
     )
 
 

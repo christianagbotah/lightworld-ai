@@ -34,6 +34,10 @@ from lightworld_ai.api import (
     routes_workspaces,
 )
 from lightworld_ai.api.deps import FailureThrottle, client_ip
+from lightworld_ai.billing.beta_access import (
+    ENFORCEMENT_ENFORCED,
+    beta_access_dispatch,
+)
 from lightworld_ai.billing.providers import build_payment_provider
 from lightworld_ai.config import Settings, get_settings
 from lightworld_ai.db import create_engine_from_url, create_session_factory
@@ -127,18 +131,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.media_provider_registry = MediaProviderRegistry()
     app.state.documents_storage_root = Path(settings.documents_storage_root)
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(settings.cors_origin_list),
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
-    )
+    # DIRECTIVE 012 CORS correction: CORSMiddleware must be the OUTERMOST
+    # middleware. Starlette runs middleware in reverse registration order,
+    # so middleware registered LATER wraps everything registered EARLIER.
+    # Registering CORS here (first) used to put the rate limiter and the
+    # beta admission gate OUTSIDE the CORS layer, which meant:
+    #   * cross-origin OPTIONS preflights hit the global rate limiter and
+    #     could be answered 429 WITHOUT CORS headers (opaque browser
+    #     failures instead of a legible refusal);
+    #   * 429 and beta-gate refusals left the API with no CORS headers at
+    #     all, so browser clients could not even read the error body.
+    # The registration now happens LAST (see the beta-gate block below) so
+    # CORS wraps every response, including refusals from inner middleware.
+    # Credentials stay explicitly disabled: origins are an explicit list
+    # (no wildcard), bearer tokens ride the Authorization header, and
+    # credentialed wildcard CORS is a browser-security anti-pattern.
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
         request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
         request.state.request_id = request_id
-
         # DIRECTIVE 006 Task 6: global per-IP rate limiting (defence in
         # depth behind the per-user chat limiter and the login/recovery
         # throttles). Health/readiness probes are exempt so orchestrators
@@ -166,6 +178,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Request-Id"] = request_id
         return response
+
+    # DIRECTIVE 011 Task 5: APPLICATION-LEVEL controlled-beta admission
+    # enforcement. An invitation, a redemption and a consent record are
+    # FORMS - they never equal access control. When the operator enables
+    # LIGHTWORLD_BETA_ACCESS_ENFORCEMENT=enforced, every authenticated
+    # /api/v1 request (except health/ready, login and the beta
+    # self-service surface) is admitted ONLY with an ACTIVE beta
+    # participation. Registration becomes invitation-only. Off by
+    # default; enabling it does NOT authorize any deployment.
+    if settings.beta_access_enforcement == ENFORCEMENT_ENFORCED:
+        app.middleware("http")(
+            beta_access_dispatch(settings, session_factory)
+        )
+
+    # DIRECTIVE 012 CORS correction (continued): registered LAST so the
+    # CORS layer is OUTERMOST and every response - including rate-limit
+    # 429s and beta-gate refusals - carries the correct CORS headers, and
+    # preflight OPTIONS never reaches the inner middleware stack.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origin_list),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:

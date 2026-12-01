@@ -33,5 +33,19 @@ environment. It complements (never replaces) the staging rehearsal in
 6. **Capacity gate** - `RESOURCE_BUDGETS.md` must be signed off with
    measured numbers before any deployment; the shared VPS is excluded
    until its model-serving capacity is actually measured.
+7. **Application-level admission enforcement** - implemented (DIRECTIVE
+   011 Task 5): the overlay sets `LIGHTWORLD_BETA_ACCESS_ENFORCEMENT=
+   enforced`, mounting the admission middleware (every authenticated
+   `/api/v1` request requires an ACTIVE beta participation;
+   registration is invitation-only; platform admins administer the
+   program). The isolated beta-overlay rehearsal
+   (`.github/workflows/beta-rehearsal.yml`) executes the full admission
+   journey over TLS, migrations, connectivity, resource limits and the
+   backup/restore drill on every push - with DISPOSABLE rehearsal-only
+   certificates, never operator certificates.
 
-**Blocking:** no signed host capacity review, access-control verification, model-serving configuration or complete beta-overlay rehearsal yet. Not a deploy authorization.
+**Blocking:** no signed host capacity review and no reviewed model-serving
+configuration yet. The admission gate, its rehearsal and the restore drill
+are implemented and executed in CI; the shared VPS remains excluded until
+the capacity review exists with measured numbers. Not a deploy
+authorization.

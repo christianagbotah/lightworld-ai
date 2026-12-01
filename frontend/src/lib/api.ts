@@ -12,6 +12,30 @@ import type {
   AdminBillingSummary,
   AdminTransactionRecord,
   CapabilitySurface,
+  CodeFileContent,
+  CodeFileHistory,
+  CodeFileSummary,
+  CodeProject,
+  CollectedResearchSource,
+  CreateReportResponse,
+  DiffPreview,
+  DiscoveryResponse,
+  DocumentCompareResponse,
+  DocumentQaResponse,
+  DocumentRecord,
+  DocumentSpreadsheetResponse,
+  DocumentStructuredResponse,
+  DocumentSummaryResponse,
+  EvidenceCompareResult,
+  FeedbackRecord,
+  FeedbackSubmissionInput,
+  LanguageDetection,
+  ResearchClaimInput,
+  ResearchReportSectionInput,
+  ResearchSession,
+  ResearchSourceRecordInput,
+  ReportExportResponse,
+  StaticChecksResult,
   UploadedDocument,
   HealthResponse,
   LoginResponse,
@@ -82,7 +106,7 @@ export function describeError(error: unknown): string {
 }
 
 interface JsonRequestInit {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   token?: string | null;
   body?: unknown;
 }
@@ -245,6 +269,7 @@ export async function openChatStream(
   message: string,
   signal?: AbortSignal,
   attachmentKinds?: string[],
+  attachmentDocumentIds?: string[],
 ): Promise<Response> {
   let response: Response;
   try {
@@ -260,6 +285,12 @@ export async function openChatStream(
         message,
         ...(attachmentKinds !== undefined && attachmentKinds.length > 0
           ? { attachment_kinds: attachmentKinds }
+          : {}),
+        // DIRECTIVE 009 Task 4 / DIRECTIVE 011 Task 6: real document ids
+        // resolve against the tenant's own library; the backend derives the
+        // verified evidence context from the documents themselves.
+        ...(attachmentDocumentIds !== undefined && attachmentDocumentIds.length > 0
+          ? { attachment_document_ids: attachmentDocumentIds }
           : {}),
       }),
       signal,
@@ -358,4 +389,185 @@ export function fetchAdminBillingTransactions(token: string): Promise<AdminTrans
 
 export function listWorkspaces(token: string): Promise<WorkspaceDescriptor[]> {
   return requestJson<WorkspaceDescriptor[]>('/workspaces', { token });
+}
+
+/* ---------- DIRECTIVE 011 Task 6: document library + analysis ---------- */
+
+/** The tenant's full document library (tenant-isolated on every query). */
+export function listDocuments(token: string): Promise<DocumentRecord[]> {
+  return requestJson<DocumentRecord[]>('/documents', { token });
+}
+
+/** Deterministic extractive summary over the parsed document text. */
+export function summarizeDocument(token: string, documentId: string): Promise<DocumentSummaryResponse> {
+  return requestJson<DocumentSummaryResponse>(`/documents/${encodeURIComponent(documentId)}/summary`, {
+    method: 'POST',
+    token,
+  });
+}
+
+/** Structured data analysis (CSV/XLSX; other kinds refuse honestly with 409). */
+export function fetchDocumentStructured(token: string, documentId: string): Promise<DocumentStructuredResponse> {
+  return requestJson<DocumentStructuredResponse>(`/documents/${encodeURIComponent(documentId)}/structured`, { token });
+}
+
+/** Spreadsheet calculation analysis (xlsx only; other kinds refuse with 409). */
+export function fetchDocumentSpreadsheet(token: string, documentId: string): Promise<DocumentSpreadsheetResponse> {
+  return requestJson<DocumentSpreadsheetResponse>(`/documents/${encodeURIComponent(documentId)}/spreadsheet`, { token });
+}
+
+/** Deterministic comparison against another document in the same tenant. */
+export function compareDocuments(token: string, documentId: string, otherDocumentId: string): Promise<DocumentCompareResponse> {
+  return requestJson<DocumentCompareResponse>(`/documents/${encodeURIComponent(documentId)}/compare`, {
+    method: 'POST',
+    token,
+    body: { other_document_id: otherDocumentId },
+  });
+}
+
+/** Document question answering; `model_qa.available` is the honest verdict. */
+export function askDocument(token: string, documentId: string, question: string): Promise<DocumentQaResponse> {
+  return requestJson<DocumentQaResponse>(`/documents/${encodeURIComponent(documentId)}/question`, {
+    method: 'POST',
+    token,
+    body: { question },
+  });
+}
+
+/* ---------- DIRECTIVE 011 Task 6: feedback + incident reporting ---------- */
+
+export function submitFeedback(token: string, input: FeedbackSubmissionInput): Promise<FeedbackRecord> {
+  return requestJson<FeedbackRecord>('/feedback', { method: 'POST', token, body: input });
+}
+
+/** The signed-in user's own submissions (newest first). */
+export function listMyFeedback(token: string): Promise<FeedbackRecord[]> {
+  return requestJson<FeedbackRecord[]>('/feedback', { token });
+}
+
+/* ---------- DIRECTIVE 011 Task 6: Lumi Code workspace ---------- */
+
+export function listCodeProjects(token: string): Promise<CodeProject[]> {
+  return requestJson<CodeProject[]>('/code/projects', { token });
+}
+
+export function createCodeProject(token: string, input: { name: string; description?: string }): Promise<CodeProject> {
+  return requestJson<CodeProject>('/code/projects', { method: 'POST', token, body: input });
+}
+
+export function listCodeFiles(token: string, projectId: string): Promise<CodeFileSummary[]> {
+  return requestJson<CodeFileSummary[]>(`/code/projects/${encodeURIComponent(projectId)}/files`, { token });
+}
+
+export function fetchCodeFileContent(token: string, projectId: string, path: string): Promise<CodeFileContent> {
+  return requestJson<CodeFileContent>(
+    `/code/projects/${encodeURIComponent(projectId)}/files/content?path=${encodeURIComponent(path)}`,
+    { token },
+  );
+}
+
+/** Creates or updates a file at `path` (PUT is write-through). */
+export function writeCodeFile(token: string, projectId: string, path: string, content: string, language?: string): Promise<CodeFileSummary> {
+  return requestJson<CodeFileSummary>(
+    `/code/projects/${encodeURIComponent(projectId)}/files?path=${encodeURIComponent(path)}`,
+    { method: 'PUT', token, body: language !== undefined && language.length > 0 ? { content, language } : { content } },
+  );
+}
+
+export function deleteCodeFile(token: string, projectId: string, path: string): Promise<{ status: string; path: string }> {
+  return requestJson<{ status: string; path: string }>(
+    `/code/projects/${encodeURIComponent(projectId)}/files?path=${encodeURIComponent(path)}`,
+    { method: 'DELETE', token },
+  );
+}
+
+export function fetchCodeFileHistory(token: string, projectId: string, path: string): Promise<CodeFileHistory> {
+  return requestJson<CodeFileHistory>(
+    `/code/projects/${encodeURIComponent(projectId)}/files/history?path=${encodeURIComponent(path)}`,
+    { token },
+  );
+}
+
+/** Deterministic static validation (parse-level; the source is never executed). */
+export function runCodeStaticChecks(token: string, projectId: string, path: string): Promise<StaticChecksResult> {
+  return requestJson<StaticChecksResult>(`/code/projects/${encodeURIComponent(projectId)}/static-checks`, {
+    method: 'POST',
+    token,
+    body: { path },
+  });
+}
+
+/** Unified diff preview of the file against a stored revision (or empty). */
+export function diffCodeFile(token: string, projectId: string, path: string, baseRevision: number | null): Promise<DiffPreview> {
+  return requestJson<DiffPreview>(
+    `/code/projects/${encodeURIComponent(projectId)}/files/diff?path=${encodeURIComponent(path)}`,
+    { method: 'POST', token, body: { base_revision: baseRevision } },
+  );
+}
+
+/** Standalone language detection on arbitrary text (bounded). */
+export function detectCodeLanguage(token: string, content: string, path: string): Promise<LanguageDetection> {
+  return requestJson<LanguageDetection>(`/code/detect-language?path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    body: { content },
+  });
+}
+
+/* ---------- DIRECTIVE 011 Task 6: Lumi Research workspace ---------- */
+
+export function listResearchSessions(token: string): Promise<ResearchSession[]> {
+  return requestJson<ResearchSession[]>('/research/sessions', { token });
+}
+
+export function createResearchSession(token: string, input: { title: string; topic?: string }): Promise<ResearchSession> {
+  return requestJson<ResearchSession>('/research/sessions', { method: 'POST', token, body: input });
+}
+
+/** Deterministic discovery over the approved registry; unavailable adapters
+ * refuse honestly and are returned in `unavailable_adapters`. */
+export function discoverResearchSources(token: string, sessionId: string, query: string, limit: number = 10): Promise<DiscoveryResponse> {
+  return requestJson<DiscoveryResponse>(`/research/sessions/${encodeURIComponent(sessionId)}/discover`, {
+    method: 'POST',
+    token,
+    body: { query, limit },
+  });
+}
+
+export function addResearchSource(token: string, sessionId: string, source: ResearchSourceRecordInput): Promise<{ source_id: string; title: string; credibility_tier: string; credibility_verified: boolean }> {
+  return requestJson(`/research/sessions/${encodeURIComponent(sessionId)}/sources`, {
+    method: 'POST',
+    token,
+    body: source,
+  });
+}
+
+/** The session's collected sources with credibility + freshness metadata. */
+export function listResearchSources(token: string, sessionId: string): Promise<{ session_id: string; sources: CollectedResearchSource[] }> {
+  return requestJson(`/research/sessions/${encodeURIComponent(sessionId)}/sources`, { token });
+}
+
+/** Deterministic evidence comparison with conflict detection. */
+export function compareResearchEvidence(token: string, sessionId: string, claims: ResearchClaimInput[]): Promise<EvidenceCompareResult> {
+  return requestJson<EvidenceCompareResult>(`/research/sessions/${encodeURIComponent(sessionId)}/evidence/compare`, {
+    method: 'POST',
+    token,
+    body: { claims },
+  });
+}
+
+/** Assemble a research report (operator text + deterministic inventory). */
+export function createResearchReport(token: string, sessionId: string, input: { title: string; sections: ResearchReportSectionInput[] }): Promise<CreateReportResponse> {
+  return requestJson<CreateReportResponse>(`/research/sessions/${encodeURIComponent(sessionId)}/reports`, {
+    method: 'POST',
+    token,
+    body: input,
+  });
+}
+
+/** Deterministic markdown export of an assembled report. */
+export function exportResearchReport(token: string, sessionId: string, reportId: string): Promise<ReportExportResponse> {
+  return requestJson<ReportExportResponse>(
+    `/research/sessions/${encodeURIComponent(sessionId)}/reports/${encodeURIComponent(reportId)}/export?format=markdown`,
+    { token },
+  );
 }

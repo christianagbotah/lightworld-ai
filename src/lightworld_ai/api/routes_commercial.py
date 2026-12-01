@@ -175,6 +175,7 @@ class ParticipationPublic(BaseModel):
     status: str
     consented_at: str
     left_at: str | None
+    revoked_at: str | None = None
 
     @classmethod
     def from_dict(cls, data: beta_program.ParticipationPublicDict) -> ParticipationPublic:
@@ -187,6 +188,7 @@ class ParticipationPublic(BaseModel):
             status=data["status"],
             consented_at=data["consented_at"],
             left_at=data["left_at"],
+            revoked_at=data.get("revoked_at"),
         )
 
 
@@ -471,6 +473,32 @@ async def list_participants(
         ParticipationPublic.from_dict(beta_program.as_participation_public(r))
         for r in rows
     ]
+
+
+@router.post(
+    "/beta/participants/{participation_id}/revoke",
+    response_model=ParticipationPublic,
+)
+async def revoke_participation(
+    participation_id: str,
+    user: AuthContext = Depends(require_platform_admin),
+    session: AsyncSession = Depends(get_db),
+) -> ParticipationPublic:
+    """DIRECTIVE 011 Task 5: revoke one participant's beta admission.
+
+    From the moment this commits, the application-level beta access gate
+    refuses the user (403, participation_state='revoked') - the gate is
+    enforced for every authenticated request, not for forms.
+    """
+    try:
+        participation = await beta_program.revoke_participation(
+            session, participation_id=participation_id, actor=user.email
+        )
+    except beta_program.BetaProgramError as exc:
+        raise _map_service_errors(exc) from exc
+    return ParticipationPublic.from_dict(
+        beta_program.as_participation_public(participation)
+    )
 
 
 # ------------------------------------------- refunds (DIRECTIVE 011 Task 1)

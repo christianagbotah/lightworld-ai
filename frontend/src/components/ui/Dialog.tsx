@@ -43,14 +43,26 @@ export function Dialog({ open, title, onClose, children, wide = false }: DialogP
     };
   }, [open]);
 
+  // Capture Escape before it reaches a drawer's native window listener.
+  // This also works when an asynchronous update removes the focused control
+  // and focus falls back to the document body. Only the top modal owns Escape.
+  useEffect(() => {
+    if (!open) return;
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (modals[modals.length - 1] !== panelRef.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', handleEscape, true);
+    return () => document.removeEventListener('keydown', handleEscape, true);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
     if (event.key === 'Tab') {
       const panel = panelRef.current;
       if (panel === null) return;

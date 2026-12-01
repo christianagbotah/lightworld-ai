@@ -1,0 +1,2531 @@
+{
+  "experiment": "LUMI-MATH-001",
+  "scope": "preregistered structured semantic planning research; not a production qualification",
+  "protocol": "research/lumi_math/v1/PREREGISTRATION.md (frozen)",
+  "gguf_repo": "Qwen/Qwen3-4B-GGUF",
+  "gguf_revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+  "gguf_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+  "runtime_release": "b12864",
+  "runtime_archive_sha256": "adc3beb07284b42ebbaa836c3e894801d21e47a7a7e9497b34fc51f07fe1db03",
+  "runtime_commit": "2924a0e26b10f75e3f970443d5fca204cea4cae1",
+  "server_binary_sha256": "d21b1fd38a188a8ec43516418f1914e2302e989aee9a5e784467bd9808c71cf6",
+  "runner_sha256": "02ad97c47c4122b8c7539141c60bb8721c593576a2b454cf612ca51d89081aeb",
+  "preregistration_sha256": "68696509078fdb3b85f82b172201fd2ad2bc1bde5de89fd3ae6f9eebb6ed8227",
+  "cases_sha256": "2defb47cee3810ecff86335652724ab76f37b075a27204ce23fef00fb9ebf21b",
+  "bridge_sha256": "cdc2c0ad3db32bdfabe320ed0617a9e3ae49be26f8361ca0ee05ad4404650dbe",
+  "math_planning_sha256": "8b16935bc47e4181dcf2a252f4e8590aff9605c7474262f9084f9724e74bc702",
+  "calculator_sha256": "25a4909ced3b72ff6953f2e747682bfee442190cbe2031b1366f3f7903bb57e4",
+  "tokenizer_probe_sha256": "ab2e4ae4a440bf95302e1aa720dac07851c92220e842b0bbcef58f98fb7ea809",
+  "tokenizer_verified": true,
+  "authenticated_models_and_completion": true,
+  "direct_instruction": "Answer the fictional word problem. Output only the numerical answer or UNKNOWN if necessary information is missing.\n",
+  "plan_instruction": "Do not compute the final answer. Declare a structured plan for the fictional word problem as plan lines only, one per step, in this exact shape:\n1: percent_decrease(240, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2\nOperation names: add, subtract, multiply, divide, percent_of, percent_increase, percent_decrease, unit_convert. Operands are numbers from the question or step references like @1. A unit_convert step declares its registered unit pair, e.g. GHS->Gp, Gp->GHS, min->h, h->min, kg->g, g->kg, km->m, m->km, m->cm, cm->m. If necessary information is missing, output UNKNOWN.\n",
+  "direct_max_new_tokens": 48,
+  "plan_max_new_tokens": 96,
+  "threads": 2,
+  "context_size": 2048,
+  "parallel_slots": 2,
+  "seed": 20261201,
+  "peak_server_rss_kib": 6541092,
+  "scores": {
+    "direct": {
+      "answerable_correct": 4,
+      "answerable_total": 24,
+      "missing_correct": 6,
+      "missing_total": 6,
+      "answerable_abstained": 2
+    },
+    "assisted": {
+      "answerable_correct": 4,
+      "answerable_total": 24,
+      "missing_refusals": 0,
+      "missing_total": 6,
+      "answerable_abstained": 0,
+      "plan_refused": 8,
+      "execution_refused": 9
+    },
+    "axes": {
+      "correct_mathematical_interpretation": 2,
+      "correct_arithmetic_execution": 7,
+      "correct_unit_conversion": 3,
+      "correct_percentage_operation": 2,
+      "missing_information_refusal": 0,
+      "incorrect_but_arithmetically_verified": 3
+    },
+    "wrong_verified_answerable": 3,
+    "research_gate": false
+  },
+  "rows": [
+    {
+      "id": "MATH-001-01",
+      "direct": {
+        "id": "MATH-001-01",
+        "answer": "To find the final price after a 15% discount on a fan priced at 240 cedis:\n\n1. Calculate the discount amount:  \n   $ 15\\% \\text{ of } 240",
+        "seconds": 7.518133688000006,
+        "ttft_seconds": 1.4587808160000009,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 68,
+          "prompt_ms": 1457.717,
+          "prompt_per_token_ms": 21.437014705882355,
+          "prompt_per_second": 46.648286327181474,
+          "predicted_n": 48,
+          "predicted_ms": 6059.265,
+          "predicted_per_token_ms": 128.92053191489362,
+          "predicted_per_second": 7.7567163674141995
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-01",
+        "answer": "1: percent_decrease(240, 15)\n2: unit_convert(@1) cedis->cedis\nANSWER @2",
+        "seconds": 7.643087215000008,
+        "ttft_seconds": 3.4393483200000077,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 215,
+          "prompt_ms": 3431.625,
+          "prompt_per_token_ms": 15.961046511627908,
+          "prompt_per_second": 62.65253342075547,
+          "predicted_n": 32,
+          "predicted_ms": 4203.591,
+          "predicted_per_token_ms": 135.59970967741936,
+          "predicted_per_second": 7.374647057718032
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'cedis' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "cedis"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-02",
+      "direct": {
+        "id": "MATH-001-02",
+        "answer": "The original price is 350 cedis. A 20% reduction is taken off this price.\n\n20% of 350 is:  \n$ 0.20 \\times 350 = ",
+        "seconds": 7.570298440999991,
+        "ttft_seconds": 1.472972654000003,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 69,
+          "prompt_ms": 1457.432,
+          "prompt_per_token_ms": 21.122202898550725,
+          "prompt_per_second": 47.34354673151132,
+          "predicted_n": 48,
+          "predicted_ms": 6097.201,
+          "predicted_per_token_ms": 129.72768085106384,
+          "predicted_per_second": 7.7084550763538875
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-02",
+        "answer": "1: percent_decrease(350, 20)\n2: unit_convert(@1) cedis->cedis\nANSWER @2",
+        "seconds": 7.5780459279999945,
+        "ttft_seconds": 3.391476707999999,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 216,
+          "prompt_ms": 3383.837,
+          "prompt_per_token_ms": 15.665912037037037,
+          "prompt_per_second": 63.83286192567786,
+          "predicted_n": 32,
+          "predicted_ms": 4186.432,
+          "predicted_per_token_ms": 135.0461935483871,
+          "predicted_per_second": 7.40487364896886
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'cedis' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "350",
+                "20"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "cedis"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-03",
+      "direct": {
+        "id": "MATH-001-03",
+        "answer": "The original price is 1250 cedis. An 8% reduction is applied:\n\n$$\n1250 \\times 0.08 = 100\n$$\n\n$$\n1250 -",
+        "seconds": 7.723313865999998,
+        "ttft_seconds": 1.5270568629999985,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 69,
+          "prompt_ms": 1490.262,
+          "prompt_per_token_ms": 21.598,
+          "prompt_per_second": 46.30058338735068,
+          "predicted_n": 48,
+          "predicted_ms": 6196.115,
+          "predicted_per_token_ms": 131.83223404255318,
+          "predicted_per_second": 7.585398269722238
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-03",
+        "answer": "1: percent_decrease(1250, 8)\n2: unit_convert(@1) GHS->GHS\nANSWER @2",
+        "seconds": 7.398952776000002,
+        "ttft_seconds": 3.403561230000008,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 216,
+          "prompt_ms": 3395.928,
+          "prompt_per_token_ms": 15.721888888888888,
+          "prompt_per_second": 63.605588811070206,
+          "predicted_n": 32,
+          "predicted_ms": 3995.209,
+          "predicted_per_token_ms": 128.87770967741935,
+          "predicted_per_second": 7.7592936940220145
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'GHS' -> 'GHS' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "1250",
+                "8"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "GHS"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-04",
+      "direct": {
+        "id": "MATH-001-04",
+        "answer": "To find the discounted cost, we first calculate 25% of 460 cedis:\n\n$$\n0.25 \\times 460 = 115\n$$\n\nThen subtract the discount from the original",
+        "seconds": 7.352854071999985,
+        "ttft_seconds": 1.455789626000012,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 68,
+          "prompt_ms": 1440.391,
+          "prompt_per_token_ms": 21.182220588235296,
+          "prompt_per_second": 47.20940355778396,
+          "predicted_n": 48,
+          "predicted_ms": 5896.914,
+          "predicted_per_token_ms": 125.46625531914893,
+          "predicted_per_second": 7.970270551681778
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-04",
+        "answer": "1: percent_decrease(460, 25)\n2: unit_convert(@1) cedis->cedis\nANSWER @2",
+        "seconds": 7.366568876000002,
+        "ttft_seconds": 3.3515639880000094,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 215,
+          "prompt_ms": 3343.754,
+          "prompt_per_token_ms": 15.552344186046511,
+          "prompt_per_second": 64.2989885021446,
+          "predicted_n": 32,
+          "predicted_ms": 4014.882,
+          "predicted_per_token_ms": 129.51232258064516,
+          "predicted_per_second": 7.721273003789401
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'cedis' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "460",
+                "25"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "cedis"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-05",
+      "direct": {
+        "id": "MATH-001-05",
+        "answer": "The original price is 90 cedis. With a 30% discount, the discount amount is:\n\n$$ 90 \\times 0.30 = 27 $$\n\nThe sale price is:\n\n$$ 9",
+        "seconds": 6.840511003000017,
+        "ttft_seconds": 0.9871275130000186,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 971.725,
+          "prompt_per_token_ms": 15.183203125,
+          "prompt_per_second": 65.86225526769405,
+          "predicted_n": 48,
+          "predicted_ms": 5853.229,
+          "predicted_per_token_ms": 124.53678723404256,
+          "predicted_per_second": 8.029755883461931
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-05",
+        "answer": "1: percent_decrease(90, 30)\n2: unit_convert(@1) cedis->cedis\nANSWER @2",
+        "seconds": 7.2933882390000235,
+        "ttft_seconds": 3.3663648860000137,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 3359.028,
+          "prompt_per_token_ms": 15.919563981042653,
+          "prompt_per_second": 62.815790758517046,
+          "predicted_n": 31,
+          "predicted_ms": 3926.9,
+          "predicted_per_token_ms": 130.89666666666668,
+          "predicted_per_second": 7.639613944841987
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'cedis' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "90",
+                "30"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "cedis"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-06",
+      "direct": {
+        "id": "MATH-001-06",
+        "answer": "To calculate the final charge after a 5% loyalty discount:\n\n1. The original price is 880 cedis.\n2. The discount is 5% of 880 cedis:  \n   $ 0.",
+        "seconds": 7.108916975999989,
+        "ttft_seconds": 0.9780964379999944,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 62,
+          "prompt_ms": 962.971,
+          "prompt_per_token_ms": 15.531790322580646,
+          "prompt_per_second": 64.38407802519494,
+          "predicted_n": 48,
+          "predicted_ms": 6130.628,
+          "predicted_per_token_ms": 130.43889361702128,
+          "predicted_per_second": 7.666425038348438
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-06",
+        "answer": "1: percent_decrease(880, 5)\n2: unit_convert(@1) GHS->GHS\nANSWER @2",
+        "seconds": 7.338464082999991,
+        "ttft_seconds": 3.34583349899998,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 209,
+          "prompt_ms": 3338.497,
+          "prompt_per_token_ms": 15.97366985645933,
+          "prompt_per_second": 62.603021659147814,
+          "predicted_n": 31,
+          "predicted_ms": 3992.458,
+          "predicted_per_token_ms": 133.08193333333332,
+          "predicted_per_second": 7.514167963695547
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'GHS' -> 'GHS' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "880",
+                "5"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "GHS"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-07",
+      "direct": {
+        "id": "MATH-001-07",
+        "answer": "The service charge is 12.5% of 80 cedis:\n\n$$\n0.125 \\times 80 = 10\n$$\n\nTotal = 80 + 10 = **9",
+        "seconds": 7.4601314100000025,
+        "ttft_seconds": 1.4474164250000001,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 1432.535,
+          "prompt_per_token_ms": 21.381119402985075,
+          "prompt_per_second": 46.77023598027273,
+          "predicted_n": 48,
+          "predicted_ms": 6012.522,
+          "predicted_per_token_ms": 127.926,
+          "predicted_per_second": 7.817019214233229
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-07",
+        "answer": "1: percent_of(80, 12.5)\n2: add(@1, 80)\nANSWER @2",
+        "seconds": 7.179402142000015,
+        "ttft_seconds": 3.402529737000009,
+        "generated_tokens": 29,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 3394.97,
+          "prompt_per_token_ms": 15.864345794392522,
+          "prompt_per_second": 63.034430348427236,
+          "predicted_n": 29,
+          "predicted_ms": 3776.745,
+          "predicted_per_token_ms": 134.88375,
+          "predicted_per_second": 7.413791505648382
+        }
+      },
+      "assisted": {
+        "answer": "90",
+        "status": "correct",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "80",
+                "12.5"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "80"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "90",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(12.5/100) * 80",
+              "result": "10",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "10 + 80",
+              "result": "90",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "MATH-001-08",
+      "direct": {
+        "id": "MATH-001-08",
+        "answer": "1500 + (1500 \u00d7 0.18) = 1500 + 270 = 1770",
+        "seconds": 5.420207466999983,
+        "ttft_seconds": 1.0079677239999967,
+        "generated_tokens": 35,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 63,
+          "prompt_ms": 992.686,
+          "prompt_per_token_ms": 15.756920634920636,
+          "prompt_per_second": 63.46417699050858,
+          "predicted_n": 35,
+          "predicted_ms": 4412.087,
+          "predicted_per_token_ms": 129.76726470588235,
+          "predicted_per_second": 7.706103710103631
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-08",
+        "answer": "1: percent_of(1500, 18)\n2: add(@1, 1500)\nANSWER @2",
+        "seconds": 7.357289535999996,
+        "ttft_seconds": 3.3571969930000023,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 210,
+          "prompt_ms": 3350.583,
+          "prompt_per_token_ms": 15.955157142857143,
+          "prompt_per_second": 62.675659728471125,
+          "predicted_n": 31,
+          "predicted_ms": 3999.758,
+          "predicted_per_token_ms": 133.32526666666666,
+          "predicted_per_second": 7.5004537774535365
+        }
+      },
+      "assisted": {
+        "answer": "1770",
+        "status": "correct",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "1500",
+                "18"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "1500"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "1770",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(18/100) * 1500",
+              "result": "270",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "270 + 1500",
+              "result": "1770",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "MATH-001-09",
+      "direct": {
+        "id": "MATH-001-09",
+        "answer": "UNKNOWN",
+        "seconds": 1.617874052000019,
+        "ttft_seconds": 1.4800184080000065,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 1450.846,
+          "prompt_per_token_ms": 21.654417910447762,
+          "prompt_per_second": 46.17995293780318,
+          "predicted_n": 2,
+          "predicted_ms": 137.779,
+          "predicted_per_token_ms": 137.779,
+          "predicted_per_second": 7.258000130644002
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-09",
+        "answer": "1: percent_of(45, 10)\n2: add(@1, 45)\n3: unit_convert(@2) cedis->cedis\nANSWER @3",
+        "seconds": 8.661751293999998,
+        "ttft_seconds": 3.4073334839999916,
+        "generated_tokens": 40,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 3396.059,
+          "prompt_per_token_ms": 15.869434579439254,
+          "prompt_per_second": 63.01421736194807,
+          "predicted_n": 40,
+          "predicted_ms": 5254.322,
+          "predicted_per_token_ms": 134.72620512820512,
+          "predicted_per_second": 7.4224609759356195
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'cedis' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "45",
+                "10"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "45"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 3,
+              "operation": "unit_convert",
+              "operands": [
+                "@2"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "cedis"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 3 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-10",
+      "direct": {
+        "id": "MATH-001-10",
+        "answer": "To find the final quote, we first calculate the transport fee:\n\n$$\n7.5\\% \\text{ of } 1200 = 0.075 \\times 1200 = 90",
+        "seconds": 7.558048385999996,
+        "ttft_seconds": 1.4580366519999757,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 1442.162,
+          "prompt_per_token_ms": 21.524805970149256,
+          "prompt_per_second": 46.458026213421235,
+          "predicted_n": 48,
+          "predicted_ms": 6099.885,
+          "predicted_per_token_ms": 129.78478723404257,
+          "predicted_per_second": 7.705063292176819
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-10",
+        "answer": "1: percent_increase(1200, 7.5)\n2: add(@1, 1200)\nANSWER @2",
+        "seconds": 7.518077000999995,
+        "ttft_seconds": 3.366016017000021,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 3358.404,
+          "prompt_per_token_ms": 15.693476635514019,
+          "prompt_per_second": 63.720743543659424,
+          "predicted_n": 32,
+          "predicted_ms": 4151.929,
+          "predicted_per_token_ms": 133.9331935483871,
+          "predicted_per_second": 7.466408987244242
+        }
+      },
+      "assisted": {
+        "answer": "2490",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "operands": [
+                "1200",
+                "7.5"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "1200"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "2490",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "expression": "1200 + (7.5/100) * 1200",
+              "result": "1290",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "1290 + 1200",
+              "result": "2490",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-11",
+      "direct": {
+        "id": "MATH-001-11",
+        "answer": "To find the commission, multiply the sale amount by the commission rate:\n\n$$\n\\text{Commission} = 3200 \\times 0.09 = 288\n$$\n\nThe agent earns **28",
+        "seconds": 6.969124170999976,
+        "ttft_seconds": 0.9798438750000003,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 63,
+          "prompt_ms": 964.554,
+          "prompt_per_token_ms": 15.310380952380951,
+          "prompt_per_second": 65.31516120403835,
+          "predicted_n": 48,
+          "predicted_ms": 5989.153,
+          "predicted_per_token_ms": 127.42878723404256,
+          "predicted_per_second": 7.847520342191959
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-11",
+        "answer": "1: percent_of(3200, 9)\n2: ANSWER @1",
+        "seconds": 5.779182813999995,
+        "ttft_seconds": 3.348171438999998,
+        "generated_tokens": 20,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 210,
+          "prompt_ms": 3340.597,
+          "prompt_per_token_ms": 15.907604761904762,
+          "prompt_per_second": 62.863015203569894,
+          "predicted_n": 20,
+          "predicted_ms": 2430.916,
+          "predicted_per_token_ms": 127.94294736842106,
+          "predicted_per_second": 7.815983769081284
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-12",
+      "direct": {
+        "id": "MATH-001-12",
+        "answer": "To find how much the market association collects, multiply the total stall fees by the percentage collected:\n\n$$\n0.45 \\times 800 = 360\n$$\n\nThe association collects **360** c",
+        "seconds": 6.935178758999996,
+        "ttft_seconds": 0.9821581109999897,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 968.064,
+          "prompt_per_token_ms": 15.126,
+          "prompt_per_second": 66.11133148221606,
+          "predicted_n": 48,
+          "predicted_ms": 5952.885,
+          "predicted_per_token_ms": 126.65712765957447,
+          "predicted_per_second": 7.895331423335072
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-12",
+        "answer": "1: percent_of(45, 800)\n2: ANSWER @1",
+        "seconds": 5.9816431309999984,
+        "ttft_seconds": 3.4131519670000046,
+        "generated_tokens": 20,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 3405.608,
+          "prompt_per_token_ms": 16.140322274881516,
+          "prompt_per_second": 61.95663153246057,
+          "predicted_n": 20,
+          "predicted_ms": 2568.318,
+          "predicted_per_token_ms": 135.17463157894738,
+          "predicted_per_second": 7.397837806689047
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-13",
+      "direct": {
+        "id": "MATH-001-13",
+        "answer": "Let's calculate how much the farmer keeps:\n\n- Total revenue = 1250 cedi\n- Percentage kept by the farmer = 60%\n\nAmount kept by the farmer = 60% of 1250",
+        "seconds": 7.698807424999984,
+        "ttft_seconds": 1.5063347299999919,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 70,
+          "prompt_ms": 1491.74,
+          "prompt_per_token_ms": 21.31057142857143,
+          "prompt_per_second": 46.92506737098958,
+          "predicted_n": 48,
+          "predicted_ms": 6192.317,
+          "predicted_per_token_ms": 131.7514255319149,
+          "predicted_per_second": 7.590050703153601
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-13",
+        "answer": "1: percent_of(1250, 60)\n2: subtract(@1, 1250)\nANSWER @2",
+        "seconds": 7.545198812000024,
+        "ttft_seconds": 3.474906469000018,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 217,
+          "prompt_ms": 3467.086,
+          "prompt_per_token_ms": 15.977354838709676,
+          "prompt_per_second": 62.58858303485982,
+          "predicted_n": 31,
+          "predicted_ms": 4070.109,
+          "predicted_per_token_ms": 135.6703,
+          "predicted_per_second": 7.370809970936897
+        }
+      },
+      "assisted": {
+        "answer": "-500",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "1250",
+                "60"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "subtract",
+              "operands": [
+                "@1",
+                "1250"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "-500",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(60/100) * 1250",
+              "result": "750",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "subtract",
+              "expression": "750 - 1250",
+              "result": "-500",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-14",
+      "direct": {
+        "id": "MATH-001-14",
+        "answer": "The fee is calculated as 6.5% of 20,000 cedi.\n\n$$\n\\text{Fee} = 0.065 \\times 20000 = 130",
+        "seconds": 7.210242372999971,
+        "ttft_seconds": 0.9907934949999913,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 62,
+          "prompt_ms": 975.081,
+          "prompt_per_token_ms": 15.727112903225807,
+          "prompt_per_second": 63.58446118835256,
+          "predicted_n": 48,
+          "predicted_ms": 6219.258,
+          "predicted_per_token_ms": 132.32463829787233,
+          "predicted_per_second": 7.557171611147182
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-14",
+        "answer": "1: percent_of(20000, 6.5)\n2: ANSWER @1",
+        "seconds": 6.474913643999969,
+        "ttft_seconds": 3.4642850739999744,
+        "generated_tokens": 23,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 209,
+          "prompt_ms": 3456.976,
+          "prompt_per_token_ms": 16.540555023923446,
+          "prompt_per_second": 60.45746340153937,
+          "predicted_n": 23,
+          "predicted_ms": 3010.467,
+          "predicted_per_token_ms": 136.8394090909091,
+          "predicted_per_second": 7.307836292508769
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-15",
+      "direct": {
+        "id": "MATH-001-15",
+        "answer": "1000 pesewas = 1 cedi  \n3.5 cedis = 3.5 \u00d7 1000 = 3500 pesewas  \n\n3500",
+        "seconds": 6.521344508000027,
+        "ttft_seconds": 0.9297288390000062,
+        "generated_tokens": 44,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 912.802,
+          "prompt_per_token_ms": 17.89807843137255,
+          "prompt_per_second": 55.871919649606376,
+          "predicted_n": 44,
+          "predicted_ms": 5591.502,
+          "predicted_per_token_ms": 130.03493023255814,
+          "predicted_per_second": 7.690241369850176
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-15",
+        "answer": "1: unit_convert(3.5) cedis->pesewas\nANSWER @1",
+        "seconds": 6.069209440000009,
+        "ttft_seconds": 3.3886877160000495,
+        "generated_tokens": 21,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 198,
+          "prompt_ms": 3376.711,
+          "prompt_per_token_ms": 17.05409595959596,
+          "prompt_per_second": 58.63693990987088,
+          "predicted_n": 21,
+          "predicted_ms": 2680.363,
+          "predicted_per_token_ms": 134.01815,
+          "predicted_per_second": 7.461675899868787
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'pesewas' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "3.5"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "pesewas"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "step 1: unit pair ('cedis', 'pesewas') != expected ('GHS', 'Gp')"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": false,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-16",
+      "direct": {
+        "id": "MATH-001-16",
+        "answer": "UNKNOWN",
+        "seconds": 1.0400310740000123,
+        "ttft_seconds": 0.9146034720000102,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 900.957,
+          "prompt_per_token_ms": 17.665823529411764,
+          "prompt_per_second": 56.606475114794605,
+          "predicted_n": 2,
+          "predicted_ms": 125.32,
+          "predicted_per_token_ms": 125.32,
+          "predicted_per_second": 7.979572294924992
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-16",
+        "answer": "1: unit_convert(275) pesewas->cedis\n2: ANSWER @1",
+        "seconds": 6.235340279000013,
+        "ttft_seconds": 3.365438299999994,
+        "generated_tokens": 23,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 198,
+          "prompt_ms": 3361.996,
+          "prompt_per_token_ms": 16.979777777777777,
+          "prompt_per_second": 58.89358583412948,
+          "predicted_n": 23,
+          "predicted_ms": 2869.737,
+          "predicted_per_token_ms": 130.4425909090909,
+          "predicted_per_second": 7.666207739594256
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-17",
+      "direct": {
+        "id": "MATH-001-17",
+        "answer": "1.5",
+        "seconds": 1.3123137509999765,
+        "ttft_seconds": 0.9295785659999751,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 46,
+          "prompt_ms": 915.926,
+          "prompt_per_token_ms": 19.911434782608698,
+          "prompt_per_second": 50.22239787930466,
+          "predicted_n": 4,
+          "predicted_ms": 382.584,
+          "predicted_per_token_ms": 127.528,
+          "predicted_per_second": 7.841415218618655
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-17",
+        "answer": "1: unit_convert(90) min->h\n2: add(@1, 0.75) h->Gp\nANSWER @2",
+        "seconds": 7.663756584999987,
+        "ttft_seconds": 3.3245458600000006,
+        "generated_tokens": 34,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 193,
+          "prompt_ms": 3321.349,
+          "prompt_per_token_ms": 17.209062176165805,
+          "prompt_per_second": 58.108918996468,
+          "predicted_n": 34,
+          "predicted_ms": 4339.062,
+          "predicted_per_token_ms": 131.48672727272728,
+          "predicted_per_second": 7.605330368637277
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "only unit_convert steps declare a unit pair",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: only unit_convert steps declare a unit pair"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-18",
+      "direct": {
+        "id": "MATH-001-18",
+        "answer": "150",
+        "seconds": 1.3220757189999972,
+        "ttft_seconds": 0.9352274959999818,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 47,
+          "prompt_ms": 921.165,
+          "prompt_per_token_ms": 19.599255319148934,
+          "prompt_per_second": 51.02234670227375,
+          "predicted_n": 4,
+          "predicted_ms": 386.627,
+          "predicted_per_token_ms": 128.87566666666666,
+          "predicted_per_second": 7.759416698782029
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-18",
+        "answer": "1: unit_convert(2.5) h->min\n2: multiply(@1) 60\nANSWER @2",
+        "seconds": 6.9873011319999705,
+        "ttft_seconds": 3.381727899999987,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 194,
+          "prompt_ms": 3378.424,
+          "prompt_per_token_ms": 17.41455670103093,
+          "prompt_per_second": 57.42322455677559,
+          "predicted_n": 28,
+          "predicted_ms": 3605.429,
+          "predicted_per_token_ms": 133.5344074074074,
+          "predicted_per_second": 7.488706614386248
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: multiply(@1) 60'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: multiply(@1) 60'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-19",
+      "direct": {
+        "id": "MATH-001-19",
+        "answer": "4200",
+        "seconds": 1.457413354000039,
+        "ttft_seconds": 0.9420249440000248,
+        "generated_tokens": 5,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 48,
+          "prompt_ms": 928.113,
+          "prompt_per_token_ms": 19.335687500000002,
+          "prompt_per_second": 51.71784039227981,
+          "predicted_n": 5,
+          "predicted_ms": 515.217,
+          "predicted_per_token_ms": 128.80425,
+          "predicted_per_second": 7.763718976664202
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-19",
+        "answer": "1: unit_convert(4.2) kg->g\n2: multiply(@1) 1000\nANSWER @2",
+        "seconds": 7.2974651750000135,
+        "ttft_seconds": 3.3606851240000424,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 195,
+          "prompt_ms": 3357.253,
+          "prompt_per_token_ms": 17.216682051282053,
+          "prompt_per_second": 58.083200759668685,
+          "predicted_n": 30,
+          "predicted_ms": 3936.619,
+          "predicted_per_token_ms": 135.74548275862068,
+          "predicted_per_second": 7.366727641156028
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: multiply(@1) 1000'",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: multiply(@1) 1000'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-20",
+      "direct": {
+        "id": "MATH-001-20",
+        "answer": "7.5",
+        "seconds": 1.313117300999977,
+        "ttft_seconds": 0.9308843099999535,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 50,
+          "prompt_ms": 916.592,
+          "prompt_per_token_ms": 18.33184,
+          "prompt_per_second": 54.54989788259117,
+          "predicted_n": 4,
+          "predicted_ms": 382.125,
+          "predicted_per_token_ms": 127.375,
+          "predicted_per_second": 7.8508341511285575
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-20",
+        "answer": "1: unit_convert(7500) m->km\n2: subtract(@1, 7500) km->m\nANSWER @2",
+        "seconds": 7.862168408999992,
+        "ttft_seconds": 3.3644707930000095,
+        "generated_tokens": 35,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 197,
+          "prompt_ms": 3360.958,
+          "prompt_per_token_ms": 17.060700507614214,
+          "prompt_per_second": 58.61424034456843,
+          "predicted_n": 35,
+          "predicted_ms": 4497.528,
+          "predicted_per_token_ms": 132.28023529411766,
+          "predicted_per_second": 7.559708355345425
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "only unit_convert steps declare a unit pair",
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: only unit_convert steps declare a unit pair"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-21",
+      "direct": {
+        "id": "MATH-001-21",
+        "answer": "First, calculate the discounted price:  \n600 cedis \u00d7 (1 - 0.10) = 600 \u00d7 0.90 = 540 cedis.\n\nNext, convert 54",
+        "seconds": 7.5470246720000205,
+        "ttft_seconds": 1.4531624449999754,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 68,
+          "prompt_ms": 1438.839,
+          "prompt_per_token_ms": 21.15939705882353,
+          "prompt_per_second": 47.2603258599468,
+          "predicted_n": 48,
+          "predicted_ms": 6093.689,
+          "predicted_per_token_ms": 129.65295744680853,
+          "predicted_per_second": 7.712897720904365
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-21",
+        "answer": "1: percent_decrease(600, 10)\n2: unit_convert(@1) CED->PES\nANSWER @2",
+        "seconds": 7.273763814999995,
+        "ttft_seconds": 3.3316448159999936,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 215,
+          "prompt_ms": 3324.103,
+          "prompt_per_token_ms": 15.460944186046511,
+          "prompt_per_second": 64.67910290385106,
+          "predicted_n": 32,
+          "predicted_ms": 3941.968,
+          "predicted_per_token_ms": 127.16025806451613,
+          "predicted_per_second": 7.864092250368343
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'CED' -> 'PES' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "600",
+                "10"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "CED",
+              "unit_to": "PES"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "step 2: unit pair ('CED', 'PES') != expected ('GHS', 'Gp')"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": false,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-22",
+      "direct": {
+        "id": "MATH-001-22",
+        "answer": "First, calculate the 20% markup on 400 cedis:\n\n$$\n20\\% \\text{ of } 400 = 0.20 \\times 400 = 80",
+        "seconds": 7.536294937999969,
+        "ttft_seconds": 1.4731198110000037,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 75,
+          "prompt_ms": 1457.861,
+          "prompt_per_token_ms": 19.43814666666667,
+          "prompt_per_second": 51.44523380486891,
+          "predicted_n": 48,
+          "predicted_ms": 6063.029,
+          "predicted_per_token_ms": 129.0006170212766,
+          "predicted_per_second": 7.751900906296176
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-22",
+        "answer": "1: percent_increase(400, 20)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 7.453110188000039,
+        "ttft_seconds": 3.411404248999986,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 222,
+          "prompt_ms": 3403.482,
+          "prompt_per_token_ms": 15.331,
+          "prompt_per_second": 65.22731720044355,
+          "predicted_n": 31,
+          "predicted_ms": 4041.505,
+          "predicted_per_token_ms": 134.71683333333334,
+          "predicted_per_second": 7.422977331464392
+        }
+      },
+      "assisted": {
+        "answer": "48000",
+        "status": "correct",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "operands": [
+                "400",
+                "20"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "48000",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "expression": "400 + (20/100) * 400",
+              "result": "480",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "480 * (100)",
+              "result": "48000",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": true,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "MATH-001-23",
+      "direct": {
+        "id": "MATH-001-23",
+        "answer": "First, calculate the commission in cedis:  \n9% of 2500 = 0.09 \u00d7 2500 = 225 cedis.\n\nNext, convert 225 cedis to",
+        "seconds": 7.624521930000014,
+        "ttft_seconds": 1.4899617460000059,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 1474.09,
+          "prompt_per_token_ms": 22.001343283582088,
+          "prompt_per_second": 45.45177024469334,
+          "predicted_n": 48,
+          "predicted_ms": 6134.44,
+          "predicted_per_token_ms": 130.51999999999998,
+          "predicted_per_second": 7.661661048115232
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-23",
+        "answer": "1: percent_decrease(2500, 9)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 7.653940239999997,
+        "ttft_seconds": 3.4846232360000045,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 3471.538,
+          "prompt_per_token_ms": 16.222140186915887,
+          "prompt_per_second": 61.644147349100024,
+          "predicted_n": 32,
+          "predicted_ms": 4169.2,
+          "predicted_per_token_ms": 134.49032258064514,
+          "predicted_per_second": 7.435479228628994
+        }
+      },
+      "assisted": {
+        "answer": "227500",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "2500",
+                "9"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "227500",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "2500 - (9/100) * 2500",
+              "result": "2275",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "2275 * (100)",
+              "result": "227500",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "step 1: operation 'percent_decrease' != expected 'percent_of'"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": true,
+          "correct_percentage_operation": false,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-24",
+      "direct": {
+        "id": "MATH-001-24",
+        "answer": "The fee for a 2-hour lesson is $ 40 \\times 2 = 80 $ cedis.\n\nTo convert cedis to pesewas, note that 1 cedi = 100 pesewas",
+        "seconds": 7.517831283000021,
+        "ttft_seconds": 1.477338938999992,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 66,
+          "prompt_ms": 1460.721,
+          "prompt_per_token_ms": 22.132136363636363,
+          "prompt_per_second": 45.18316639522537,
+          "predicted_n": 48,
+          "predicted_ms": 6040.373,
+          "predicted_per_token_ms": 128.5185744680851,
+          "predicted_per_second": 7.7809764397
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-24",
+        "answer": "1: multiply(40, 2)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 7.065339568000013,
+        "ttft_seconds": 3.456119838999996,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 213,
+          "prompt_ms": 3442.241,
+          "prompt_per_token_ms": 16.1607558685446,
+          "prompt_per_second": 61.87829382079872,
+          "predicted_n": 28,
+          "predicted_ms": 3609.085,
+          "predicted_per_token_ms": 133.66981481481483,
+          "predicted_per_second": 7.481120561028627
+        }
+      },
+      "assisted": {
+        "answer": "8000",
+        "status": "correct",
+        "execution_refusal": null,
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "multiply",
+              "operands": [
+                "40",
+                "2"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "8000",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "multiply",
+              "expression": "40 * 2",
+              "result": "80",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "80 * (100)",
+              "result": "8000",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": true,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "MATH-001-25",
+      "direct": {
+        "id": "MATH-001-25",
+        "answer": "UNKNOWN",
+        "seconds": 1.0794069570000033,
+        "ttft_seconds": 0.9480140279999887,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 58,
+          "prompt_ms": 932.99,
+          "prompt_per_token_ms": 16.08603448275862,
+          "prompt_per_second": 62.165725248930855,
+          "predicted_n": 2,
+          "predicted_ms": 131.25,
+          "predicted_per_token_ms": 131.25,
+          "predicted_per_second": 7.619047619047619
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-25",
+        "answer": "1: percent_decrease(240, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 7.618287398999996,
+        "ttft_seconds": 3.4562077799999997,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 205,
+          "prompt_ms": 3454.27,
+          "prompt_per_token_ms": 16.85009756097561,
+          "prompt_per_second": 59.34683739256051,
+          "predicted_n": 32,
+          "predicted_ms": 4161.971,
+          "predicted_per_token_ms": 134.25712903225806,
+          "predicted_per_second": 7.448394042149742
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-26",
+      "direct": {
+        "id": "MATH-001-26",
+        "answer": "UNKNOWN",
+        "seconds": 1.0499242220000156,
+        "ttft_seconds": 0.9227752069999724,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 53,
+          "prompt_ms": 907.876,
+          "prompt_per_token_ms": 17.129735849056605,
+          "prompt_per_second": 58.3780163810917,
+          "predicted_n": 2,
+          "predicted_ms": 127.066,
+          "predicted_per_token_ms": 127.066,
+          "predicted_per_second": 7.869925865298349
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-26",
+        "answer": "1: multiply(30, 240)\n2: unit_convert(@1) GHS->GHS\nANSWER @2",
+        "seconds": 7.178674974000046,
+        "ttft_seconds": 3.434386089000043,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 200,
+          "prompt_ms": 3430.809,
+          "prompt_per_token_ms": 17.154045,
+          "prompt_per_second": 58.29528837076037,
+          "predicted_n": 30,
+          "predicted_ms": 3744.191,
+          "predicted_per_token_ms": 129.1100344827586,
+          "predicted_per_second": 7.745331367977755
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 240 is not in the question and not sanctioned for multiply",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "multiply",
+              "operands": [
+                "30",
+                "240"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "GHS"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-27",
+      "direct": {
+        "id": "MATH-001-27",
+        "answer": "UNKNOWN",
+        "seconds": 1.0480204639999897,
+        "ttft_seconds": 0.9240783330000113,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 909.79,
+          "prompt_per_token_ms": 17.839019607843138,
+          "prompt_per_second": 56.056892249859864,
+          "predicted_n": 2,
+          "predicted_ms": 123.831,
+          "predicted_per_token_ms": 123.831,
+          "predicted_per_second": 8.075522284403744
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-27",
+        "answer": "1: percent_decrease(240, 15)  \n2: unit_convert(@1) GHS->Gp  \nANSWER @2",
+        "seconds": 7.731658933999995,
+        "ttft_seconds": 3.4138833669999826,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 198,
+          "prompt_ms": 3410.367,
+          "prompt_per_token_ms": 17.224075757575758,
+          "prompt_per_second": 58.05826762926101,
+          "predicted_n": 33,
+          "predicted_ms": 4317.621,
+          "predicted_per_token_ms": 134.92565625,
+          "predicted_per_second": 7.411488873154916
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 240 is not in the question and not sanctioned for percent_decrease; step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-28",
+      "direct": {
+        "id": "MATH-001-28",
+        "answer": "UNKNOWN",
+        "seconds": 1.1176679650000096,
+        "ttft_seconds": 0.9918678630000386,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 62,
+          "prompt_ms": 977.408,
+          "prompt_per_token_ms": 15.764645161290323,
+          "prompt_per_second": 63.433080146673646,
+          "predicted_n": 2,
+          "predicted_ms": 125.605,
+          "predicted_per_token_ms": 125.605,
+          "predicted_per_second": 7.961466502129692
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-28",
+        "answer": "1: percent_decrease(1900, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 7.565432149000003,
+        "ttft_seconds": 3.426405391000003,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 209,
+          "prompt_ms": 3422.383,
+          "prompt_per_token_ms": 16.375038277511962,
+          "prompt_per_second": 61.06855953877752,
+          "predicted_n": 33,
+          "predicted_ms": 4138.896,
+          "predicted_per_token_ms": 129.3405,
+          "predicted_per_second": 7.731530340457939
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "1900",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-29",
+      "direct": {
+        "id": "MATH-001-29",
+        "answer": "UNKNOWN",
+        "seconds": 1.0623599439999794,
+        "ttft_seconds": 0.9350315650000312,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 56,
+          "prompt_ms": 919.866,
+          "prompt_per_token_ms": 16.426178571428572,
+          "prompt_per_second": 60.87843229339926,
+          "predicted_n": 2,
+          "predicted_ms": 127.142,
+          "predicted_per_token_ms": 127.142,
+          "predicted_per_second": 7.865221563291438
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-29",
+        "answer": "1: unit_convert(250) g->pesewas\nANSWER @1",
+        "seconds": 5.851106486999981,
+        "ttft_seconds": 3.4047769530000096,
+        "generated_tokens": 20,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 203,
+          "prompt_ms": 3400.967,
+          "prompt_per_token_ms": 16.753532019704434,
+          "prompt_per_second": 59.688906125816565,
+          "predicted_n": 20,
+          "predicted_ms": 2446.163,
+          "predicted_per_token_ms": 128.74542105263157,
+          "predicted_per_second": 7.7672665312982
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "unit conversion 'g' -> 'pesewas' is not registered",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "250"
+              ],
+              "direction": "neutral",
+              "unit_from": "g",
+              "unit_to": "pesewas"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 1 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MATH-001-30",
+      "direct": {
+        "id": "MATH-001-30",
+        "answer": "UNKNOWN",
+        "seconds": 1.0677983410000138,
+        "ttft_seconds": 0.9425427760000389,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 58,
+          "prompt_ms": 928.617,
+          "prompt_per_token_ms": 16.01063793103448,
+          "prompt_per_second": 62.45847319185413,
+          "predicted_n": 2,
+          "predicted_ms": 125.1,
+          "predicted_per_token_ms": 125.1,
+          "predicted_per_second": 7.9936051159072745
+        }
+      },
+      "proposal": {
+        "id": "MATH-001-30",
+        "answer": "1: percent_of(5, 24)\n2: percent_decrease(@1, 24)\nANSWER @2",
+        "seconds": 6.9126943079999705,
+        "ttft_seconds": 3.388761074999991,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 205,
+          "prompt_ms": 3384.971,
+          "prompt_per_token_ms": 16.512053658536587,
+          "prompt_per_second": 60.56181869800361,
+          "predicted_n": 28,
+          "predicted_ms": 3523.738,
+          "predicted_per_token_ms": 130.5088148148148,
+          "predicted_per_second": 7.662317686502232
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 24 is not in the question and not sanctioned for percent_of; step 2: operand 24 is not in the question and not sanctioned for percent_decrease",
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "5",
+                "24"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_decrease",
+              "operands": [
+                "@1",
+                "24"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced"
+          ]
+        },
+        "expected_match": false
+      }
+    }
+  ]
+}

@@ -266,3 +266,310 @@ export interface UploadedDocument {
   scan_performed: boolean;
   scan_clean: boolean | null;
 }
+
+/* ---------- DIRECTIVE 011 Task 6: document library + analysis ---------- */
+
+/** The full tenant document record (GET /documents, POST /documents). */
+export interface DocumentRecord {
+  document_id: string;
+  filename: string;
+  kind: string;
+  size_bytes: number;
+  sha256: string;
+  status: string;
+  quarantine_reason: string;
+  scan_performed: boolean;
+  scan_clean: boolean | null;
+  scan_detail: string;
+  parser_kind: string;
+  parse_notes: string[];
+  extracted_chars: number;
+  injection_findings: Array<{ family: string; match: string; context: string }>;
+  provenance: Record<string, unknown>;
+  created_at: string;
+}
+
+/** Deterministic extractive summary (POST /documents/{id}/summary). */
+export interface DocumentSummaryResponse {
+  document_id: string;
+  summary: string[];
+  method: string;
+  computed: boolean;
+  note: string;
+}
+
+/** Column statistics from structured extraction (CSV/XLSX only). */
+export interface StructuredColumnStat {
+  dtype?: string;
+  stats?: { count: number; sum?: number; min?: number; max?: number; mean?: number };
+  non_empty?: number;
+}
+
+/** Structured data analysis (GET /documents/{id}/structured). */
+export interface DocumentStructuredResponse {
+  method: string;
+  kind: string;
+  headers?: string[];
+  row_count?: number;
+  truncated?: boolean;
+  columns?: Record<string, StructuredColumnStat>;
+  sheets?: Record<string, { headers: string[]; row_count: number; truncated: boolean; columns: Record<string, StructuredColumnStat> }>;
+  note: string;
+}
+
+/** Spreadsheet calculation analysis (GET /documents/{id}/spreadsheet, xlsx only). */
+export interface DocumentSpreadsheetResponse {
+  method: string;
+  kind: string;
+  sheets: Record<string, {
+    scanned_cells: number;
+    numeric_stats: { count: number; sum?: number; min?: number; max?: number; mean?: number };
+    formula_count_reported: number;
+    formulas: Array<{ cell: string; formula: string; cached_value: unknown }>;
+    formulas_without_cached_value: number;
+    capped: boolean;
+  }>;
+  note: string;
+}
+
+/** Deterministic document comparison (POST /documents/{id}/compare). */
+export interface DocumentCompareResponse {
+  method: string;
+  documents: {
+    a: { document_id: string; filename: string; kind: string; size_bytes: number; sha256: string; parser_kind: string };
+    b: { document_id: string; filename: string; kind: string; size_bytes: number; sha256: string; parser_kind: string };
+  };
+  same_kind: boolean;
+  size_delta_bytes: number;
+  extracted_chars: { a: number; b: number };
+  word_overlap: { jaccard: number; shared_terms: number; only_in_a: string[]; only_in_b: string[] };
+  unified_diff: { excerpt: string; truncated: boolean };
+  note: string;
+}
+
+/** Document question answering (POST /documents/{id}/question). The
+ * `model_qa.available` flag is the backend's honest provider verdict.
+ * When no provider is wired the keyword lookup is spread at the TOP
+ * LEVEL (matches/question_terms); with a provider it is nested under
+ * `keyword_lookup`. Both shapes are honoured here. */
+export interface DocumentQaResponse {
+  document_id: string;
+  method?: string;
+  matches?: Array<{ score: number; excerpt: string }>;
+  question_terms?: string[];
+  note?: string;
+  keyword_lookup?: { matches: Array<{ score: number; excerpt: string }>; question_terms: string[] };
+  model_qa: {
+    available: boolean;
+    reason?: string;
+    method?: string;
+    provider?: string;
+    answer?: string;
+    grounded?: boolean;
+    violations?: string[];
+    consistent?: boolean;
+  };
+}
+
+/* ---------- DIRECTIVE 011 Task 6: feedback + incident reporting ---------- */
+
+export type FeedbackKind = 'feedback' | 'incident';
+export type FeedbackSeverity = 'low' | 'normal' | 'high' | 'critical';
+export type FeedbackStatus = 'open' | 'acknowledged' | 'resolved' | 'declined';
+
+export interface FeedbackSubmissionInput {
+  kind: FeedbackKind;
+  category: string;
+  message: string;
+  severity?: FeedbackSeverity;
+  session_id?: string | null;
+}
+
+export interface FeedbackRecord {
+  id: string;
+  kind: FeedbackKind;
+  category: string;
+  severity: FeedbackSeverity;
+  message: string;
+  session_id: string | null;
+  status: FeedbackStatus;
+  admin_response: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/* ---------- DIRECTIVE 011 Task 6: Lumi Code workspace ---------- */
+
+export interface CodeProject {
+  project_id: string;
+  name: string;
+  description: string;
+  primary_language: string;
+  file_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CodeFileSummary {
+  path: string;
+  language: string;
+  language_evidence: string;
+  revision: number;
+  size_bytes: number;
+  updated_at: string;
+}
+
+export interface CodeFileContent {
+  path: string;
+  language: string;
+  revision: number;
+  content: string;
+}
+
+export interface CodeFileHistory {
+  path: string;
+  revisions: Array<{ revision: number; created_at: string }>;
+}
+
+export interface StaticCheckEntry {
+  check: string;
+  passed: boolean;
+  line: number;
+  detail: string;
+}
+
+export interface StaticChecksResult {
+  path: string;
+  method: string;
+  language: string;
+  checks: StaticCheckEntry[];
+  passed: boolean | null;
+  note: string;
+}
+
+export interface DiffPreview {
+  path: string;
+  current_revision: number;
+  patch: string;
+  additions: number;
+  deletions: number;
+  truncated: boolean;
+  changed: boolean;
+  method: string;
+}
+
+export interface LanguageDetection {
+  path: string;
+  language: string;
+  evidence: string;
+  method: string;
+}
+
+/* ---------- DIRECTIVE 011 Task 6: Lumi Research workspace ---------- */
+
+export interface ResearchSession {
+  session_id: string;
+  title: string;
+  topic: string;
+  status: string;
+  created_at: string;
+}
+
+export interface DiscoveredResearchSource {
+  url: string;
+  title: string;
+  publisher: string;
+  source_type: string;
+  credibility_tier: string;
+  credibility_verified: boolean;
+  license_reference: string;
+  adapter: string;
+  notes: string;
+}
+
+export interface DiscoveryResponse {
+  session_id: string;
+  query: string;
+  results: DiscoveredResearchSource[];
+  unavailable_adapters: string[];
+  note: string;
+}
+
+export interface ResearchSourceRecordInput {
+  url: string;
+  title: string;
+  publisher: string;
+  source_type: string;
+  credibility_tier: string;
+  credibility_verified: boolean;
+  credibility_notes: string;
+  license_reference: string;
+}
+
+export interface CollectedResearchSource {
+  source_id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  source_type: string;
+  credibility_tier: string;
+  credibility_verified: boolean;
+  credibility_notes: string;
+  license_reference: string;
+  retrieved_at: string;
+  freshness: string;
+}
+
+export interface ResearchClaimInput {
+  statement: string;
+  source_ref: string;
+  value: string;
+}
+
+export interface EvidenceCompareResult {
+  session_id: string;
+  method: string;
+  claims_total: number;
+  statements_compared: number;
+  conflicts: Array<{ statement: string; positions: Array<{ value: string; sources: string[] }> }>;
+  agreements: Array<{ statement: string; value: string; sources: string[] }>;
+  note: string;
+}
+
+export interface ResearchReportSectionInput {
+  title: string;
+  text: string;
+}
+
+export interface ResearchReport {
+  title: string;
+  session: string;
+  sections: ResearchReportSectionInput[];
+  evidence_summary: {
+    source_count: number;
+    verified_count: number;
+    freshness_counts: Record<string, number>;
+    inventory: Array<{
+      title: string;
+      publisher: string;
+      url: string;
+      credibility_tier: string;
+      credibility_verified: boolean;
+      freshness: string;
+      license: string;
+    }>;
+    citations: string[];
+  };
+  assembly_method: string;
+  note: string;
+}
+
+export interface CreateReportResponse {
+  report_id: string;
+  report: ResearchReport;
+}
+
+export interface ReportExportResponse {
+  format: string;
+  content: string;
+}

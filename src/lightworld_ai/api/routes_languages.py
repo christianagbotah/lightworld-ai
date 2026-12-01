@@ -6,6 +6,10 @@
     in action: metrics ONLY from verified items; Ghanaian languages return
     a structured ``not-evaluable`` result until verified corpora exist.
   * ``GET /languages/speech``     - speech capability (honestly none today).
+  * ``GET /languages/evaluation/status`` - the DIRECTIVE 011 review-workflow
+    status per priority language: engineering fixtures vs native-speaker
+    review state and the RECORDED genuine blockers (aggregate only; no
+    item content, answer keys or reviewer identities are ever exposed).
 """
 from __future__ import annotations
 
@@ -19,6 +23,10 @@ from lightworld_ai.languages import evaluation as language_evaluation
 from lightworld_ai.languages.evaluation import build_speech_provider
 from lightworld_ai.languages.multilingual import validate_preference
 from lightworld_ai.languages.registry import as_public_list, language_for
+from lightworld_ai.languages.review_workflow import (
+    PRIORITY_LANGUAGES,
+    workflow_status_for_language,
+)
 from lightworld_ai.models import (
     AuditEventModel,
     UserLanguagePreferenceModel,
@@ -156,6 +164,35 @@ async def evaluate_language(
         "metrics": outcome.metrics,
         "reason": outcome.reason,
         "profile": language_evaluation.language_eval_profile(spec),
+    }
+
+
+@router.get("/evaluation/status")
+async def evaluation_workflow_status(
+    _user: AuthContext = Depends(get_current_user),
+) -> dict[str, object]:
+    """Per-language evaluation WORKFLOW status (DIRECTIVE 011 Task 3).
+
+    Reports, per priority language: which surfaces are engineering
+    fixtures (pipeline smoke tests only), how many items are
+    native-speaker-reviewed, how many reviewers are registered, how many
+    items are scoreable under the rights gate - and the RECORDED genuine
+    blockers keeping the language unevaluated. Aggregate data only; no
+    item content, answer keys or reviewer identities are exposed.
+    """
+    statuses = [
+        workflow_status_for_language(spec)
+        for spec in (language_for(code) for code in PRIORITY_LANGUAGES)
+        if spec is not None
+    ]
+    return {
+        "languages": [s.to_dict() for s in statuses],
+        "capability_claimed": False,
+        "note": (
+            "Engineering fixtures never yield capability claims; the "
+            "native-speaker review panel and licensed corpora are the "
+            "recorded blockers (protocol §6)."
+        ),
     }
 
 

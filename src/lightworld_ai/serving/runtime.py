@@ -509,6 +509,18 @@ class ModelServingRuntime:
 
     def health(self) -> dict[str, object]:
         """Liveness payload: the process is up (artifact may not be loaded)."""
+        # DIRECTIVE 011 recovery integration: engines that serve through a
+        # real subprocess runtime (llama.cpp) report the subprocess memory
+        # through optional process_rss_kib/process_peak_rss_kib hooks - the
+        # heaviest memory consumer is the engine process, not this app.
+        engine_rss: int | None = None
+        engine_peak: int | None = None
+        rss_hook = getattr(self._engine, "process_rss_kib", None)
+        peak_hook = getattr(self._engine, "process_peak_rss_kib", None)
+        if callable(rss_hook):
+            engine_rss = rss_hook()
+        if callable(peak_hook):
+            engine_peak = peak_hook()
         return {
             "status": "alive",
             "uptime_seconds": round(time.time() - self._started_at, 1),
@@ -517,6 +529,8 @@ class ModelServingRuntime:
             # staged journey measurements (never estimated, never cached).
             "process_rss_kib": self._process_rss_kib(),
             "peak_rss_kib": self._process_peak_rss_kib(),
+            "engine_process_rss_kib": engine_rss,
+            "engine_process_peak_rss_kib": engine_peak,
         }
 
     def ready(self) -> tuple[bool, dict[str, object]]:
@@ -552,6 +566,10 @@ class ModelServingRuntime:
             "engine_token_counter": getattr(
                 self._engine, "token_counter_kind", "unknown"
             ),
+            "engine_loaded_dtype": getattr(self._engine, "loaded_dtype", ""),
+            "engine_last_template_mode": getattr(
+                self._engine, "last_template_mode", ""
+            ),
         }
 
     # ------------------------------------------------------------------
@@ -584,6 +602,14 @@ class ModelServingRuntime:
             "file_count": evidence.file_count if evidence else 0,
             "total_bytes": evidence.total_bytes if evidence else 0,
             "loaded_at": evidence.loaded_at if evidence else None,
+            "artifact_read_mode": (
+                evidence.artifact_read_mode if evidence else "not-loaded"
+            ),
+            "loaded_dtype": (
+                getattr(self._engine, "loaded_dtype", "")
+                if evidence
+                else ""
+            ),
             "tokenizer_revision": self._tokenizer_revision,
             "tokenizer_sha256": (
                 engine_tokenizer_sha or self._tokenizer_sha256

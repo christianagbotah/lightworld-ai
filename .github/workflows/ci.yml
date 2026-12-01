@@ -66,7 +66,7 @@ jobs:
       - name: Real PostgreSQL integration tests (alembic migrations + API journey)
         run: PYTHONPATH=src python -m pytest tests/integration -v --junitxml=/tmp/lumi-pg.xml
       - name: Require executed PostgreSQL tests
-        run: python scripts/check_junit.py /tmp/lumi-pg.xml 9
+        run: python scripts/check_junit.py /tmp/lumi-pg.xml 15
       - name: Install browser verification runtime
         run: |
           pip install "playwright==1.58.0"
@@ -78,7 +78,7 @@ jobs:
       - name: Browser-to-FastAPI E2E (API-level + rendered Next.js UI)
         run: PYTHONPATH=src python -m pytest tests/browser -v --junitxml=/tmp/lumi-browser.xml
       - name: Require executed browser tests
-        run: python scripts/check_junit.py /tmp/lumi-browser.xml 8
+        run: python scripts/check_junit.py /tmp/lumi-browser.xml 13
       - name: Independent research tests
         run: python -m unittest discover -s research/lumi_lab/v1 -v
       - name: Dependency vulnerability audit

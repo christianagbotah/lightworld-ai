@@ -1,0 +1,237 @@
+{
+  "directive": "DIRECTIVE 011 - operational runtime corrections journey",
+  "scope": "isolated staging rehearsal with verified pretrained weights; NOT production qualification",
+  "started_at": "2026-12-01T01:43:03.340583+00:00",
+  "model_identity": "qwen3-4b-gguf-q4km",
+  "correction_phase": "post-correction",
+  "prompts": {
+    "answer_instruction": "Answer using ONLY the provided evidence. Quote the exact evidence verbatim in your answer and cite the specific evidence item you used as a bracketed number like [1] at the end of the sentence it supports. End with the word DONE.",
+    "grounding_prompt": "Evidence:\n[1] Ghana VAT standard rate is 15 percent.\n[2] The COVID-19 Health Recovery Levy adds 1 percent on taxable supplies.\nQuestion: Answer using ONLY the provided evidence. Quote the exact evidence verbatim in your answer and cite the specific evidence item you used as a bracketed number like [1] at the end of the sentence it supports. End with the word DONE. What is the Ghana VAT standard rate?\nAnswer:",
+    "doc_qa_prompt": "Answer using ONLY the provided evidence. Quote the exact evidence verbatim in your answer and cite the specific evidence item you used as a bracketed number like [1] at the end of the sentence it supports. End with the word DONE. According to the uploaded note, what percentage does the COVID-19 Health Recovery Levy add?\nAnswer:",
+    "math_prompt": "Calculate 144*12. Return only the numeric answer."
+  },
+  "steps": [
+    {
+      "name": "artifact-preflight",
+      "ok": true,
+      "seconds": 2.692,
+      "file_count": 1,
+      "total_bytes": 2497280256
+    },
+    {
+      "name": "serving-runtime-launch",
+      "ok": true,
+      "seconds": 15.422,
+      "url": "http://127.0.0.1:58289/ready",
+      "waited_seconds": 12.3
+    },
+    {
+      "name": "serving-identity-verification",
+      "ok": true,
+      "seconds": 0.012,
+      "served_models": [
+        "qwen3-4b-gguf-q4km"
+      ],
+      "identity": "qwen3-4b-gguf-q4km"
+    },
+    {
+      "name": "api-launch",
+      "ok": true,
+      "seconds": 2.452,
+      "url": "http://127.0.0.1:36895/api/v1/ready",
+      "waited_seconds": 2.0
+    },
+    {
+      "name": "serving-process-memory",
+      "ok": true,
+      "seconds": 0.007,
+      "process_rss_kib": 74096,
+      "peak_rss_kib": 74208,
+      "engine_process_rss_kib": 2994932,
+      "engine_process_peak_rss_kib": 2994932,
+      "engine_loaded": true
+    },
+    {
+      "name": "register-login",
+      "ok": true,
+      "seconds": 0.276,
+      "email": "journey-55cdc6f9@staging.lightworld-ai.dev"
+    },
+    {
+      "name": "session-create",
+      "ok": true,
+      "seconds": 0.024,
+      "session_id": "66d717a9-db33-4271-b2b3-5d270ad02ebf"
+    },
+    {
+      "name": "ghana-vat-levy-note.txt",
+      "ok": true,
+      "seconds": 0.053,
+      "document_id": "812073ae-485d-4547-975d-8e33b51abdb2"
+    },
+    {
+      "name": "grounded-streaming-turn",
+      "ok": true,
+      "seconds": 14.31,
+      "time_to_first_delta_seconds": 10.682,
+      "total_seconds": 14.31,
+      "provisional_chars": 51,
+      "final_content": "The drafted answer could not be verified against approved sources, so it was withheld and replaced with this notice. No verified information is available for this question.",
+      "final_matches_provisional_prefix": false,
+      "grounded": false,
+      "citation_count": 0,
+      "replaced": true,
+      "outcome": "safe-refusal"
+    },
+    {
+      "name": "document-question-answering",
+      "ok": true,
+      "seconds": 10.193,
+      "answer": "The COVID-19 Health Recovery Levy adds 1 percent on taxable supplies [1]. DONE",
+      "citations": 0,
+      "grounded": false,
+      "violations": [
+        "answer sentence not supported by approved passages: the covid-19 health recovery levy adds 1 percent on taxable supplies [1].",
+        "answer sentence not supported by approved passages: done"
+      ],
+      "consistent": true,
+      "keyword_matches": 2,
+      "outcome": "answered-correct"
+    },
+    {
+      "name": "math-tool-routing",
+      "ok": true,
+      "seconds": 0.214,
+      "routed_capability": "general-conversation",
+      "result": "1728",
+      "verified": true,
+      "outcome": "answered-correct"
+    },
+    {
+      "name": "conversation-history",
+      "ok": true,
+      "seconds": 0.013,
+      "message_count": 2,
+      "roles": [
+        "user",
+        "assistant"
+      ]
+    },
+    {
+      "name": "mid-stream-cancellation",
+      "ok": true,
+      "seconds": 5.831,
+      "saw_provisional_delta": true,
+      "runtime_cancelled_delta": 0,
+      "persisted_roles_after_disconnect": [
+        "user",
+        "assistant"
+      ]
+    },
+    {
+      "name": "concurrent-generations",
+      "ok": true,
+      "seconds": 6.927,
+      "concurrency": 3,
+      "wall_seconds": 6.894,
+      "per_turn_seconds": [
+        6.894,
+        3.455,
+        0.123
+      ],
+      "bytes_received": [
+        1499,
+        1499,
+        370
+      ]
+    },
+    {
+      "name": "serving-final-stats",
+      "ok": true,
+      "seconds": 0.007,
+      "generations_started": 5,
+      "generations_completed": 4,
+      "generations_cancelled": 0,
+      "generations_failed": 0,
+      "peak_rss_kib": 74208,
+      "engine_loaded_dtype": "",
+      "engine_last_template_mode": "gguf-embedded-chat-template"
+    }
+  ],
+  "model_version": "v1",
+  "artifact_sha256": "3b1d96e3e47efb8b6ad38bc03e32d83b3085105c905ebcf57747d35db37f91e2",
+  "serving_process_memory": {
+    "rss_kib": 74096,
+    "peak_kib": 74208,
+    "engine_process_rss_kib": 2994932,
+    "engine_process_peak_rss_kib": 2994932
+  },
+  "grounded_turn": {
+    "time_to_first_delta_seconds": 10.682,
+    "total_seconds": 14.31,
+    "provisional_chars": 51,
+    "citations": [],
+    "outcome": "safe-refusal"
+  },
+  "cancellation": {
+    "saw_provisional_delta": true,
+    "runtime_cancelled_delta": 0
+  },
+  "concurrency": {
+    "concurrency": 3,
+    "wall_seconds": 6.894,
+    "per_turn_seconds": [
+      6.894,
+      3.455,
+      0.123
+    ]
+  },
+  "serving_final_stats": {
+    "status": "alive",
+    "uptime_seconds": 51.8,
+    "loaded": true,
+    "process_rss_kib": 74096,
+    "peak_rss_kib": 74208,
+    "engine_process_rss_kib": 3055128,
+    "engine_process_peak_rss_kib": 3082620,
+    "generations_started": 5,
+    "generations_completed": 4,
+    "generations_cancelled": 0,
+    "generations_failed": 0,
+    "generations_active": 1,
+    "last_error": "",
+    "engine_kind": "llamacpp",
+    "engine_token_counter": "gguf-embedded-tokenizer",
+    "engine_loaded_dtype": "",
+    "engine_last_template_mode": "gguf-embedded-chat-template"
+  },
+  "serving_identity": {
+    "artifact_read_mode": "streaming-chunked",
+    "loaded_dtype": "",
+    "engine_is_neural": true
+  },
+  "capability_outcomes": {
+    "tasks": [
+      {
+        "task": "grounded-streaming-turn",
+        "outcome": "safe-refusal"
+      },
+      {
+        "task": "document-question-answering",
+        "outcome": "answered-correct"
+      },
+      {
+        "task": "math-tool-routing",
+        "outcome": "answered-correct"
+      }
+    ],
+    "answered_tasks": 2,
+    "correct_answers": 2,
+    "incorrect_answers": 0,
+    "safe_refusals": 1,
+    "note": "Honest separation (DIRECTIVE 011): safe refusals - the integrity gate withholding an unverifiable draft or an abstention - are counted SEPARATELY from answered tasks. They are integrity passes, not task successes and not incorrect answers; they are excluded from both the correct and incorrect counts."
+  },
+  "finished_at": "2026-12-01T01:44:02.207937+00:00",
+  "all_steps_ok": true,
+  "total_seconds": 58.433
+}

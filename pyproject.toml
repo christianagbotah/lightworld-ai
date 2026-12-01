@@ -63,6 +63,10 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S107", "S108", "B007", "RUF015", "S603", "S310"]
+# Research runners execute a locally provisioned, digest-verified llama-server
+# binary and talk to 127.0.0.1 only (same pattern as the existing tool_v1
+# runner; S603/S310 are inherent to that measured-experiment pattern).
+"research/lumi_math/v1/run.py" = ["S603", "S310", "E402"]
 # Routing (DIRECTIVE 008): × and ÷ are intentional unicode arithmetic
 # operators the calculator accepts; eʋe is the correct Ewe autonym.
 "src/lightworld_ai/routing/*" = ["RUF001", "RUF002", "RUF003"]

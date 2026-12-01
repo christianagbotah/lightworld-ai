@@ -566,3 +566,208 @@ class TestDirective008ProfessionalUi:
             await context.close()
             await browser.close()
             await launcher.stop()
+
+
+async def _new_page_with_viewport(frontend_url: str, width: int, height: int):  # type: ignore[no-untyped-def]
+    """A real Chromium page pinned to an explicit viewport size."""
+    from playwright.async_api import async_playwright
+
+    launcher = await async_playwright().start()
+    browser = await launcher.chromium.launch()
+    context = await browser.new_context(viewport={"width": width, "height": height})
+    page = await context.new_page()
+    await page.goto(frontend_url)
+    return launcher, browser, context, page
+
+
+class TestDirective011WorkspaceSurfaces:
+    _new_page_with_viewport = staticmethod(_new_page_with_viewport)
+    _email = staticmethod(_email)
+
+    """DIRECTIVE 011 Task 6: the interactive Lumi workspace surfaces.
+
+    ONE genuine journey driven through the RENDERED production UI at BOTH a
+    desktop viewport (1280x800) and a mobile viewport (390x844): login ->
+    Lumi Code (create project, add file, static checks) -> Lumi Research
+    (create session) -> Lumi Documents (upload a small text file, run the
+    deterministic summary, see the honest structured-extraction refusal)
+    -> the feedback + incident form is visible. Every assertion uses
+    selectors SCOPED to the surface containers (the CI lesson from the
+    capability test: unscoped text= matches resolve unpredictably).
+    """
+
+    async def _register_and_enter(self, page, frontend_url: str, email: str) -> None:  # type: ignore[no-untyped-def]
+        await page.goto(f"{frontend_url}/register")
+        await page.fill("#register-name", "Surfaces E2E")
+        await page.fill("#register-email", email)
+        await page.fill("#register-password", "correct-horse-battery-staple")
+        await page.click("button[type=submit]")
+        await page.wait_for_selector("text=Akwaaba", timeout=15000)
+        await page.click("text=Start chatting")
+        await page.wait_for_selector("#composer-input", timeout=15000)
+
+    async def _login_and_enter(self, page, frontend_url: str, email: str) -> None:  # type: ignore[no-untyped-def]
+        await page.goto(f"{frontend_url}/login")
+        await page.fill("#login-email", email)
+        await page.fill("#login-password", "correct-horse-battery-staple")
+        await page.click("button[type=submit]")
+        await page.wait_for_selector("#composer-input", timeout=15000)
+
+    async def _open_workspace(self, page, card_text: str, open_text: str, surface: str) -> None:  # type: ignore[no-untyped-def]
+        """Open a workspace surface through the registry: card -> Open."""
+        await page.click('button[aria-label="Open Lumi workspaces"]')
+        await page.wait_for_selector('ul[aria-label="Lumi workspaces"]', timeout=15000)
+        await page.click(f'ul[aria-label="Lumi workspaces"] button:has-text("{card_text}")')
+        await page.wait_for_selector(
+            f'section[aria-live="polite"] button:has-text("{open_text}")', timeout=15000
+        )
+        await page.click(f'section[aria-live="polite"] button:has-text("{open_text}")')
+        await page.wait_for_selector(surface, timeout=15000)
+
+    async def _surfaces_journey(self, page, label: str) -> None:  # type: ignore[no-untyped-def]
+        # --- Lumi Code: honest availability note, create project, add a
+        # file, and run the deterministic static checks on it.
+        await self._open_workspace(
+            page, "Lumi Code", "Open Lumi Code", '[data-testid="code-workspace"]'
+        )
+        await page.wait_for_selector(
+            '[data-testid="code-model-tools-unavailable"]', timeout=15000
+        )
+        await page.wait_for_selector(
+            '[data-testid="code-model-tools-unavailable"] >> text=not yet available',
+            timeout=15000,
+        )
+        project_name = f"e2e code project {label}"
+        await page.fill("#code-project-name", project_name)
+        await page.click('[data-testid="create-project"]')
+        await page.wait_for_selector(
+            f'ul[aria-label="Your code projects"] button:has-text("{project_name}")',
+            timeout=15000,
+        )
+        await page.fill("#code-file-path", "hello.py")
+        await page.fill("#code-file-content", "print('hello')\n")
+        await page.click('[data-testid="save-file"]')
+        await page.wait_for_selector(
+            'ul[aria-label="Project file list"] >> text=hello.py', timeout=15000
+        )
+        await page.wait_for_selector('[data-testid="active-file"]', timeout=15000)
+        await page.click('[data-testid="run-static-checks"]')
+        await page.wait_for_selector('[data-testid="static-checks-result"]', timeout=15000)
+        await page.wait_for_selector(
+            '[data-testid="static-checks-result"] >> text=python-syntax', timeout=15000
+        )
+        await page.wait_for_selector(
+            '[data-testid="static-checks-result"] >> text=passed', timeout=15000
+        )
+        # Exercise the real focus-loss case after static checks.
+        await page.evaluate("document.activeElement?.blur()")
+        await page.keyboard.press("Escape")
+        await page.wait_for_selector('[data-testid="code-workspace"]', state="hidden")
+
+        # --- Lumi Research: honest unavailability note + create a session.
+        await self._open_workspace(
+            page, "Lumi Research", "Open Lumi Research", '[data-testid="research-workspace"]'
+        )
+        await page.wait_for_selector(
+            '[data-testid="research-model-unavailable"]', timeout=15000
+        )
+        await page.wait_for_selector(
+            '[data-testid="research-model-unavailable"] >> text=web discovery',
+            timeout=15000,
+        )
+        session_title = f"e2e research session {label}"
+        await page.fill("#research-session-title", session_title)
+        await page.click('[data-testid="create-research-session"]')
+        await page.wait_for_selector(
+            f'ul[aria-label="Your research sessions"] button:has-text("{session_title}")',
+            timeout=15000,
+        )
+        await page.keyboard.press("Escape")
+
+        # --- Lumi Documents: upload a small text file, run the
+        # deterministic extractive summary, and see the honest refusal for
+        # structured extraction on a non-tabular document.
+        await self._open_workspace(
+            page, "Lumi Documents", "Open Lumi Documents", 'section[aria-label="Upload a document"]'
+        )
+        import tempfile
+
+        document_text = (
+            "Ghana cocoa production reached record levels in the recent season.\n"
+            "Farmers in Ashanti reported strong harvests.\n"
+            "The cocoa board published new pricing guidance.\n"
+            "Mobile money interoperability improved rural payments.\n"
+            "Textile exports grew steadily across the region.\n"
+        )
+        with tempfile.NamedTemporaryFile(
+            suffix=f"-{label}.txt", mode="w", delete=False
+        ) as handle:
+            handle.write(document_text)
+            document_path = handle.name
+        import os
+
+        document_name = os.path.basename(document_path)
+        await page.set_input_files("#documents-upload-input", document_path)
+        await page.wait_for_selector(
+            f'section[aria-label="Your documents"] >> text={document_name}', timeout=20000
+        )
+        # Scope every per-document selector to THIS document's row: the
+        # tenant library grows across the desktop and mobile journeys.
+        document_row = f'li:has-text("{document_name}")'
+        await page.click(f'{document_row} >> [data-testid="doc-summary"]')
+        await page.wait_for_selector('[data-testid="doc-analysis-result"]', timeout=20000)
+        await page.wait_for_selector(
+            '[data-testid="doc-analysis-result"] >> text=deterministic-extractive-v1',
+            timeout=15000,
+        )
+        # The honest unavailable state for a non-tabular document: the
+        # backend refuses structured extraction with the concrete reason.
+        await page.click(f'{document_row} >> button:has-text("Structured")')
+        await page.wait_for_selector(
+            '[data-testid="doc-analysis-panel"] '
+            '>> text=structured extraction is implemented for csv/xlsx',
+            timeout=20000,
+        )
+        await page.keyboard.press("Escape")
+
+        # --- Feedback: the form surface is reachable and rendered.
+        await page.click('[data-testid="open-feedback"]')
+        await page.wait_for_selector('[data-testid="feedback-panel"]', timeout=15000)
+        await page.wait_for_selector("#feedback-message", timeout=15000)
+        await page.wait_for_selector(
+            '[data-testid="feedback-panel"] >> text=Your submissions', timeout=15000
+        )
+
+    async def test_workspace_surfaces_journey_desktop_and_mobile(
+        self, rendered_stack: tuple[str, str]
+    ) -> None:
+        frontend_url, _backend = rendered_stack
+        email = _email("surfaces")
+
+        # Desktop viewport (1280x800): register through the rendered form,
+        # then drive the full journey.
+        launcher, browser, context, page = await _new_page_with_viewport(
+            frontend_url, 1280, 800
+        )
+        try:
+            await self._register_and_enter(page, frontend_url, email)
+            await self._surfaces_journey(page, "desktop")
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()
+
+        # Mobile viewport (390x844): log in through the rendered form on a
+        # fresh context, open the conversations drawer, then drive the same
+        # journey.
+        launcher, browser, context, page = await _new_page_with_viewport(
+            frontend_url, 390, 844
+        )
+        try:
+            await self._login_and_enter(page, frontend_url, email)
+            await page.click('button[aria-label="Open conversations menu"]')
+            await self._surfaces_journey(page, "mobile")
+        finally:
+            await context.close()
+            await browser.close()
+            await launcher.stop()

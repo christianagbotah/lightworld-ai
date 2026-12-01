@@ -65,6 +65,9 @@ from lightworld_ai.gateway.base import (
     DoneEvent,
 )
 from lightworld_ai.knowledge.retrieval import HybridRetriever
+from lightworld_ai.lumiguard import (
+    enforce_output_integrity as enforce_output_integrity_guard,
+)
 from lightworld_ai.models import AuditEventModel, MessageModel
 from lightworld_ai.routing.capabilities import Capability
 from lightworld_ai.text_contract import REPLACED_NOTICE, SYNTHETIC_CAUTION
@@ -544,7 +547,21 @@ async def chat(
                     max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
                 )
 
-                integrity_violations = list(report.violations)
+                # DIRECTIVE 012 Task 4: LumiGuard hardening - additive,
+                # named checks layered on the verbatim citation guard:
+                # fabricated statistics, unsupported factual claims,
+                # misleading citations (support-direction) and prompt
+                # injection screening of the retrieved chunks. Tool-routed
+                # answers skip this gate (platform-verified content).
+                lumiguard_report = enforce_output_integrity_guard(
+                    answer=done_event.content,
+                    citations=buffered_citations,
+                    retrieved=chunks,
+                )
+
+                integrity_violations = list(report.violations) + list(
+                    lumiguard_report.violations
+                )
                 if not content_consistent:
                     integrity_violations.append(
                         "streamed deltas do not match the terminal answer content"

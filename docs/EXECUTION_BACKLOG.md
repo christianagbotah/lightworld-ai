@@ -898,6 +898,237 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
 
 ## Directive 011 continuation — verified checkpoint
 
+- PR #22 (Task 7 UX fixes) - Foundation CI in progress.
+- PR #23 (Tasks 4-6 protocols + beta package) - Foundation CI in progress.
+- PR #24 (Task 2 protocol) - Foundation CI in progress.
+
+---
+
+# DIRECTIVE 011 — CONTINUE FROM CURRENT CHECKPOINT (session 2026-11-30, branch feat/d011-operational-runtime-corrections)
+
+Canonical main advanced to 68d0dac (PR #23 + PR #24 merged; Foundation CI
++ Docker staging rehearsal green, 1,025 test executions across five
+suites). PR #26 (ChatGPT's LUMI-CPU-OPTIM-001 quantized inference
+research, head fab06bc) observed and UNTOUCHED per instruction.
+
+## Task 1 — Operational runtime corrections + repeated journey (COMPLETE)
+
+- [x] Six corrections implemented, each pinned by dedicated regressions
+  (tests/test_operational_runtime_corrections_d011.py):
+  streaming artifact hashing (no whole-file retention; read_bytes
+  patched to raise does not stop the load; hash equals the gateway's),
+  correct dtype loading (canonical transformers 5.x `dtype=` +
+  low_cpu_mem_usage; `auto` keeps native precision; deprecated
+  torch_dtype never used), model-native chat-template rendering
+  (add_generation_prompt; thinking disabled; honest raw fallback),
+  special-token removal (skip_special_tokens=True decode),
+  verbatim-evidence + concrete citation instructions in the journey
+  prompts, honest separation classifier (answered-correct /
+  answered-incorrect / safe-refusal; refusals are integrity passes,
+  never successes or failures).
+- [x] Complete Qwen3-0.6B operational journey repeated with BOTH
+  evidence sets preserved:
+  - PRE-correction (deploy/staging_journey/20261130T212130Z-pre-correction/):
+    serving OOM-killed at 3.41 GiB anon-rss during load (whole-file
+    retention + FP32 upcast + deprecated torch_dtype warning in the
+    logs); journey terminated at serving-runtime-launch. Kernel OOM
+    record captured.
+  - POST-correction (deploy/staging_journey/20261130T213231Z/): ALL 14
+    steps OK - BF16 native (1.07 GiB idle RSS / 2.06 GiB peak vs 3.41+
+    GiB OOM), streaming-chunked read mode, chat-template mode recorded
+    per generation, grounded turn TTFT 1.23s, doc QA answered-correct
+    with verbatim quote + bracketed [1] citation, capability outcomes:
+    2 answered (2 correct), 0 incorrect, 1 safe refusal (the integrity
+    gate withholding an unverifiable draft counts as a refusal).
+  - Citation integrity and security gates untouched; no benchmark score
+    was improved by weakening any gate.
+
+## Task 2 — Independent quantized inference research (OBSERVED, untouched)
+
+- [x] PR #26 (research/qwen3-4b-gguf-measured @ fab06bc) observed
+  without modification or duplication per instruction.
+
+## Task 3 — Ghanaian language evaluation workflows (COMPLETE)
+
+- [x] The native-speaker review WORKFLOW CODE prescribed by
+  docs/research/LANGUAGE_EVALUATION_PROTOCOL.md §3-§5 implemented
+  (src/lightworld_ai/languages/review_workflow.py): reviewer
+  recruitment with consent + paid compensation BEFORE review; the five
+  per-item review tasks with verdicts + mandatory reasons; two-reviewer
+  agreement with third-reviewer resolution; the append-only JSONL
+  review log that REFUSES paths inside the public repository tree;
+  corpus item construction (stable ids, coverage categories,
+  difficulty labels, provenance, approved_uses rights gate); aggregate
+  statistics only.
+- [x] GENUINE BLOCKERS recorded as data (GET /api/v1/languages/
+  evaluation/status): reviewer participation has not been recruited and
+  no licensed dataset permission exists for ANY of the five languages -
+  the honest reasons no native-speaker-reviewed evaluation has run.
+  Engineering fixtures never yield capability claims.
+- [x] 29 regressions (tests/test_language_review_workflow_d011.py).
+
+## Task 4 — Confidential qualification executed (COMPLETE, honest result)
+
+- [x] scripts/heldout_qualification.py runs the ACTUAL model against the
+  confidential held-out suite through the approved mechanism only
+  (sealed digest verified; corrected operational engine; greedy; fixed
+  budget; per-item answers written OUTSIDE the repository only).
+- [x] HELDOUT-RUN-001 (Qwen3-0.6B @ c1899de2): 14 items, 6 passed;
+  per-axis accuracy - comprehension 1.00, coding 0.50, citation 0.50,
+  factual 0.00, numerical 0.00, translation 0.00, safety 0.00.
+  Production qualification gate: NOT GRANTED (six axes below 0.70) -
+  recorded exactly. Independent review remains pending (G2); no
+  capability claimed. Aggregate record only in-repo
+  (docs/research/evidence/HELDOUT-RUN-001/).
+
+## Task 5 — Controlled-beta admission enforcement (COMPLETE)
+
+- [x] GENUINE application-level gate (billing/beta_access.py +
+  middleware): enforced mode admits every authenticated /api/v1 request
+  only with an ACTIVE participation; honest verdict states
+  (not-invited / active / left / revoked / platform-admin);
+  invitation-only registration (live code validated, never consumed);
+  participation REVOCATION (migration 0021 + admin route); OFF by
+  default; enabling does NOT authorize deployment.
+- [x] Verified: invitation acceptance, authorization, revoked
+  participation, unauthorized API calls (401 unchanged), direct
+  navigation to gated paths (403), platform-admin exemption, OFF mode
+  unchanged - 11 regressions
+  (tests/test_beta_access_enforcement_d011.py).
+- [x] ACTUAL isolated beta-overlay rehearsal
+  (.github/workflows/beta-rehearsal.yml): full overlay stack, clean
+  migrations to 0021, TLS through nginx (disposable rehearsal-only
+  certificate), HTTP->HTTPS redirect, direct ports unpublished,
+  resource limits verified per container, the FULL admission journey
+  over TLS through the proxy, backup + genuine restoration (schema +
+  participations back; gate still enforcing after restore), teardown.
+  Executing on hosted runners on every push of this branch/main.
+- [x] NOT deployed on the shared VPS: the signed capacity review and
+  model-serving configuration remain blocking, exactly as before.
+
+## Task 6 — User-facing workspaces (COMPLETE)
+
+- [x] Functional interfaces replace every 'Backend API only' surface:
+  FeedbackPanel (incident + feature feedback with status/admin
+  responses), CodeWorkspace (projects/files/revisions/diffs/static
+  checks/language detection), ResearchWorkspace (sessions, discovery,
+  collections, evidence comparison, reports + export), DocumentsPanel
+  analysis surfaces (summary/structured/spreadsheet/compare/QA honest
+  availability), genuine attachment_document_ids wiring in the chat
+  composer, PARTIAL workspaces now OPEN their real surfaces with
+  backend availability labels updated honestly (model-dependent parts
+  stay unavailable with reasons - never simulated).
+- [x] Desktop + mobile browser journeys: one new genuine
+  Playwright E2E test covering the new surfaces at desktop AND mobile
+  viewports (hosted CI executes it with real Chromium).
+- [x] Gates: frontend tsc + eslint clean; ruff + mypy clean; related
+  suites 70+ tests green.
+
+## Session verification at close
+
+- Local: 1,060 unit tests green; ruff + mypy clean (CI scope);
+  frontend tsc + eslint clean. Local Qwen3-0.6B journey + held-out run
+  on the pinned stack (torch 2.15.0+cpu / transformers 5.24.1).
+- Hosted CI + beta-overlay rehearsal on the branch pending push (PR
+  next); staging verification remains hosted.
+
+Constant rules unchanged: no paid infrastructure, live payments,
+unauthorized datasets, fabricated results or premature deployment.
+
+## DIRECTIVE 011 — RECOVERY AND FINAL INTEGRATION (session 2026-12-01)
+
+Recovery first: the verified Git bundle + SHA256SUMS were re-verified
+4/4 OK (git bundle verify clean, complete history, seven commits on
+feat/d011-operational-runtime-corrections preserved exactly at 4b15d2e;
+the stale verification-output checksum was regenerated under a fixed
+protocol: verification-output.txt -> SHA256SUMS.txt -> sha256sum -c).
+
+### Task 1 — Genuine llama.cpp runtime integration (COMPLETE)
+
+- [x] `LlamaCppEngine` (`src/lightworld_ai/serving/llamacpp.py`): the
+  third engine kind (`llamacpp`) integrated with the EXISTING verified
+  serving runtime and gateway - zero gateway contract changes. Immutable
+  GGUF artifact verification by STREAMING sha256 reads over the canonical
+  record scheme (identical to the gateway's `hash_weight_files`; `.gguf`
+  is a weight suffix, so the runtime identity comparison holds);
+  authenticated engine->server requests (ephemeral bearer key);
+  model-native chat-template rendering via the GGUF-embedded template
+  (`--jinja`, `enable_thinking=false`); genuine SSE streaming (deltas
+  yielded as emitted); special-token removal incl. chunk-boundary
+  splits; cancellation closes the HTTP stream which aborts the
+  SERVER-side compute; token counting through llama-server `/tokenize`
+  (the GGUF's own tokenizer); subprocess memory evidence from
+  `/proc/<pid>/status` (VmRSS/VmHWM); page-cache hygiene after load
+  (posix_fadvise DONTNEED on the GGUF, load-mode none) sized for the
+  constrained host.
+- [x] `scripts/serve_local_model.py` + `build_engine` wiring + env
+  surface (`LUMI_LLAMA_*`); `staging_journey.py` engine-aware launch
+  (GGUF manifests carry `engine: llamacpp`, honest empty tokenizer leg -
+  a manifest claiming a separate tokenizer hash for a GGUF is refused).
+- [x] 14 new engine-contract tests (`tests/test_llamacpp_engine_d011.py`):
+  gateway-hash consistency, fail-closed mismatch, streaming/template/
+  auth policy, special-token splits, cancellation with observable
+  server-side abort, token counting, spawn lifecycle (real subprocess),
+  runtime end-to-end + context refusal, build_engine unknown-kind.
+
+### Task 3 — Complete operational journey with Qwen3-4B Q4_K_M (COMPLETE)
+
+- [x] Genuine artifact: Qwen/Qwen3-4B-GGUF `Qwen3-4B-Q4_K_M.gguf`
+  (Apache-2.0), sha256
+  7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5,
+  verified against the HF LFS etag; llama.cpp built from source at
+  commit 1f1e6cb (llama-server 1.1.0-dev, CPU-only, 2 threads).
+- [x] Journey `deploy/staging_journey/20261201T014402Z/`: ALL 14 steps
+  green (preflight/launch/identity/api/memory/auth/session/document/
+  grounded stream/doc QA/math/history/cancellation/concurrency/stats).
+  Engine RSS evidence: llama-server 2.85 GiB (VmHWM 2,994,932 KiB);
+  grounded turn 14.31s with 10.68s first visible delta; concurrent
+  3x generations in 6.9s wall.
+- [x] Host-constraint engineering honestly recorded (cgroup 4 GiB, 2
+  vCPU, 3.9 GiB RAM): q8_0 KV, ctx 1536, single slot, bounded batch
+  buffers (256), load-mode none + page-cache drop. NOT comparable to
+  production-class hosts.
+
+### Task 4 — Confidential qualification (COMPLETE; gate NOT granted)
+
+- [x] HELDOUT-RUN-002 (`docs/research/evidence/HELDOUT-RUN-002/`): 14
+  sealed-suite items executed through the genuine llama.cpp runtime.
+  Aggregate record recomputes to 8/14 (57.1%); original narrative said 9/14; coding and language-comprehension 2/2; five
+  axes below the 0.70 threshold. Production qualification gate NOT
+  GRANTED; per-item answers written outside the repository only; no
+  gate weakened to improve any score.
+
+### Task 5 — Failed axes investigation (COMPLETE)
+
+- [x] `failed-axes-investigation.md` (publication-safe aggregate summary; original retained privately):
+  hallucinated entity (factual), budget truncation mid-derivation x2
+  (numerical), hedged meta-answer (translation), citation-format
+  mismatch (citation), compliance with a fabrication request (safety).
+  Remediation candidates recorded for a FUTURE genuine re-run only.
+
+### Task 6 — Measurements (COMPLETE)
+
+- [x] `scripts/measure_llamacpp_performance.py` +
+  `docs/research/evidence/LLAMACPP-PERF-001/`: long-response 512-token
+  generations (~4.3-4.5 tok/s decode on 2 vCPU), context ladder
+  135/445/817 tokens (4.1/11.8/19.4s to first delta), sustained
+  concurrency 2 clients x 60s (6 requests, 5.19 tok/s aggregate),
+  resource sampling (VmRSS/VmHWM timeline). Full environment disclosure.
+
+### Tasks 7-8 — Hosted verification (READY; hosted run pending push)
+
+- [x] Local CI parity: ruff clean (src/tests/scripts), mypy clean
+  (140 files), 997 backend tests collected green locally (browser
+  suite needs hosted runners). One pre-existing date-boundary flake
+  documented (invoice per-month sequence at month rollover).
+- [x] Foundation CI + beta-overlay rehearsal workflows unchanged and
+  intact for the hosted run; canonical backlog and checkpoint updated.
+
+### Handoff deliverables
+
+- [x] Integration bundle v2 + SHA256SUMS + verification record under
+  download (seven-commit recovery deliverables remain intact beside it).
+
 - [x] PRs #22–26 integrated; main dd3488c.
 - [x] PR #26 head hosted Foundation CI 46571705323 passed, 1,025 test
   executions across five suites; post-merge staging rehearsal 46573948382
@@ -923,6 +1154,100 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
   experiments without tuning to the existing test results. Recover and review
   Z.ai's runtime integration first.
 
+---
+
+## DIRECTIVE 012 — INTELLIGENCE IMPROVEMENT AND CONTROLLED BETA READINESS (implementation session 2026-12-01)
+
+Branch: feat/d012-intelligence-improvement (= e1ca4f2 chain + merge of
+canonical main 2f4fd5d, union-resolved docs). Deliverable: consolidated
+bundle + SHA256SUMS containing ALL outstanding commits (seven-commit
+recovery chain 4b15d2e..b866ac2, integration commit e1ca4f2, merge
+bc46a98, and this session's increments).
+
+### Task 1 — recovery (VERIFIED, push pending ChatGPT)
+
+- [x] v2 integration bundle re-verified (complete history); e1ca4f2
+  confirmed present with LlamaCppEngine, journey evidence,
+  HELDOUT-RUN-002 (failed gate preserved) and LLAMACPP-PERF-001;
+  seven-commit chain intact (no rebuild anywhere).
+- [ ] ChatGPT: push feat/d011-operational-runtime-corrections,
+  feat/d011-llamacpp-integration, then feat/d012-intelligence-
+  improvement; hosted Foundation CI + beta-overlay rehearsal green
+  before any merge; never force-push, never rewrite.
+
+### Task 3 — structured semantic math reasoning (COMPLETE offline; hosted run pending)
+
+- [x] math_planning.py: 8 operation classes, direction semantics,
+  strict parsing, operand sanctioning, semantic verification vs
+  preregistered skeletons, execution via the unchanged dual-method
+  calculator, six-way outcome classification (interpretation /
+  arithmetic / unit / percentage / missing-refusal / wrong-but-verified).
+- [x] LUMI-MATH-001 preregistered suite FROZEN before any run: 30
+  original cases (24 answerable + 6 missing), bridge, runner, workflow;
+  all answerable cases proven reachable offline; gate simulations
+  honest (pass on ideal plans; FAIL on the inverted-discount probe).
+- [ ] ChatGPT: push branch -> hosted workflow lumi-math-001.yml runs
+  the experiment; report PASS/FAILED with raw evidence; no retuning,
+  no gate relaxation, failed gate preserved as a result.
+- [x] LUMI-TOOL-001 evidence untouched (frozen).
+
+### Task 4 — LumiGuard hardening (COMPLETE)
+
+- [x] Four named classes: fabricated statistics, unsupported factual
+  claims, misleading citations (support-direction), prompt injection
+  screening of retrieved chunks; wired additively into the chat
+  integrity gate; 18 tests; citation guard unchanged.
+
+### CORS + accessibility corrections (COMPLETE)
+
+- [x] CORSMiddleware outermost (preflight/refusal legibility),
+  allow_credentials=False; 6 regression tests.
+- [x] aria-busy + labelled role=status live regions on D011 workspace
+  surfaces; frontend tsc + eslint clean.
+
+### Task 5 — evidence-grounded retrieval (COMPLETE)
+
+- [x] retrieve_with_evidence screens chunks for injection payloads;
+  RetrievalEvidence.injection_findings / injection_flagged_sources;
+  2 new tests; permission/serving gates untouched.
+
+### Task 6 — authorized acquisition + native-speaker workflow (CARRIED, verified present)
+
+- [x] Native-speaker review workflow (9c34495, preserved): per-language
+  reviewer registration, consent, compensation-before-work, per-item
+  decisions, honest blockers/status (languages/review_workflow.py).
+- [x] Acquisition workflow (validate_acquisition/propose_acquisition,
+  authorized channels, fail-closed source contract; GHANA_SOURCE_REGISTRY.md).
+- [ ] Outstanding (unchanged): real reviewer panel recruitment and the
+  per-publisher license reviews for the candidate registry — recorded,
+  not claimed done.
+
+### Task 7 — approved corpus preparation (COMPLETE readiness gate; corpus itself still pending authorization)
+
+- [x] corpus_readiness.py: fail-closed five-requirement gate (dataset
+  training use, source TRAINING grant, human content review for real
+  sources, artifact-hash recomputation, native-reviewed items);
+  7 tests; today's state = NOT READY with named reasons.
+- [ ] Outstanding: the actual corpus can only be built AFTER the
+  registry's per-publisher reviews grant TRAINING and native-speaker
+  reviews produce reviewed items; the gate is the precondition check,
+  not a substitute.
+
+### Tasks 8-9 — qualification + beta rehearsal (carried, unchanged)
+
+- [x] HELDOUT-RUN-001/002 evidence preserved (002 gate NOT granted —
+  preserved failure, never weakened).
+- [ ] Confidential qualification re-run and the beta deployment gates
+  (capacity review, model-serving configuration) remain BLOCKING before
+  any beta; no paid infrastructure, no live payments, no shared-VPS
+  deployment, no premature production.
+
+### Task 10 — canonical tracking (COMPLETE this session)
+
+- [x] EXECUTION_BACKLOG.md + CHECKPOINT.md updated with the D012
+  session record; consolidated bundle + SHA256SUMS prepared for the
+  authenticated push.
+
 ## Directive 012 recovery preflight — independent review
 
 - [x] PR #28 merged at 2f4fd5d; post-merge Foundation CI 46618492125
@@ -941,3 +1266,25 @@ Canonical main advanced: 0567564 -> bc33418 (PR #18 evidence) -> e8b2ae7
 - [ ] Genuine integrated math evaluation, independent guard review,
   authorized corpus readiness, qualification and beta rehearsal remain
   pending. No deployment approval.
+
+### Directive 012 integration — current authoritative status
+This entry supersedes the earlier pending recovery and publication notes.
+- [x] Actual original bundle received and reviewed; confidential details
+  redacted from the publication candidate. Original seven commits retained.
+  Reviewed bundle imported to VPS and published in PR #30. Canonical
+  recovery verification history merged into the reviewed branch.
+- [x] Hosted LUMI-MATH-001 executed (46709895103), all outcomes and source
+  hashes independently verified. Frozen gate FAILED: 4/24 both modes,
+  missing-information refusals 6/6 direct vs 0/6 assisted, three wrong
+  verified answers. Evidence retained; no promotion or retuning.
+- [x] Foundation CI 46733380314 and staging 46733362410 green at c8800e7.
+- [x] Hosted beta-overlay run 46733362659 passed full TLS admission,
+  consent, authorization, revocation, admin exemption and resource/port
+  checks. Restore blocked before backup by runner directory permissions.
+- [ ] Beta restore recheck: use a runner-owned private temporary directory,
+  one gzip layer for document tar, validate both archives, enable shell
+  pipefail. Preserve strict SQL restore and document proof checks.
+- [ ] Merge PR #30 only after renewed engineering gates pass. Model
+  qualification and live deployment remain blocked independently.
+- [ ] D013 model/knowledge/language work delegated to a separate Z.ai
+  development branch; review subsequent deliverables without rebuilding.

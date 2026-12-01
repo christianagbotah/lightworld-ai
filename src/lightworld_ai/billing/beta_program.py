@@ -35,6 +35,7 @@ BETA_TERMS_VERSION = "beta-terms-2026-11-30-v1"
 
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
+STATUS_REVOKED = "revoked"
 
 
 class BetaProgramError(ValueError):
@@ -113,6 +114,49 @@ async def revoke_invite(
     await session.commit()
     await session.refresh(invite)
     return invite
+
+
+async def revoke_participation(
+    session: AsyncSession, *, participation_id: str, actor: str
+) -> BetaParticipationModel:
+    """DIRECTIVE 011 Task 5: revoke ONE participant's access.
+
+    An invitation's revocation stops FUTURE redemptions; THIS operation is
+    the access lever for a user already inside the program: the
+    participation moves to ``revoked`` and the application-level beta
+    admission gate (billing.beta_access) refuses the user from that
+    moment on. Recorded in the audit trail like every mutation.
+    """
+    participation = (
+        await session.execute(
+            select(BetaParticipationModel).where(
+                BetaParticipationModel.id == participation_id
+            )
+        )
+    ).scalar_one_or_none()
+    if participation is None:
+        raise BetaProgramError("participation not found")
+    if participation.status != STATUS_ACTIVE:
+        raise BetaProgramError(
+            f"participation is not active (status {participation.status!r})"
+        )
+    participation.status = STATUS_REVOKED
+    participation.revoked_at = datetime.now(UTC)
+    session.add(
+        AuditEventModel(
+            tenant_id=participation.tenant_id,
+            actor=actor,
+            action="beta.participation_revoked",
+            detail={
+                "participation_id": participation.id,
+                "user_id": participation.user_id,
+                "invite_id": participation.invite_id,
+            },
+        )
+    )
+    await session.commit()
+    await session.refresh(participation)
+    return participation
 
 
 async def redeem_invite(
@@ -318,6 +362,7 @@ class ParticipationPublicDict(TypedDict):
     status: str
     consented_at: str
     left_at: str | None
+    revoked_at: str | None
 
 
 def as_invite_public(invite: BetaInviteModel) -> InvitePublicDict:
@@ -339,6 +384,10 @@ def as_invite_public(invite: BetaInviteModel) -> InvitePublicDict:
 def as_participation_public(
     participation: BetaParticipationModel,
 ) -> ParticipationPublicDict:
+    left_at = (
+        participation.left_at.isoformat() if participation.left_at else None
+    )
+    revoked_at = participation.revoked_at
     return {
         "id": participation.id,
         "user_id": participation.user_id,
@@ -347,5 +396,8 @@ def as_participation_public(
         "terms_version": participation.terms_version,
         "status": participation.status,
         "consented_at": participation.consented_at.isoformat(),
-        "left_at": participation.left_at.isoformat() if participation.left_at else None,
+        "left_at": left_at,
+        "revoked_at": (
+            revoked_at.isoformat() if revoked_at is not None else None
+        ),
     }

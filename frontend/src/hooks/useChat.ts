@@ -250,13 +250,23 @@ export function useChat(options: UseChatOptions): ChatController {
           activeStreamSessionRef.current = sessionUsedId;
         }
 
+        // DIRECTIVE 009 Task 4 / DIRECTIVE 011 Task 6: the REAL document ids
+        // ride with the request (the backend resolves them against the
+        // tenant's own library and turns the verified text into evidence
+        // context). Only documents the library reports as ready are sent:
+        // the backend refuses quarantined/pending attachments, and the
+        // client-side kinds stay advisory for routing only.
         const attachmentKinds = (attachments ?? []).map((item) => item.kind);
+        const attachmentDocumentIds = (attachments ?? [])
+          .filter((item) => item.status === 'ready')
+          .map((item) => item.document_id);
         const response = await openChatStream(
           token,
           sessionUsedId,
           content,
           controller.signal,
           attachmentKinds,
+          attachmentDocumentIds,
         );
         reachedStream = true;
 

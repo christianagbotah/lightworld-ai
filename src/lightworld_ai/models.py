@@ -1264,7 +1264,9 @@ class BetaParticipationModel(Base):
 
     ``terms_version`` pins WHICH beta terms the user accepted at redemption
     time (the version itself lives in ``billing/beta_program.py`` and
-    docs/BETA_TERMS.md); ``status`` is ``active`` or ``left``.
+    docs/BETA_TERMS.md); ``status`` is ``active``, ``left`` or ``revoked``
+    (revoked by an administrator through revoke_participation - the
+    application-level admission gate refuses the user from that moment).
     """
 
     __tablename__ = "beta_participations"
@@ -1285,6 +1287,12 @@ class BetaParticipationModel(Base):
     status: Mapped[str] = mapped_column(String(16), default="active", index=True)
     consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     left_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # DIRECTIVE 011 Task 5: participation revocation timestamp (access
+    # lever for the application-level beta admission gate; the status
+    # moves to 'revoked').
+    revoked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 

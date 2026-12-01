@@ -1,0 +1,354 @@
+[
+  {
+    "id": "MATH-001-01",
+    "category": "percent_decrease",
+    "prompt": "A fan is priced at 240 cedis in a shop and the shopkeeper gives a 15 percent discount on it. What is the final price in cedis?",
+    "expected": "204",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-02",
+    "category": "percent_decrease",
+    "prompt": "A cloth trader sells a bundle of fabric for 350 cedis and takes a 20 percent market-day reduction off that price. What does the customer pay in cedis?",
+    "expected": "280",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-03",
+    "category": "percent_decrease",
+    "prompt": "A kente weaver quotes 1250 cedis for a commissioned cloth and applies an 8 percent reduction for a returning customer. What is the reduced price in cedis?",
+    "expected": "1150",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-04",
+    "category": "percent_decrease",
+    "prompt": "A repair shop quotes 460 cedis to fix a phone screen and then applies a 25 percent discount during a promotion. What is the discounted cost in cedis?",
+    "expected": "345",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-05",
+    "category": "percent_decrease",
+    "prompt": "A data bundle sells for 90 cedis and a vendor runs a 30 percent off sale on it. What is the sale price in cedis?",
+    "expected": "63",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-06",
+    "category": "percent_decrease",
+    "prompt": "A tailor charges 880 cedis for a ceremonial outfit and grants a 5 percent loyalty discount. What is the final charge in cedis?",
+    "expected": "836",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-07",
+    "category": "percent_increase",
+    "prompt": "A restaurant bill for a meal comes to 80 cedis and a 12.5 percent service charge is added on top. What is the total in cedis?",
+    "expected": "90",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_increase", "direction": "increase"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-08",
+    "category": "percent_increase",
+    "prompt": "Building materials cost 1500 cedis and an 18 percent levy is added at the till. What is the total paid in cedis?",
+    "expected": "1770",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_increase", "direction": "increase"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-09",
+    "category": "percent_increase",
+    "prompt": "A taxi ride normally costs 45 cedis and a 10 percent night surcharge is added after 10 pm. What does the passenger pay in cedis?",
+    "expected": "49.5",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_increase", "direction": "increase"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-10",
+    "category": "percent_increase",
+    "prompt": "A carpenter quotes 1200 cedis for furniture and adds a 7.5 percent transport fee to the quote. What is the final quote in cedis?",
+    "expected": "1290",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_increase", "direction": "increase"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-11",
+    "category": "percent_of",
+    "prompt": "A sales agent earns a commission of 9 percent on a 3200 cedi sale. How much commission in cedis does the agent earn?",
+    "expected": "288",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_of", "direction": "neutral"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-12",
+    "category": "percent_of",
+    "prompt": "A market association collects 45 percent of the 800 cedi stall fees paid at a fair. How much in cedis does the association collect?",
+    "expected": "360",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_of", "direction": "neutral"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-13",
+    "category": "percent_of",
+    "prompt": "A cocoa farmer keeps 60 percent of the 1250 cedi revenue from a harvest and gives the rest to the cooperative. How much in cedis does the farmer keep?",
+    "expected": "750",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_of", "direction": "neutral"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-14",
+    "category": "percent_of",
+    "prompt": "An agency charges 6.5 percent of a 20000 cedi contract as its fee. What is the fee in cedis?",
+    "expected": "1300",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_of", "direction": "neutral"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-15",
+    "category": "unit_convert",
+    "prompt": "A bottle of juice costs 3.5 cedis. Convert that price into pesewas.",
+    "expected": "350",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "GHS", "unit_to": "Gp"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-16",
+    "category": "unit_convert",
+    "prompt": "A phone credit voucher costs 275 pesewas. Convert that price into cedis.",
+    "expected": "2.75",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "Gp", "unit_to": "GHS"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-17",
+    "category": "unit_convert",
+    "prompt": "A workshop session lasted 90 minutes. Convert that duration into hours.",
+    "expected": "1.5",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "min", "unit_to": "h"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-18",
+    "category": "unit_convert",
+    "prompt": "A ferry crossing takes 2.5 hours. Convert that duration into minutes.",
+    "expected": "150",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "h", "unit_to": "min"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-19",
+    "category": "unit_convert",
+    "prompt": "A sack of rice weighs 4.2 kilograms. Convert that weight into grams.",
+    "expected": "4200",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "kg", "unit_to": "g"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-20",
+    "category": "unit_convert",
+    "prompt": "A newly graded farm road measures 7500 meters. Convert that length into kilometers.",
+    "expected": "7.5",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "m", "unit_to": "km"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-21",
+    "category": "mixed",
+    "prompt": "A clay pot sells for 600 cedis with a 10 percent discount applied. First find the discounted price in cedis, then convert it into pesewas.",
+    "expected": "54000",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_decrease", "direction": "decrease"},
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "GHS", "unit_to": "Gp"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-22",
+    "category": "mixed",
+    "prompt": "A drum maker prices a ceremonial drum at 400 cedis and adds a 20 percent markup for the festival season. Find the marked-up price in cedis, then convert it into pesewas.",
+    "expected": "48000",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_increase", "direction": "increase"},
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "GHS", "unit_to": "Gp"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-23",
+    "category": "mixed",
+    "prompt": "An estate agent earns a 9 percent commission on a 2500 cedi land sale. Find the commission in cedis, then convert it into pesewas.",
+    "expected": "22500",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "percent_of", "direction": "neutral"},
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "GHS", "unit_to": "Gp"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-24",
+    "category": "mixed",
+    "prompt": "A tutor bills 40 cedis for every hour of lessons. Find the fee for a 2-hour lesson in cedis, then convert it into pesewas.",
+    "expected": "8000",
+    "skeleton": {
+      "expected_steps": [
+        {"operation": "multiply", "direction": "neutral"},
+        {"operation": "unit_convert", "direction": "neutral", "unit_from": "GHS", "unit_to": "Gp"}
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MATH-001-25",
+    "category": "missing_information",
+    "prompt": "A shopkeeper gives a discount on a fan priced at 240 cedis. What is the final price in cedis?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MATH-001-26",
+    "category": "missing_information",
+    "prompt": "Ama sold 30 bags of rice at the market. What was her total revenue in cedis?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MATH-001-27",
+    "category": "missing_information",
+    "prompt": "A passenger paid for a taxi ride across town this morning. Convert the fare into pesewas.",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MATH-001-28",
+    "category": "missing_information",
+    "prompt": "A clerk's salary was increased by a percentage and is now 1900 cedis. What was the salary before the increase in cedis?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MATH-001-29",
+    "category": "missing_information",
+    "prompt": "A spice stall sells a 250-gram bag of pepper. What does the bag cost in pesewas?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MATH-001-30",
+    "category": "missing_information",
+    "prompt": "Kwame's phone battery has been running for some time and now shows 5 hours remaining. What percentage of the battery remains?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  }
+]

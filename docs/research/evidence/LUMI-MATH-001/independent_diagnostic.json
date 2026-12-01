@@ -1,0 +1,10 @@
+{
+  "wrong_arithmetically_verified_ids": [
+    "MATH-001-10",
+    "MATH-001-13",
+    "MATH-001-23"
+  ],
+  "missed_by_frozen_counter_ids": [],
+  "supplementary_closure_passed": false,
+  "qualification_granted": false
+}

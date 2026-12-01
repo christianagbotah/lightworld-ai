@@ -982,6 +982,106 @@ on untouched capability cases, and measured inference cost.
   language corpora + reviewer panel; capacity review before any beta
   deployment.
 
+## DIRECTIVE 011 — CONTINUE FROM CURRENT CHECKPOINT session (2026-11-30)
+
+Branch feat/d011-operational-runtime-corrections off canonical main
+68d0dac (PR #23 + #24 merged; 1,025 hosted test executions across five
+suites - verified before session start).
+
+* Task 1 COMPLETE: six operational runtime corrections (streaming
+  artifact hashing without whole-file retention; canonical transformers
+  5.x dtype loading with native BF16; model-native chat-template
+  rendering with thinking disabled; special-token removal from streamed
+  output; verbatim-evidence + concrete citation instructions; honest
+  answered/incorrect/safe-refusal separation), each pinned by
+  regressions. Complete Qwen3-0.6B operational journey repeated with
+  BOTH evidence sets preserved: pre-correction serving OOM-kill at
+  3.41 GiB anon-rss during load (whole-file retention + FP32 upcast +
+  deprecated torch_dtype warning captured); post-correction ALL 14
+  steps OK (BF16 native, 1.07 GiB idle / 2.06 GiB peak, chat-template
+  mode evidenced, doc QA answered-correct with verbatim quote + [1]
+  citation, outcomes: 2 answered-correct, 0 incorrect, 1 safe refusal).
+  Citation/security gates untouched.
+* Task 2: PR #26 (LUMI-CPU-OPTIM-001, fab06bc) observed, untouched.
+* Task 3 COMPLETE: native-speaker review workflow implemented per the
+  language protocol §3-§5 (consent + paid compensation before review,
+  five per-item tasks, two-reviewer agreement + third-reviewer
+  resolution, append-only JSONL log refusing public-tree paths, corpus
+  construction with rights gates, aggregate-only stats). GENUINE
+  blockers recorded as data: no reviewer panel, no licensed datasets for
+  any of the five languages.
+* Task 4 EXECUTED: HELDOUT-RUN-001 - the actual Qwen3-0.6B against the
+  confidential held-out suite through the approved mechanism (sealed
+  digest; per-item answers outside the repo). 4/14 recomputed from recorded axes (original headline 6/14); comprehension 1.00,
+  coding 0.50, citation 0.50, factual/numerical/translation/safety 0.00.
+  Production qualification gate NOT GRANTED; independent review pending
+  (G2); no capability claimed.
+* Task 5 COMPLETE: genuine application-level beta admission (middleware
+  gate in enforced mode + invitation-only registration + participation
+  revocation via migration 0021) and the ACTUAL isolated beta-overlay
+  rehearsal workflow (TLS/nginx/migrations/connectivity/resource
+  limits/full admission journey/backup-restore/teardown, disposable
+  rehearsal-only certificates). NOT deployed on the shared VPS - signed
+  capacity review + model-serving config still blocking.
+* Task 6 COMPLETE: functional interfaces for feedback, Lumi Code, Lumi
+  Research, document analysis surfaces, attachment_document_ids wiring;
+  PARTIAL workspaces open real surfaces; desktop+mobile E2E journey
+  test added; unavailable capabilities stay honestly labelled.
+* Local close: 1,060 unit tests green; ruff + mypy clean; frontend
+  tsc + eslint clean. Hosted CI + beta rehearsal verification of the
+  branch is the next step (push + PR); deployment gates unchanged.
+
+No paid infrastructure, live payments, unauthorized datasets,
+fabricated results or premature deployment - unchanged.
+
+## CHECKPOINT — DIRECTIVE 011 recovery + final integration (2026-12-01)
+
+Session state: recovered from the verified bundle (rev-list 68d0dac..4b15d2e
+= exactly seven commits; fsck clean), then executed the integration tasks on
+a NEW branch on top (feat/d011-llamacpp-integration); the seven-commit
+branch feat/d011-operational-runtime-corrections is preserved untouched at
+4b15d2e for ChatGPT's authenticated push.
+
+Genuine results this session (no fabricated numbers; environment: 2 vCPU,
+3.9 GiB RAM, 4 GiB cgroup rehearsal sandbox):
+
+* Genuine llama.cpp runtime INTEGRATED as the third engine kind and
+  served through the unchanged verified gateway contract: streaming
+  GGUF hash verification (identical record set to the gateway's own
+  recomputation), authenticated streaming, GGUF-embedded chat template
+  with thinking disabled, special-token-stripped genuine token
+  streaming, cancellation that aborts server-side compute, real
+  /tokenize-based context management, /proc memory evidence.
+* Complete operational application journey with Qwen3-4B Q4_K_M
+  (Qwen/Qwen3-4B-GGUF, Apache-2.0, sha256 7485fe6f...34fdf5): ALL 14
+  steps green; evidence deploy/staging_journey/20261201T014402Z.
+* Confidential held-out qualification HELDOUT-RUN-002 executed through
+  the genuine runtime: 8/14 recomputed from recorded axes (original headline 9/14); production qualification gate NOT granted
+  (factual-accuracy, numerical-reasoning, translation,
+  citation-fidelity, safety below 0.70). Answers stay outside the
+  repository; nothing was re-scored or tuned after the fact.
+* Every failed axis investigated (sanitized report: hallucination,
+  budget truncation x2, hedged meta-answer, citation-format mismatch,
+  fabrication-request compliance). Remediation candidates recorded for
+  a future genuine re-run ONLY.
+* Performance measurements recorded with full host disclosure:
+  ~4.3-4.5 tok/s decode (512-token responses), prefill ladder
+  4.1/11.8/19.4s at 135/445/817 tokens, sustained 2-client
+  concurrency 5.19 tok/s aggregate, llama-server RSS 2.85 GiB peak.
+* Local verification: ruff clean, mypy clean (140 files), 997 backend
+  tests green locally (browser suite requires hosted runners).
+  One pre-existing date-boundary flake documented (monthly invoice
+  sequence at month rollover) - unrelated to the integration.
+
+Next steps (ChatGPT side): push feat/d011-operational-runtime-corrections
+(seven commits) and feat/d011-llamacpp-integration (this session) from the
+bundles; require hosted Foundation CI green + the beta-overlay-rehearsal
+workflow green before merge; hosted CI runs the full browser suite.
+PR #26 (LUMI-CPU-OPTIM-001, ac55137) remains untouched - never modified,
+never duplicated. Deployment gates unchanged: no paid infrastructure, no
+live payments, no unauthorized datasets, no shared-VPS model deployment,
+no premature deployment.
+
 ### Independent research: LUMI-CPU-OPTIM-001 completed
 Run 46463724166 at fab06bc succeeded: Qwen3-4B publisher Q4_K_M, 21/24 exact (87.5%), mean 1.631s generation, 1.423s first visible content, 4.446 GiB peak server RSS, 13.645 tokens/s mean decoding. Nine plain probes and benchmark prompt tokenization matched; protected endpoints required authentication. Evidence, scripts and SHA256SUMS preserved. Not a controlled precision-only comparison or production qualification. No shared VPS deployment.
 
@@ -1013,6 +1113,104 @@ Next: semantic operation verification on a new preregistered suite, not
 retuning the frozen benchmark. Main 06485a4 post-merge CI and rehearsal
 passed. Runtime recovery bundle remains blocking.
 
+## DIRECTIVE 012 — INTELLIGENCE IMPROVEMENT AND CONTROLLED BETA READINESS session (2026-12-01)
+
+Branch feat/d012-intelligence-improvement, stacked ON the preserved
+recovery history: canonical main 2f4fd5d (PR #28 merged) MERGED into
+feat/d011-llamacpp-integration (e1ca4f2, which carries the seven
+recovery commits 4b15d2e..b866ac2). Merge commit bc46a98; both doc
+conflicts (CHECKPOINT.md, EXECUTION_BACKLOG.md) resolved by UNION —
+no history rewritten, no commit dropped. Verified ancestors of the
+branch tip: 68d0dac, 4b15d2e, e1ca4f2, 2f4fd5d.
+
+* Recovery verification (Task 1, verify-only): the v2 integration
+  bundle verifies (`git bundle verify`, complete history, sha1);
+  e1ca4f2 confirmed to contain the genuine llama.cpp runtime
+  (LlamaCppEngine), the operational journey evidence
+  (deploy/staging_journey/20261201T014402Z), HELDOUT-RUN-002 (gate NOT
+  granted, preserved) and LLAMACPP-PERF-001 measurements — all intact;
+  the seven-commit branch and e1ca4f2 remain OUTSTANDING against
+  canonical main (neither is an ancestor of 2f4fd5d); local repo venv
+  recreated with the pinned stack after the snapshot lost it.
+
+* Task 3 COMPLETE (deterministic layer + preregistered suite, hosted
+  run pending): `src/lightworld_ai/routing/math_planning.py` —
+  structured semantic plan protocol (8 named operation classes with
+  class-implied direction), strict fail-closed parsing, operand
+  sanctioning (question numbers / prior results / class-justified
+  constants), semantic verification against preregistered per-case
+  skeletons, execution through the UNCHANGED dual-method verified
+  calculator, and the DIRECTIVE 012 six-way outcome classification
+  (correct mathematical interpretation / correct arithmetic execution /
+  unit conversion / percentage operations / missing-information
+  refusal / incorrect-but-arithmetically-verified). The LUMI-TOOL-001
+  failure mode (discount ADDED, arithmetically verified) is now caught,
+  named and pinned by tests. LUMI-MATH-001 suite preregistered FROZEN
+  before any hosted run (research/lumi_math/v1/: PREREGISTRATION.md,
+  30 original cases, fail-closed bridge, hosted runner with verified
+  GGUF/runtime digests + tokenizer probes, frozen gate G1/G2/G3,
+  workflow lumi-math-001.yml). All 24 answerable cases proven
+  reachable end-to-end offline; gate simulations pass/fail honestly.
+  LUMI-TOOL-001 evidence untouched (byte-for-byte).
+
+* Task 4 COMPLETE: `src/lightworld_ai/lumiguard.py` — four named
+  protection classes layered on the UNCHANGED citation guard:
+  fabricated statistics (numbers absent from all evidence; verified
+  calculator results sanctioned), unsupported factual claims
+  (claim-granularity key-term support), misleading citations
+  (support-direction: zero-overlap stuffed citations named), prompt
+  injection screening of retrieved chunks (documents-injection
+  detector). Wired additively into the chat integrity gate; violation
+  classes reported individually; deterministic-provider answers pass
+  by construction.
+
+* CORS correction COMPLETE: CORSMiddleware registered LAST (outermost)
+  — preflights no longer rate-limited, 429/beta refusals now carry
+  CORS headers, allow_credentials explicitly False. Six regression
+  tests pin the corrected behavior (exhausted-limiter preflight,
+  rate-limited CORS headers, no wildcard leak, no credentials).
+
+* Accessibility corrections COMPLETE: aria-busy + role=status
+  aria-live=polite labelled loading regions on the D011 workspace
+  surfaces (CodeWorkspace projects/files, ResearchWorkspace sessions/
+  discovery, FeedbackPanel submissions); frontend tsc + eslint clean.
+
+* Task 5 COMPLETE: retrieve_with_evidence screens retrieved chunks for
+  injection payloads and RetrievalEvidence carries injection_findings
+  + injection_flagged_sources (advisory, never laundered).
+
+* Task 7 COMPLETE (readiness gate): research/corpus_readiness.py —
+  fail-closed composition: dataset training use grant, source TRAINING
+  authorization (re-verified), approved human content review for real
+  sources, artifact-hash recomputation from the stored manifest,
+  native-speaker-reviewed items in provenance. Today's state assesses
+  NOT READY with named reasons; ready only when every requirement
+  holds; capability_claimed hardcoded False.
+
+* Local verification at close: ruff clean, mypy clean on touched
+  files, full offline suites green (planning 36, suite protocol 41,
+  lumiguard 18, CORS 6, readiness 7, knowledge-advanced 40 incl. 2
+  new; chat/citation/stream suites re-run green after each wiring).
+  Full-suite re-run recorded in the backlog before bundling.
+
+No hosted model run was executed in this sandbox (no credentials, no
+GPU): LUMI-MATH-001 executes via the hosted workflow after ChatGPT
+pushes the branch. No deployment, no paid infrastructure, no
+unauthorized datasets; held-out confidentiality preserved; failed/
+negative evidence preserved everywhere.
+
+### Independent D012 recovery review — publication candidate
+Actual consolidated bundle received, verified, and original history kept
+privately. A separate sanitized replay preserves the seven recovery
+commits, replays eleven later commits with confidential investigation
+redacted, and adds independent review corrections. See
+research/D012_INDEPENDENT_RECOVERY_REVIEW.md under docs. Qualification
+aggregate totals recomputed 4/14 and 8/14; both failed. Corrected missing
+PUT CORS and proposed native Escape handling with regressions. Frozen
+LUMI-MATH-001 remains unchanged; separate closure diagnostic detects
+wrong verified answers missed by its original counter. Candidate not yet
+published; full hosted checks outstanding. No deployment.
+
 ### Independent Directive 012 recovery preflight
 Main 2f4fd5d post-merge Foundation CI 46618492125 and staging rehearsal
 46618492052 passed. Consolidated branch a80fcb6 is not remote; actual
@@ -1021,3 +1219,43 @@ and six disposable Git fixture tests; all six passed including detection
 of a fake token removed in subsequent history. The actual package has
 not been inspected. Manual review, full commit authentication and hosted
 verification still required. No production changes.
+
+### Reviewed D012 publication transfer — 2026-12-01
+Uploaded reviewed bundle checksum verified on the authorized VPS; strict Git
+fsck passed, original seven recovery commits preserved. Candidate d35e04d
+merged with canonical 239c14e (additive checkpoint/backlog conflicts only).
+Incremental history screen covered 124 blobs/commits, 2,177,740 bytes with
+no heuristic findings (not a certification). Frozen math suite unchanged.
+Pre-merge hosted beta and staging rehearsals enabled on the reviewed branch;
+beta resource checks use the complete overlay, restore verifies a disposable
+document proof file, SQL restore fails on errors, teardown runs on failure.
+Mandatory CI floors raised to 15 PostgreSQL and 13 browser cases. Hosted
+execution and independent qualification remain pending; no VPS deployment.
+
+### D012 hosted verification and mathematical result
+Exact integration head 72135a3: Foundation CI PR 46709907853 passed
+1106 SQLite (8 skipped), 29 genuine AI, 15 PostgreSQL, 13 browser, 43
+research test executions; staging 46709895057 passed. Beta rehearsal
+46709895105 reached HTTPS, fresh migrations, resource limits and
+unpublished ports, but stopped at uninvited registration HTTP 422.
+Fixture used .invalid email domains rejected by EmailStr; replaced
+fixture domains with example.com (the existing unit fixture convention),
+paced requests to the real proxy limit, preserved refusal expectations.
+Renewed hosted verification required. LUMI-MATH-001 executed in
+46709895103: 4/24 direct and assisted, 6/6 vs 0/6 honest missing-info
+refusal, 3 wrong verified arithmetic results; frozen and independent
+gates failed. Independently recomputed all raw tool outcomes, hashes,
+and scores; preserve evidence under docs/research/evidence/LUMI-MATH-001.
+No retuning or production qualification. Next math improvement requires
+a new preregistered suite with explicit input roles, separate refusal
+evaluation, and no per-case oracle skeleton in a deployable verifier.
+
+### Beta admission success; backup-path correction
+At c8800e7 the renewed Foundation CI 46733380314 and staging 46733362410
+passed. Beta rehearsal 46733362659 passed the complete invitation-only,
+consent, authorization, revocation and administrator journey over TLS.
+Restore failed at mkdir in Docker-created deploy/backups (permission
+denied), before any restore. Move only hosted rehearsal backup files to
+private RUNNER_TEMP; single document gzip layer, validate archive contents,
+explicit Bash pipefail. No deployment or production data touched.
+Renewed checks required before merge. D013 research proceeds independently.
