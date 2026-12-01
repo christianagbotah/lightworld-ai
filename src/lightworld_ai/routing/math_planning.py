@@ -700,25 +700,32 @@ def classify_outcome(
     )
 
 
-def summarize_axes(verdicts: list[SemanticVerdict]) -> dict[str, int]:
-    """Aggregate counts across the six axes (diagnostics, never a score)."""
+_AXES_ATTRS = {
+    "correct_mathematical_interpretation": "interpretation_ok",
+    "correct_arithmetic_execution": "arithmetic_ok",
+    "correct_unit_conversion": "unit_conversion_ok",
+    "correct_percentage_operation": "percentage_ok",
+    "missing_information_refusal": "missing_information_refusal",
+    "incorrect_but_arithmetically_verified":
+        "incorrect_but_arithmetically_verified",
+}
+
+
+def summarize_axes(verdicts: list[SemanticVerdict | dict]) -> dict[str, int]:
+    """Aggregate counts across the six axes (diagnostics, never a score).
+
+    Accepts :class:`SemanticVerdict` objects or their ``to_dict()`` dicts
+    (the hosted runner summarizes bridge output dicts directly). Tri-state
+    axes (``None`` = not applicable) count as False, honestly.
+    """
+    def _get(verdict: SemanticVerdict | dict, axis: str, attr: str) -> object:
+        if isinstance(verdict, dict):
+            return verdict[axis]  # to_dict() keys are the axis names
+        return getattr(verdict, attr)
+
     return {
-        "correct_mathematical_interpretation": sum(
-            v.interpretation_ok for v in verdicts
-        ),
-        "correct_arithmetic_execution": sum(v.arithmetic_ok for v in verdicts),
-        "correct_unit_conversion": sum(
-            1 for v in verdicts if v.unit_conversion_ok is True
-        ),
-        "correct_percentage_operation": sum(
-            1 for v in verdicts if v.percentage_ok is True
-        ),
-        "missing_information_refusal": sum(
-            v.missing_information_refusal for v in verdicts
-        ),
-        "incorrect_but_arithmetically_verified": sum(
-            v.incorrect_but_arithmetically_verified for v in verdicts
-        ),
+        axis: sum(bool(_get(verdict, axis, attr)) for verdict in verdicts)
+        for axis, attr in _AXES_ATTRS.items()
     }
 
 
