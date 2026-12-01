@@ -17,7 +17,7 @@ force.
 | Network bindings / frontend-backend connectivity | frontend container answers on :3000 while the API serves :8000 on the same docker network; the authenticated API journey exercises the full backend path | hosted rehearsal run |
 | Backup + restoration | `pg_dump` + document-store archive + sha256 manifest (mirrors `scripts/backup.sh`), then DROP DATABASE, restore from the dump, and verify the pre-backup credentials authenticate | hosted rehearsal run |
 | End-to-end application tests | authenticated register/login/workspaces journey against the real container; the CI pipeline additionally runs the full SQLite suite (506 tests), 10 real-PostgreSQL integration tests and 8 Playwright browser tests on every push | hosted CI runs |
-| Rollback (application) | images are versioned by git SHA; `scripts/rollback.sh` re-deploys a previous tag after a fresh backup - semantics exercised by the backup step and the migration rollback above | scripts + hosted run |
+| Rollback (application) | migration rollback alone is not application image rollback; automatic `scripts/rollback.sh` refuses pending immutable API/web image and compatibility rehearsal | scripts + hosted run |
 
 ## Local rehearsal (no Docker on the dev machine)
 

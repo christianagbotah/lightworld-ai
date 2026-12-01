@@ -1288,3 +1288,19 @@ This entry supersedes the earlier pending recovery and publication notes.
   qualification and live deployment remain blocked independently.
 - [ ] D013 model/knowledge/language work delegated to a separate Z.ai
   development branch; review subsequent deliverables without rebuilding.
+
+### Independent operator recovery hardening (follow-on to PR #30)
+- [x] Beta-overlay rehearsal 46737028377 passed, including actual database
+  and document restore and post-restore admission enforcement.
+- [x] Remove implicit staging-target restore and misleading tag rollback.
+  Add explicit Compose project/profile selection, quiescence requirement,
+  private v2 archive with strict manifest, safe archive paths and digest
+  checks. Restore into a fresh scratch project only; no live replacement.
+- [x] 13 local synthetic operator-safety tests passed. Runbook updated;
+  old backup formats retained, automatic rollback refuses pending immutable
+  release-pair compatibility and real rollback rehearsal.
+- [ ] Hosted operator script rehearsal: actual separate database/document
+  restoration and unchanged source verification. No source deletion.
+- [ ] Review staging deploy/migration orchestration, immutable image
+  manifests, host-specific recovery and authorized cutover plan. No
+  production deployment or model qualification granted.

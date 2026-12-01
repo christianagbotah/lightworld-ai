@@ -50,15 +50,49 @@ curl -fsS https://<beta-host>/api/v1/health
 
 Record the deployed image digests and the git commit in the beta log.
 
-## 2. Backups (before every rollout + nightly)
+## 2. Backups (before rollout and scheduled maintenance)
+
+The operator must establish a maintenance window and quiesce ALL writers
+(including API, external workers and any direct database/document writes).
+The backup tool refuses a running API. It does not stop services itself,
+and the operator's quiescence attestation is not a distributed snapshot.
+Choose a new private backup directory outside the repository and any
+public web root. Prebuild the verified API image before backup.
 
 ```bash
-scripts/backup.sh            # existing tool: dumps + sha256 manifest
-sha256sum -c <manifest>      # manifest verification must PASS
+scripts/backup.sh /secure/backups/lumi-beta-unique-id \
+    --project lightworld-beta --profile beta \
+    --env-file /etc/lightworld/beta/beta.env --writers-quiesced
+python3 scripts/recovery_ops.py verify /secure/backups/lumi-beta-unique-id
 ```
 
-Restore rehearsal (quarterly minimum): restore into a scratch database
-from the newest verified manifest and run the smoke suite against it.
+The v2 backup format includes one gzip layer per archive, strict checksums,
+operator-attested quiescence metadata and verified document paths. The
+final checksum manifest is created only after verification. Copy the
+backup to protected off-host storage. Do not use an untrusted SQL dump;
+checksums detect corruption, not source authenticity. Keep older backup
+formats intact pending reviewed migration.
+
+Restore rehearsal: use an isolated Docker host and a newly named
+`lightworld-restore-<unique-id>` Compose project, a dedicated staging
+environment file and the verified API image built for that project.
+The scratch tool refuses pre-existing containers, networks or volumes.
+It restores into a fresh database without dropping the source database,
+re-exports document content for digest comparison and does not start
+API/web traffic. Serialize operations; do not reuse scratch project names.
+The operator must separately verify application-level consistency and
+readiness before any cutover.
+
+```bash
+scripts/restore.sh /secure/backups/lumi-beta-unique-id \
+    --project lightworld-restore-unique-id --profile staging \
+    --env-file /secure/scratch.env \
+    --confirm-project lightworld-restore-unique-id --trusted-backup
+```
+
+Live replacement of the beta database is deliberately unsupported by this
+script. Any live cutover, restoration or removal of scratch data needs a
+separate reviewed maintenance plan and explicit authorization.
 
 ## 3. Monitoring
 
@@ -70,23 +104,24 @@ Watch: API health, pg health, document store growth, chat rate-limit
 rejections (proxy + app), and model-serving latency percentiles. Alert
 thresholds live with the beta operator, not in this repository.
 
-## 4. Rollback (the only reason we keep the previous release)
+## 4. Rollback (retain only one verified previous release)
 
-```bash
-# 1. stop traffic
-docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
-    --env-file /etc/lightworld/beta/beta.env stop api web
-# 2. restore the last verified database backup if the release changed
-#    schema or data semantics (migrations run forward-only; a rollback
-#    that crosses a migration needs the restore, never a downgrade)
-scripts/restore.sh <manifest>   # when schema/data changed
-# 3. deploy the PREVIOUS verified release (tag/commit + image digests
-#    recorded in the beta log at its rollout)
-git -C <checkout> checkout <previous-release-ref>
-docker compose -p lightworld-beta -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml \
-    --env-file /etc/lightworld/beta/beta.env up -d --build api web
-# 4. verify health + one real chat turn + one document upload end-to-end
-```
+Automatic rollback is currently refused by `scripts/rollback.sh` because
+the old command checked a tag but did not actually select it in Compose.
+Before activating rollback, the release process must bind immutable API
+and web image digests, the migration identity, configuration compatibility,
+and the last verified backup to a release record. Exercise a rollback to
+the actual previous release in an isolated environment before cutover.
+Do not assume that checking out an old source commit or restarting Compose
+selects a compatible image. Do not use the scratch restore tool to replace
+a live database.
+
+When a release fails, freeze traffic under an approved maintenance plan,
+preserve current state, and review the prior release and schema
+compatibility. If migration semantics changed, restore into a separate
+verified scratch stack and validate its data before a separately authorized
+cutover. Retain the active verified release plus one verified rollback
+release; no deletion of other services or data is authorized here.
 
 ## 5. Incident handling
 

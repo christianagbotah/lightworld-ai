@@ -1259,3 +1259,13 @@ denied), before any restore. Move only hosted rehearsal backup files to
 private RUNNER_TEMP; single document gzip layer, validate archive contents,
 explicit Bash pipefail. No deployment or production data touched.
 Renewed checks required before merge. D013 research proceeds independently.
+
+### Follow-on operator recovery tools
+Beta-overlay run 46737028377 at 7277a8d passed. Separate follow-on branch
+hardening/d012-operator-recovery replaces implicit staging backup/restore
+with explicit project-bound, quiesced backup and fresh scratch-only
+restore; strict v2 manifest and document inventory, no database drops.
+13 local synthetic safety tests passed. Hosted script rehearsal added.
+Old rollback command did not actually select the previous image; now
+refuses until immutable release pair/compatibility and rollback rehearsal
+exist. No live operations executed. D013 implementation remains separate.
