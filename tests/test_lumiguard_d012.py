@@ -133,6 +133,14 @@ class TestUnsupportedClaims:
         )
         assert violations == []
 
+    def test_platform_abstention_template_exempt(self) -> None:
+        # The platform-authored abstention sentence is framing, not a
+        # factual claim: it must never be flagged as unsupported.
+        from lightworld_ai.text_contract import ABSTENTION_TEMPLATE
+
+        violations = check_unsupported_claims(ABSTENTION_TEMPLATE, [CHUNK])
+        assert violations == []
+
 
 class TestMisleadingCitations:
     def test_supporting_citation_passes(self) -> None:

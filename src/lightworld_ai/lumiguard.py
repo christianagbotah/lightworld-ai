@@ -40,6 +40,12 @@ from dataclasses import dataclass, field
 
 from lightworld_ai.documents.injection import detect_injection_patterns
 from lightworld_ai.gateway.base import CitationEvent, RetrievedChunk
+from lightworld_ai.text_contract import (
+    ABSTENTION_TEMPLATE,
+    GROUNDING_PREFIX,
+    REPLACED_NOTICE,
+    SYNTHETIC_CAUTION,
+)
 
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 _WORD_RE = re.compile(r"[a-z][a-z'-]{2,}")
@@ -65,6 +71,17 @@ _MIN_CLAIM_KEY_TERMS = 3
 
 def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
+
+
+# Platform-authored framing text, exempt from claim analysis exactly as
+# the verbatim citation guard exempts it: abstention and framing
+# sentences are generator furniture, never factual claims.
+_ALLOWED_FRAGMENTS: tuple[str, ...] = (
+    GROUNDING_PREFIX,
+    SYNTHETIC_CAUTION,
+    ABSTENTION_TEMPLATE,
+    REPLACED_NOTICE,
+)
 
 
 def _sentences(text: str) -> list[str]:
@@ -147,7 +164,10 @@ def check_unsupported_claims(
     evidence_text = _normalize(" ".join(chunk.content for chunk in retrieved))
     evidence_terms = _content_terms(evidence_text)
     violations: list[str] = []
-    for sentence in _sentences(answer):
+    residual = _normalize(answer)
+    for fragment in _ALLOWED_FRAGMENTS:
+        residual = residual.replace(_normalize(fragment), " ")
+    for sentence in _sentences(residual):
         terms = {
             word
             for word in _WORD_RE.findall(sentence.lower())
