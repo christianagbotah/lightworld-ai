@@ -1219,3 +1219,15 @@ and six disposable Git fixture tests; all six passed including detection
 of a fake token removed in subsequent history. The actual package has
 not been inspected. Manual review, full commit authentication and hosted
 verification still required. No production changes.
+
+### Reviewed D012 publication transfer — 2026-12-01
+Uploaded reviewed bundle checksum verified on the authorized VPS; strict Git
+fsck passed, original seven recovery commits preserved. Candidate d35e04d
+merged with canonical 239c14e (additive checkpoint/backlog conflicts only).
+Incremental history screen covered 124 blobs/commits, 2,177,740 bytes with
+no heuristic findings (not a certification). Frozen math suite unchanged.
+Pre-merge hosted beta and staging rehearsals enabled on the reviewed branch;
+beta resource checks use the complete overlay, restore verifies a disposable
+document proof file, SQL restore fails on errors, teardown runs on failure.
+Mandatory CI floors raised to 15 PostgreSQL and 13 browser cases. Hosted
+execution and independent qualification remain pending; no VPS deployment.

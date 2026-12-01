@@ -36,6 +36,7 @@ on:
     branches:
       - main
       - feat/d011-operational-runtime-corrections
+      - review/d012-sanitized-integration
 
 permissions:
   contents: read
@@ -49,6 +50,7 @@ env:
 jobs:
   beta-overlay-rehearsal:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -111,8 +113,9 @@ jobs:
 
       - name: Resource limits are present on every container
         run: |
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
           for service in postgres api web proxy; do
-            MEM=$(docker inspect "$(docker compose -p "$PROJECT" ps -q "$service")" \
+            MEM=$(docker inspect "$(docker compose -p "$PROJECT" -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml ps -q "$service")" \
               --format '{{.HostConfig.Memory}}')
             echo "$service memory limit: ${MEM}"
             test "${MEM}" -gt 0
@@ -132,6 +135,12 @@ jobs:
           if curl -fsS http://localhost:3000 >/dev/null 2>&1; then
             echo "REFUSED: direct web port is reachable"; exit 1
           fi
+          export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
+          for service in postgres api web; do
+            ID=$(docker compose -p "$PROJECT" -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml ps -q "$service")
+            test -n "$ID"
+            docker inspect "$ID" --format '{{json .HostConfig.PortBindings}}'               | python3 -c 'import json,sys; assert not json.load(sys.stdin)'
+          done
           echo "only the proxy publishes ports"
 
       - name: Web frontend served through the proxy
@@ -197,8 +206,8 @@ jobs:
           grep -q "not-invited" /tmp/gated.json
 
           # 7. The CONSENTED redemption admits the user.
-          TERMS=$(curl -fsS -k "$BASE/api/v1/commercial/beta/status" \
-            -H "Authorization: Bearer ${TOKEN}" | true)
+          curl -fsS -k "$BASE/api/v1/commercial/beta/status" \
+            -H "Authorization: Bearer ${TOKEN}" >/dev/null
           REDEEM=$(curl -s -o /tmp/redeem.json -w '%{http_code}' -k \
             -X POST "$BASE/api/v1/commercial/beta/redeem" \
             -H "Authorization: Bearer ${TOKEN}" \
@@ -243,6 +252,7 @@ jobs:
           # Same shape as scripts/backup.sh, bound to the isolated project.
           ${COMPOSE} exec -T postgres pg_dump -U lightworld -d lightworld \
             | gzip > "deploy/backups/${STAMP}/db.sql.gz"
+          ${COMPOSE} exec -T api sh -c 'printf %s beta-rehearsal-document > /var/lib/lightworld/documents/.rehearsal-restore-proof'
           ${COMPOSE} exec -T api tar -C /var/lib/lightworld -czf - documents \
             | gzip > "deploy/backups/${STAMP}/documents.tar.gz"
           {
@@ -253,17 +263,29 @@ jobs:
 
           # Genuine restore: drop + recreate + reload the dump, then prove
           # the schema AND the admission data came back.
-          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+          # This database belongs exclusively to the ephemeral hosted runner.
+          test "$GITHUB_ACTIONS" = "true"
+          test "$PROJECT" = "lightworld-beta-rehearsal"
+          ${COMPOSE} stop proxy api
+          ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d postgres -c \
             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='lightworld' AND pid <> pg_backend_pid();" >/dev/null
-          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+          ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d postgres -c \
             "DROP DATABASE IF EXISTS lightworld;"
-          ${COMPOSE} exec -T postgres psql -U lightworld -d postgres -c \
+          ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d postgres -c \
             "CREATE DATABASE lightworld;"
           gunzip -c "deploy/backups/${STAMP}/db.sql.gz" \
-            | ${COMPOSE} exec -T postgres psql -U lightworld -d lightworld -q
+            | ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d lightworld -q
+          # Remove only the disposable proof file, not the mounted volume root.
+          ${COMPOSE} run --rm --no-deps -T api sh -c 'rm /var/lib/lightworld/documents/.rehearsal-restore-proof'
           gunzip -c "deploy/backups/${STAMP}/documents.tar.gz" \
-            | ${COMPOSE} exec -T api sh -c \
-            "rm -rf /var/lib/lightworld/documents && tar -C /var/lib/lightworld -xzf -"
+            | ${COMPOSE} run --rm --no-deps -T api tar -C /var/lib/lightworld -xzf -
+          ${COMPOSE} run --rm --no-deps -T api sh -c 'test "$(cat /var/lib/lightworld/documents/.rehearsal-restore-proof)" = beta-rehearsal-document'
+          ${COMPOSE} up -d api proxy
+          for i in $(seq 1 40); do
+            curl -fsS -k https://localhost/api/v1/health >/dev/null 2>&1 && break
+            sleep 3
+          done
+          curl -fsS -k https://localhost/api/v1/health >/dev/null
 
           HEAD=$(${COMPOSE} exec -T postgres psql -U lightworld -d lightworld -tAc \
             "select version_num from alembic_version;")
@@ -288,6 +310,7 @@ jobs:
           grep -q "revoked" /tmp/post-restore.json
 
       - name: Teardown (nothing persists)
+        if: always()
         run: |
           export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
           docker compose -p "$PROJECT" \
