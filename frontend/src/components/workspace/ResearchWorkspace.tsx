@@ -285,7 +285,11 @@ export function ResearchWorkspace({ token }: ResearchWorkspaceProps) {
         message="Deterministic research workflow: approved-registry discovery, credibility metadata, evidence comparison and report assembly are real. Report prose is your own text - no model writes it."
       />
 
-      <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4" aria-label="Research sessions">
+      <section
+        className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4"
+        aria-label="Research sessions"
+        aria-busy={loading}
+      >
         <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted">Sessions</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="flex-1">
@@ -320,7 +324,8 @@ export function ResearchWorkspace({ token }: ResearchWorkspaceProps) {
           </div>
         </div>
         {loading ? (
-          <div className="flex items-center justify-center py-4">
+          <div role="status" aria-live="polite" className="flex items-center justify-center py-4">
+            <span className="sr-only">Loading your research sessions…</span>
             <Spinner />
           </div>
         ) : (
@@ -356,7 +361,11 @@ export function ResearchWorkspace({ token }: ResearchWorkspaceProps) {
 
       {selected !== null && (
         <>
-          <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-2 p-4" aria-label="Source discovery">
+          <section
+            className="flex flex-col gap-3 rounded-xl border border-line bg-surface-2 p-4"
+            aria-label="Source discovery"
+            aria-busy={discovering}
+          >
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted">Source discovery</h3>
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="flex-1">

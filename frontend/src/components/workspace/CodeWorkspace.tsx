@@ -301,7 +301,11 @@ export function CodeWorkspace({ token }: CodeWorkspaceProps) {
         message="Deterministic code tooling only: projects, files, revisions, diffs and static checks are real and computed locally. Nothing here executes your code and no model writes or explains code."
       />
 
-      <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4" aria-label="Code projects">
+      <section
+        className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4"
+        aria-label="Code projects"
+        aria-busy={loading}
+      >
         <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted">Projects</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="flex-1">
@@ -321,7 +325,8 @@ export function CodeWorkspace({ token }: CodeWorkspaceProps) {
           </div>
         </div>
         {loading ? (
-          <div className="flex items-center justify-center py-4">
+          <div role="status" aria-live="polite" className="flex items-center justify-center py-4">
+            <span className="sr-only">Loading your code projects…</span>
             <Spinner />
           </div>
         ) : (
@@ -353,7 +358,11 @@ export function CodeWorkspace({ token }: CodeWorkspaceProps) {
       </section>
 
       {selected !== null && (
-        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-2 p-4" aria-label="Project files">
+        <section
+          className="flex flex-col gap-3 rounded-xl border border-line bg-surface-2 p-4"
+          aria-label="Project files"
+          aria-busy={filesLoading}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted">Files</h3>
             <Badge tone="neutral">{selected.name}</Badge>

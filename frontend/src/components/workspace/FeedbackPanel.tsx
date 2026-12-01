@@ -233,11 +233,16 @@ export function FeedbackPanel({ token }: FeedbackPanelProps) {
         </Button>
       </section>
 
-      <section className="flex flex-col gap-2" aria-label="Your submissions">
+      <section
+        className="flex flex-col gap-2"
+        aria-label="Your submissions"
+        aria-busy={listLoading}
+      >
         <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted">Your submissions</h3>
         {listError !== null && <Banner tone="error" message={listError} onDismiss={() => void reload()} />}
         {listLoading ? (
-          <div className="flex items-center justify-center py-6">
+          <div role="status" aria-live="polite" className="flex items-center justify-center py-6">
+            <span className="sr-only">Loading your submissions…</span>
             <Spinner />
           </div>
         ) : (
