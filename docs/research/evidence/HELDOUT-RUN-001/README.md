@@ -17,7 +17,7 @@ run log outside the repository.
 
 ## Result (exactly as computed — no fabrication)
 
-Items: 14 (2 per capability axis). Passed: 6.
+Items: 14 (2 per capability axis). Recomputed from recorded per-axis counts: 4 passed. The original narrative stated 6; the aggregate record is preserved unchanged and independent re-scoring remains pending.
 
 | axis | cases | passed | accuracy |
 |---|---|---|---|

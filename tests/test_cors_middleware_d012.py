@@ -148,3 +148,18 @@ async def test_authenticated_cross_origin_flow_works(client) -> None:
     )
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+
+
+@pytest.mark.asyncio
+async def test_code_file_put_preflight(client) -> None:
+    response = await client.options(
+        "/api/v1/code/projects/example/files",
+        headers={
+            "Origin": ALLOWED_ORIGIN,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
+    assert "PUT" in response.headers["access-control-allow-methods"]

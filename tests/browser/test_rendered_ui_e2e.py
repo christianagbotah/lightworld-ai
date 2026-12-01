@@ -659,7 +659,10 @@ class TestDirective011WorkspaceSurfaces:
         await page.wait_for_selector(
             '[data-testid="static-checks-result"] >> text=passed', timeout=15000
         )
+        # Exercise the real focus-loss case after static checks.
+        await page.evaluate("document.activeElement?.blur()")
         await page.keyboard.press("Escape")
+        await page.wait_for_selector('[data-testid="code-workspace"]', state="hidden")
 
         # --- Lumi Research: honest unavailability note + create a session.
         await self._open_workspace(

@@ -1012,7 +1012,7 @@ suites - verified before session start).
   any of the five languages.
 * Task 4 EXECUTED: HELDOUT-RUN-001 - the actual Qwen3-0.6B against the
   confidential held-out suite through the approved mechanism (sealed
-  digest; per-item answers outside the repo). 6/14; comprehension 1.00,
+  digest; per-item answers outside the repo). 4/14 recomputed from recorded axes (original headline 6/14); comprehension 1.00,
   coding 0.50, citation 0.50, factual/numerical/translation/safety 0.00.
   Production qualification gate NOT GRANTED; independent review pending
   (G2); no capability claimed.
@@ -1056,7 +1056,7 @@ Genuine results this session (no fabricated numbers; environment: 2 vCPU,
   (Qwen/Qwen3-4B-GGUF, Apache-2.0, sha256 7485fe6f...34fdf5): ALL 14
   steps green; evidence deploy/staging_journey/20261201T014402Z.
 * Confidential held-out qualification HELDOUT-RUN-002 executed through
-  the genuine runtime: 9/14; production qualification gate NOT granted
+  the genuine runtime: 8/14 recomputed from recorded axes (original headline 9/14); production qualification gate NOT granted
   (factual-accuracy, numerical-reasoning, translation,
   citation-fidelity, safety below 0.70). Answers stay outside the
   repository; nothing was re-scored or tuned after the fact.
@@ -1198,3 +1198,15 @@ GPU): LUMI-MATH-001 executes via the hosted workflow after ChatGPT
 pushes the branch. No deployment, no paid infrastructure, no
 unauthorized datasets; held-out confidentiality preserved; failed/
 negative evidence preserved everywhere.
+
+### Independent D012 recovery review — publication candidate
+Actual consolidated bundle received, verified, and original history kept
+privately. A separate sanitized replay preserves the seven recovery
+commits, replays eleven later commits with confidential investigation
+redacted, and adds independent review corrections. See
+research/D012_INDEPENDENT_RECOVERY_REVIEW.md under docs. Qualification
+aggregate totals recomputed 4/14 and 8/14; both failed. Corrected missing
+PUT CORS and proposed native Escape handling with regressions. Frozen
+LUMI-MATH-001 remains unchanged; separate closure diagnostic detects
+wrong verified answers missed by its original counter. Candidate not yet
+published; full hosted checks outstanding. No deployment.

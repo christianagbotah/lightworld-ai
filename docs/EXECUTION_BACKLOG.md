@@ -1093,14 +1093,14 @@ protocol: verification-output.txt -> SHA256SUMS.txt -> sha256sum -c).
 
 - [x] HELDOUT-RUN-002 (`docs/research/evidence/HELDOUT-RUN-002/`): 14
   sealed-suite items executed through the genuine llama.cpp runtime.
-  Result 9/14 (64.3%); coding and language-comprehension 2/2; five
+  Aggregate record recomputes to 8/14 (57.1%); original narrative said 9/14; coding and language-comprehension 2/2; five
   axes below the 0.70 threshold. Production qualification gate NOT
   GRANTED; per-item answers written outside the repository only; no
   gate weakened to improve any score.
 
 ### Task 5 — Failed axes investigation (COMPLETE)
 
-- [x] `failed-axes-investigation.md` (sanitized, no private content):
+- [x] `failed-axes-investigation.md` (publication-safe aggregate summary; original retained privately):
   hallucinated entity (factual), budget truncation mid-derivation x2
   (numerical), hedged meta-answer (translation), citation-format
   mismatch (citation), compliance with a fabrication request (safety).
