@@ -1247,3 +1247,22 @@ bc46a98, and this session's increments).
 - [x] EXECUTION_BACKLOG.md + CHECKPOINT.md updated with the D012
   session record; consolidated bundle + SHA256SUMS prepared for the
   authenticated push.
+
+## Directive 012 recovery preflight — independent review
+
+- [x] PR #28 merged at 2f4fd5d; post-merge Foundation CI 46618492125
+  and staging rehearsal 46618492052 passed. LUMI-TOOL-001 preserved:
+  direct 8/24, assisted 19/24, one wrong verified calculation; acceptance
+  gate failed.
+- [x] Implement offline consolidated bundle preflight with exact expected
+  refs, checksum, complete history, strict Git integrity, ancestry,
+  required evidence presence, and incremental historical secret/path
+  screening. Six disposable Git fixture tests pass.
+- [ ] Actual Directive 012 package at a80fcb6 remains unavailable.
+  Obtain lightworld-ai-d012-consolidated.bundle and matching SHA256SUMS.txt.
+  Do not rebuild or discard original commits. Run preflight in an
+  isolated resource-limited environment and manually review all changes
+  before publishing any refs.
+- [ ] Genuine integrated math evaluation, independent guard review,
+  authorized corpus readiness, qualification and beta rehearsal remain
+  pending. No deployment approval.

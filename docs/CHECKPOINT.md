@@ -1210,3 +1210,12 @@ PUT CORS and proposed native Escape handling with regressions. Frozen
 LUMI-MATH-001 remains unchanged; separate closure diagnostic detects
 wrong verified answers missed by its original counter. Candidate not yet
 published; full hosted checks outstanding. No deployment.
+
+### Independent Directive 012 recovery preflight
+Main 2f4fd5d post-merge Foundation CI 46618492125 and staging rehearsal
+46618492052 passed. Consolidated branch a80fcb6 is not remote; actual
+bundle unavailable. Added a read-only, non-publishing bundle verifier
+and six disposable Git fixture tests; all six passed including detection
+of a fake token removed in subsequent history. The actual package has
+not been inspected. Manual review, full commit authentication and hosted
+verification still required. No production changes.
