@@ -1112,3 +1112,89 @@ gate FAILED. Evidence independently recomputed and preserved in PR #28.
 Next: semantic operation verification on a new preregistered suite, not
 retuning the frozen benchmark. Main 06485a4 post-merge CI and rehearsal
 passed. Runtime recovery bundle remains blocking.
+
+## DIRECTIVE 012 — INTELLIGENCE IMPROVEMENT AND CONTROLLED BETA READINESS session (2026-12-01)
+
+Branch feat/d012-intelligence-improvement, stacked ON the preserved
+recovery history: canonical main 2f4fd5d (PR #28 merged) MERGED into
+feat/d011-llamacpp-integration (e1ca4f2, which carries the seven
+recovery commits 4b15d2e..b866ac2). Merge commit bc46a98; both doc
+conflicts (CHECKPOINT.md, EXECUTION_BACKLOG.md) resolved by UNION —
+no history rewritten, no commit dropped. Verified ancestors of the
+branch tip: 68d0dac, 4b15d2e, e1ca4f2, 2f4fd5d.
+
+* Recovery verification (Task 1, verify-only): the v2 integration
+  bundle verifies (`git bundle verify`, complete history, sha1);
+  e1ca4f2 confirmed to contain the genuine llama.cpp runtime
+  (LlamaCppEngine), the operational journey evidence
+  (deploy/staging_journey/20261201T014402Z), HELDOUT-RUN-002 (gate NOT
+  granted, preserved) and LLAMACPP-PERF-001 measurements — all intact;
+  the seven-commit branch and e1ca4f2 remain OUTSTANDING against
+  canonical main (neither is an ancestor of 2f4fd5d); local repo venv
+  recreated with the pinned stack after the snapshot lost it.
+
+* Task 3 COMPLETE (deterministic layer + preregistered suite, hosted
+  run pending): `src/lightworld_ai/routing/math_planning.py` —
+  structured semantic plan protocol (8 named operation classes with
+  class-implied direction), strict fail-closed parsing, operand
+  sanctioning (question numbers / prior results / class-justified
+  constants), semantic verification against preregistered per-case
+  skeletons, execution through the UNCHANGED dual-method verified
+  calculator, and the DIRECTIVE 012 six-way outcome classification
+  (correct mathematical interpretation / correct arithmetic execution /
+  unit conversion / percentage operations / missing-information
+  refusal / incorrect-but-arithmetically-verified). The LUMI-TOOL-001
+  failure mode (discount ADDED, arithmetically verified) is now caught,
+  named and pinned by tests. LUMI-MATH-001 suite preregistered FROZEN
+  before any hosted run (research/lumi_math/v1/: PREREGISTRATION.md,
+  30 original cases, fail-closed bridge, hosted runner with verified
+  GGUF/runtime digests + tokenizer probes, frozen gate G1/G2/G3,
+  workflow lumi-math-001.yml). All 24 answerable cases proven
+  reachable end-to-end offline; gate simulations pass/fail honestly.
+  LUMI-TOOL-001 evidence untouched (byte-for-byte).
+
+* Task 4 COMPLETE: `src/lightworld_ai/lumiguard.py` — four named
+  protection classes layered on the UNCHANGED citation guard:
+  fabricated statistics (numbers absent from all evidence; verified
+  calculator results sanctioned), unsupported factual claims
+  (claim-granularity key-term support), misleading citations
+  (support-direction: zero-overlap stuffed citations named), prompt
+  injection screening of retrieved chunks (documents-injection
+  detector). Wired additively into the chat integrity gate; violation
+  classes reported individually; deterministic-provider answers pass
+  by construction.
+
+* CORS correction COMPLETE: CORSMiddleware registered LAST (outermost)
+  — preflights no longer rate-limited, 429/beta refusals now carry
+  CORS headers, allow_credentials explicitly False. Six regression
+  tests pin the corrected behavior (exhausted-limiter preflight,
+  rate-limited CORS headers, no wildcard leak, no credentials).
+
+* Accessibility corrections COMPLETE: aria-busy + role=status
+  aria-live=polite labelled loading regions on the D011 workspace
+  surfaces (CodeWorkspace projects/files, ResearchWorkspace sessions/
+  discovery, FeedbackPanel submissions); frontend tsc + eslint clean.
+
+* Task 5 COMPLETE: retrieve_with_evidence screens retrieved chunks for
+  injection payloads and RetrievalEvidence carries injection_findings
+  + injection_flagged_sources (advisory, never laundered).
+
+* Task 7 COMPLETE (readiness gate): research/corpus_readiness.py —
+  fail-closed composition: dataset training use grant, source TRAINING
+  authorization (re-verified), approved human content review for real
+  sources, artifact-hash recomputation from the stored manifest,
+  native-speaker-reviewed items in provenance. Today's state assesses
+  NOT READY with named reasons; ready only when every requirement
+  holds; capability_claimed hardcoded False.
+
+* Local verification at close: ruff clean, mypy clean on touched
+  files, full offline suites green (planning 36, suite protocol 41,
+  lumiguard 18, CORS 6, readiness 7, knowledge-advanced 40 incl. 2
+  new; chat/citation/stream suites re-run green after each wiring).
+  Full-suite re-run recorded in the backlog before bundling.
+
+No hosted model run was executed in this sandbox (no credentials, no
+GPU): LUMI-MATH-001 executes via the hosted workflow after ChatGPT
+pushes the branch. No deployment, no paid infrastructure, no
+unauthorized datasets; held-out confidentiality preserved; failed/
+negative evidence preserved everywhere.

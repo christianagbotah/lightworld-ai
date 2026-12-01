@@ -1153,3 +1153,97 @@ protocol: verification-output.txt -> SHA256SUMS.txt -> sha256sum -c).
 - [ ] Analyze follow-up dataset design and bounded tool-grounded reasoning
   experiments without tuning to the existing test results. Recover and review
   Z.ai's runtime integration first.
+
+---
+
+## DIRECTIVE 012 — INTELLIGENCE IMPROVEMENT AND CONTROLLED BETA READINESS (implementation session 2026-12-01)
+
+Branch: feat/d012-intelligence-improvement (= e1ca4f2 chain + merge of
+canonical main 2f4fd5d, union-resolved docs). Deliverable: consolidated
+bundle + SHA256SUMS containing ALL outstanding commits (seven-commit
+recovery chain 4b15d2e..b866ac2, integration commit e1ca4f2, merge
+bc46a98, and this session's increments).
+
+### Task 1 — recovery (VERIFIED, push pending ChatGPT)
+
+- [x] v2 integration bundle re-verified (complete history); e1ca4f2
+  confirmed present with LlamaCppEngine, journey evidence,
+  HELDOUT-RUN-002 (failed gate preserved) and LLAMACPP-PERF-001;
+  seven-commit chain intact (no rebuild anywhere).
+- [ ] ChatGPT: push feat/d011-operational-runtime-corrections,
+  feat/d011-llamacpp-integration, then feat/d012-intelligence-
+  improvement; hosted Foundation CI + beta-overlay rehearsal green
+  before any merge; never force-push, never rewrite.
+
+### Task 3 — structured semantic math reasoning (COMPLETE offline; hosted run pending)
+
+- [x] math_planning.py: 8 operation classes, direction semantics,
+  strict parsing, operand sanctioning, semantic verification vs
+  preregistered skeletons, execution via the unchanged dual-method
+  calculator, six-way outcome classification (interpretation /
+  arithmetic / unit / percentage / missing-refusal / wrong-but-verified).
+- [x] LUMI-MATH-001 preregistered suite FROZEN before any run: 30
+  original cases (24 answerable + 6 missing), bridge, runner, workflow;
+  all answerable cases proven reachable offline; gate simulations
+  honest (pass on ideal plans; FAIL on the inverted-discount probe).
+- [ ] ChatGPT: push branch -> hosted workflow lumi-math-001.yml runs
+  the experiment; report PASS/FAILED with raw evidence; no retuning,
+  no gate relaxation, failed gate preserved as a result.
+- [x] LUMI-TOOL-001 evidence untouched (frozen).
+
+### Task 4 — LumiGuard hardening (COMPLETE)
+
+- [x] Four named classes: fabricated statistics, unsupported factual
+  claims, misleading citations (support-direction), prompt injection
+  screening of retrieved chunks; wired additively into the chat
+  integrity gate; 18 tests; citation guard unchanged.
+
+### CORS + accessibility corrections (COMPLETE)
+
+- [x] CORSMiddleware outermost (preflight/refusal legibility),
+  allow_credentials=False; 6 regression tests.
+- [x] aria-busy + labelled role=status live regions on D011 workspace
+  surfaces; frontend tsc + eslint clean.
+
+### Task 5 — evidence-grounded retrieval (COMPLETE)
+
+- [x] retrieve_with_evidence screens chunks for injection payloads;
+  RetrievalEvidence.injection_findings / injection_flagged_sources;
+  2 new tests; permission/serving gates untouched.
+
+### Task 6 — authorized acquisition + native-speaker workflow (CARRIED, verified present)
+
+- [x] Native-speaker review workflow (9c34495, preserved): per-language
+  reviewer registration, consent, compensation-before-work, per-item
+  decisions, honest blockers/status (languages/review_workflow.py).
+- [x] Acquisition workflow (validate_acquisition/propose_acquisition,
+  authorized channels, fail-closed source contract; GHANA_SOURCE_REGISTRY.md).
+- [ ] Outstanding (unchanged): real reviewer panel recruitment and the
+  per-publisher license reviews for the candidate registry — recorded,
+  not claimed done.
+
+### Task 7 — approved corpus preparation (COMPLETE readiness gate; corpus itself still pending authorization)
+
+- [x] corpus_readiness.py: fail-closed five-requirement gate (dataset
+  training use, source TRAINING grant, human content review for real
+  sources, artifact-hash recomputation, native-reviewed items);
+  7 tests; today's state = NOT READY with named reasons.
+- [ ] Outstanding: the actual corpus can only be built AFTER the
+  registry's per-publisher reviews grant TRAINING and native-speaker
+  reviews produce reviewed items; the gate is the precondition check,
+  not a substitute.
+
+### Tasks 8-9 — qualification + beta rehearsal (carried, unchanged)
+
+- [x] HELDOUT-RUN-001/002 evidence preserved (002 gate NOT granted —
+  preserved failure, never weakened).
+- [ ] Confidential qualification re-run and the beta deployment gates
+  (capacity review, model-serving configuration) remain BLOCKING before
+  any beta; no paid infrastructure, no live payments, no shared-VPS
+  deployment, no premature production.
+
+### Task 10 — canonical tracking (COMPLETE this session)
+
+- [x] EXECUTION_BACKLOG.md + CHECKPOINT.md updated with the D012
+  session record; consolidated bundle + SHA256SUMS prepared for the
+  authenticated push.
