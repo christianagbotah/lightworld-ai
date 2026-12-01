@@ -1012,3 +1012,12 @@ gate FAILED. Evidence independently recomputed and preserved in PR #28.
 Next: semantic operation verification on a new preregistered suite, not
 retuning the frozen benchmark. Main 06485a4 post-merge CI and rehearsal
 passed. Runtime recovery bundle remains blocking.
+
+### Independent Directive 012 recovery preflight
+Main 2f4fd5d post-merge Foundation CI 46618492125 and staging rehearsal
+46618492052 passed. Consolidated branch a80fcb6 is not remote; actual
+bundle unavailable. Added a read-only, non-publishing bundle verifier
+and six disposable Git fixture tests; all six passed including detection
+of a fake token removed in subsequent history. The actual package has
+not been inspected. Manual review, full commit authentication and hosted
+verification still required. No production changes.
