@@ -1266,3 +1266,25 @@ bc46a98, and this session's increments).
 - [ ] Genuine integrated math evaluation, independent guard review,
   authorized corpus readiness, qualification and beta rehearsal remain
   pending. No deployment approval.
+
+### Directive 012 integration — current authoritative status
+This entry supersedes the earlier pending recovery and publication notes.
+- [x] Actual original bundle received and reviewed; confidential details
+  redacted from the publication candidate. Original seven commits retained.
+  Reviewed bundle imported to VPS and published in PR #30. Canonical
+  recovery verification history merged into the reviewed branch.
+- [x] Hosted LUMI-MATH-001 executed (46709895103), all outcomes and source
+  hashes independently verified. Frozen gate FAILED: 4/24 both modes,
+  missing-information refusals 6/6 direct vs 0/6 assisted, three wrong
+  verified answers. Evidence retained; no promotion or retuning.
+- [x] Foundation CI 46733380314 and staging 46733362410 green at c8800e7.
+- [x] Hosted beta-overlay run 46733362659 passed full TLS admission,
+  consent, authorization, revocation, admin exemption and resource/port
+  checks. Restore blocked before backup by runner directory permissions.
+- [ ] Beta restore recheck: use a runner-owned private temporary directory,
+  one gzip layer for document tar, validate both archives, enable shell
+  pipefail. Preserve strict SQL restore and document proof checks.
+- [ ] Merge PR #30 only after renewed engineering gates pass. Model
+  qualification and live deployment remain blocked independently.
+- [ ] D013 model/knowledge/language work delegated to a separate Z.ai
+  development branch; review subsequent deliverables without rebuilding.

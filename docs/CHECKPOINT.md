@@ -1249,3 +1249,13 @@ and scores; preserve evidence under docs/research/evidence/LUMI-MATH-001.
 No retuning or production qualification. Next math improvement requires
 a new preregistered suite with explicit input roles, separate refusal
 evaluation, and no per-case oracle skeleton in a deployable verifier.
+
+### Beta admission success; backup-path correction
+At c8800e7 the renewed Foundation CI 46733380314 and staging 46733362410
+passed. Beta rehearsal 46733362659 passed the complete invitation-only,
+consent, authorization, revocation and administrator journey over TLS.
+Restore failed at mkdir in Docker-created deploy/backups (permission
+denied), before any restore. Move only hosted rehearsal backup files to
+private RUNNER_TEMP; single document gzip layer, validate archive contents,
+explicit Bash pipefail. No deployment or production data touched.
+Renewed checks required before merge. D013 research proceeds independently.

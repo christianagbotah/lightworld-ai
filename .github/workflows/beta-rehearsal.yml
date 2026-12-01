@@ -51,6 +51,9 @@ jobs:
   beta-overlay-rehearsal:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -251,19 +254,25 @@ jobs:
         run: |
           export LIGHTWORLD_BETA_TLS_DIR="$HOME/beta-tls"
           COMPOSE="docker compose -p ${PROJECT} -f docker-compose.yml -f deploy/beta/docker-compose.beta.yml"
-          STAMP="beta-rehearsal-$(date -u +%Y%m%dT%H%M%SZ)"
-          mkdir -p "deploy/backups/${STAMP}"
+          # The base Compose bind mount may be created by Docker as root.
+          # Keep CI backup artifacts in the runner's own private temp dir.
+          umask 077
+          BACKUP_DIR=$(mktemp -d "$RUNNER_TEMP/beta-rehearsal.XXXXXX")
+          test -w "$BACKUP_DIR"
+          test -O "$BACKUP_DIR"
           # Same shape as scripts/backup.sh, bound to the isolated project.
           ${COMPOSE} exec -T postgres pg_dump -U lightworld -d lightworld \
-            | gzip > "deploy/backups/${STAMP}/db.sql.gz"
+            | gzip > "${BACKUP_DIR}/db.sql.gz"
           ${COMPOSE} exec -T api sh -c 'printf %s beta-rehearsal-document > /var/lib/lightworld/documents/.rehearsal-restore-proof'
           ${COMPOSE} exec -T api tar -C /var/lib/lightworld -czf - documents \
-            | gzip > "deploy/backups/${STAMP}/documents.tar.gz"
+            > "${BACKUP_DIR}/documents.tar.gz"
           {
-            echo "$(sha256sum "deploy/backups/${STAMP}/db.sql.gz" | cut -d' ' -f1)  db.sql.gz"
-            echo "$(sha256sum "deploy/backups/${STAMP}/documents.tar.gz" | cut -d' ' -f1)  documents.tar.gz"
-          } > "deploy/backups/${STAMP}/SHA256SUMS.txt"
-          (cd "deploy/backups/${STAMP}" && sha256sum -c SHA256SUMS.txt)
+            echo "$(sha256sum "${BACKUP_DIR}/db.sql.gz" | cut -d' ' -f1)  db.sql.gz"
+            echo "$(sha256sum "${BACKUP_DIR}/documents.tar.gz" | cut -d' ' -f1)  documents.tar.gz"
+          } > "${BACKUP_DIR}/SHA256SUMS.txt"
+          (cd "${BACKUP_DIR}" && sha256sum -c SHA256SUMS.txt)
+          gzip -t "${BACKUP_DIR}/db.sql.gz"
+          tar -tzf "${BACKUP_DIR}/documents.tar.gz" | grep -Fx 'documents/.rehearsal-restore-proof'
 
           # Genuine restore: drop + recreate + reload the dump, then prove
           # the schema AND the admission data came back.
@@ -277,12 +286,12 @@ jobs:
             "DROP DATABASE IF EXISTS lightworld;"
           ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d postgres -c \
             "CREATE DATABASE lightworld;"
-          gunzip -c "deploy/backups/${STAMP}/db.sql.gz" \
+          gunzip -c "${BACKUP_DIR}/db.sql.gz" \
             | ${COMPOSE} exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d lightworld -q
           # Remove only the disposable proof file, not the mounted volume root.
           ${COMPOSE} run --rm --no-deps -T api sh -c 'rm /var/lib/lightworld/documents/.rehearsal-restore-proof'
-          gunzip -c "deploy/backups/${STAMP}/documents.tar.gz" \
-            | ${COMPOSE} run --rm --no-deps -T api tar -C /var/lib/lightworld -xzf -
+          ${COMPOSE} run --rm --no-deps -T api tar -C /var/lib/lightworld -xzf - \
+            < "${BACKUP_DIR}/documents.tar.gz"
           ${COMPOSE} run --rm --no-deps -T api sh -c 'test "$(cat /var/lib/lightworld/documents/.rehearsal-restore-proof)" = beta-rehearsal-document'
           ${COMPOSE} up -d api proxy
           for i in $(seq 1 40); do
