@@ -75,7 +75,7 @@ formats intact pending reviewed migration.
 
 Restore rehearsal: use an isolated Docker host and a newly named
 `lightworld-restore-<unique-id>` Compose project, a dedicated staging
-environment file and the verified API image built for that project.
+environment file and the exact local API image ID recorded in the backup, tagged for the scratch project. A rebuilt or different image is refused.
 The scratch tool refuses pre-existing containers, networks or volumes.
 It restores into a fresh database without dropping the source database,
 re-exports document content for digest comparison and does not start

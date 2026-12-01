@@ -64,7 +64,7 @@ def document_inventory(path: Path) -> dict[str, str]:
                     raise ValueError("unreadable archive member")
                 h = hashlib.sha256()
                 with f:
-                    for block in iter(lambda: f.read(1024 * 1024), b""):
+                    while block := f.read(1024 * 1024):
                         h.update(block)
                 inventory[name] = h.hexdigest()
     if "documents" not in seen:

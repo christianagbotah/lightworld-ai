@@ -148,6 +148,32 @@ class OperatorRecoveryTests(unittest.TestCase):
         inv = document_inventory(self.directory / "documents.tar.gz")
         self.assertEqual(len(inv), 1)
 
+    def test_require_prebuilt_image(self):
+        digest = "sha256:" + "a" * 64
+        config = '{"services":{"api":{"image":"lumi-fixture-api"}}}'
+        with patch.object(ops, "output", side_effect=[config, digest]) as out:
+            self.assertEqual(ops.require_local_api_image(["docker"], "fixture"), digest)
+            self.assertEqual(out.call_args.args[0][-1], "lumi-fixture-api")
+        with patch.object(ops, "output", side_effect=[config, "not-a-digest"]):
+            with self.assertRaisesRegex(ValueError, "prebuilt"):
+                ops.require_local_api_image(["docker"], "fixture")
+
+    def test_restore_refuses_different_image(self):
+        project = "lightworld-restore-fixture"
+        args = SimpleNamespace(
+            profile="staging", project=project, confirm_project=project,
+            directory=self.directory, trusted_backup=True,
+        )
+        with (
+            patch.object(ops, "verify", return_value=({"api_image_id": "old"}, {})),
+            patch.object(ops, "assert_fresh"),
+            patch.object(ops, "require_local_api_image", return_value="new"),
+            patch.object(ops, "run") as run,
+        ):
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                ops.restore(args, ["docker"])
+            run.assert_not_called()
+
     def test_manifest_absent_before_validation(self):
         fixture(self.directory)
         final = self.directory / "SHA256SUMS.txt"

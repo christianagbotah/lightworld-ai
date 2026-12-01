@@ -1269,3 +1269,13 @@ restore; strict v2 manifest and document inventory, no database drops.
 Old rollback command did not actually select the previous image; now
 refuses until immutable release pair/compatibility and rollback rehearsal
 exist. No live operations executed. D013 implementation remains separate.
+
+### Consolidated integration merged; operator recovery correction
+PR #30 merged at 867703b after all required hosted checks passed
+(Foundation 46737041490 and 46737028209, staging 46737028245, beta
+46737028377). PR #31 retargeted to main. Its first hosted run failed
+on Ruff B023/RUF005 and unsupported Compose run --no-build. Corrected
+both, require an inspected prebuilt local API image ID, bind the backup
+to that image ID and refuse a different restore image. Scratch rehearsal
+tags the exact source image for the separate project. Fifteen offline
+safety tests passed. Renewed hosted checks pending. No live operations.

@@ -61,7 +61,7 @@ jobs:
       - name: Restore into separate fresh scratch database
         run: |
           scratch=(docker compose -p "$SCRATCH_PROJECT" --env-file "$RUNNER_TEMP/lumi-recovery.env" -f docker-compose.yml)
-          "${scratch[@]}" build api
+          docker image tag "$SOURCE_PROJECT-api" "$SCRATCH_PROJECT-api"
           scripts/restore.sh "$RUNNER_TEMP/lumi-operator-backup" \
             --project "$SCRATCH_PROJECT" --profile staging \
             --env-file "$RUNNER_TEMP/lumi-recovery.env" \
