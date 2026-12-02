@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { recentTurns, runtimeErrorText, visibleAnswer, withDeadline } from '../src/components/alpha/runtime';
+import { recentTurns, runtimeErrorText, visibleAnswer, withDeadline } from '../frontend/src/components/alpha/runtime';
 test('preserves worker string rejection', () => {
   expect(runtimeErrorText('Error: GPU device lost')).toBe('Error: GPU device lost');
   expect(runtimeErrorText(new Error('Context overflow'))).toBe('Context overflow');
