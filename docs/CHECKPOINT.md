@@ -1355,3 +1355,65 @@ findings (import spacing and unused E402 suppressions); corrected them.
 Main dd169f4 post-merge Foundation 46834900167, staging 46834900328,
 beta 46834900247 and operator recovery 46834900283 all passed.
 No live deployment or cleanup; independent D013 research continues.
+### Directive 013 corrections checkpoint: mandatory review corrections complete
+The independent review of the four D013 commits (through b1f888d) directed
+ten mandatory corrections; all ten are implemented, tested and pushed on
+feat/d013-ghana-intelligence after safely merging canonical main 40ab387
+(PR #32 release-manifest hardening; no published history rewritten):
+
+1. Evidence-gate integrated into the REAL /api/v1/chat answering
+   pipeline — refused turns stream platform-authored safe refusals
+   (named reason, chat.evidence_refusal audit event, evidence SSE frame);
+   answerable turns generate from SELECTED current passages only; the
+   citation guard and LumiGuard screen validate against exactly the
+   selected provider context (1fb480d).
+2. The answerability fallback returning all retrieved chunk ids on an
+   empty selection is REMOVED — an empty valid selection refuses.
+3. Missing information is judged against the CURRENT evidence (superseded
+   and currency-stale passages never satisfy an information need).
+4. Supersession detection requires instrument identity (>=2 instrument-
+   specific shared terms AND explicit supersession/repeal language or the
+   same instrument-title family) and in-force effective dates; future
+   dates supersede nothing.
+5. Adversarial regressions: future effective dates, unrelated numbers,
+   overlapping-but-unrelated entities, stale sources, false-refusal
+   guards.
+6. Qualification reconciliation hardened against fractional, negative,
+   non-finite, missing and wrongly typed counts and malformed gate
+   decisions; malformed records fail closed (9a6449e).
+7. Acquisition-register status totals mechanically reconciled (25 = 16
+   blocked + 4 non-commercial + 4 requires-approval + 1 authorized);
+   verbatim publisher quotations separated from researcher paraphrases
+   (quote_kind + researcher_note) (fc8d330).
+8. WaxalNLP downgraded authorized -> blocked-pending-rights: dataset-
+   level dual license does not establish per-subset redistribution and
+   derivative-work terms; exact revision + subset licenses must be pinned
+   before any use.
+9. LUMI-EVID-001 records preserved; run 2 honestly described as a
+   successful REGRESSION RERUN after correction, not a fresh independent
+   qualification result; a post-correction regression rerun (11/11) is
+   retained.
+10. LUMI-EVID-002 frozen for INDEPENDENT measurement: 10 preregistered
+    scenarios (pipeline + decision modes), digest-pinned and enforced by
+    freeze-guard tests; the runner machinery was verified with a separate
+    labelled smoke file (2/2) that is not a measurement (9c9465c).
+
+The frozen LUMI-EVID-001 suite regression-reran 11/11 under the fully
+corrected layer. Evidence in this increment: 34 evidence-reasoning
+tests, 30 reconciliation tests, 15 register tests, 3 freeze-guard
+tests; full local backend suite 1,203 passed / 23 skipped; ruff and
+mypy clean.
+
+HOSTED-COMPUTE BLOCKER (recorded, not bypassed): GitHub Actions is
+currently reported DISABLED on the repository account. Hosted CI
+( Foundation runs) cannot be triggered; per the directive this is
+recorded as a blocker and work continues with available LOCAL
+development and testing only. No account restrictions are bypassed, no
+paid services are activated, and hosted verification of new commits is
+deferred until Actions access is restored by the repository owner.
+
+ChatGPT's LUMI-NATIVE-001 from-scratch model programme is NOT
+duplicated; Lightworld work here remains focused on authorized Ghanaian
+knowledge, multilingual intelligence, specialized adaptation and
+reliable reasoning. No model qualification claim, no production
+deployment, no permission dispatch, no live operations.
