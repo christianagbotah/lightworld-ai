@@ -100,6 +100,7 @@ database, verifies restored document digests and does not serve traffic.
 Old backup formats are not accepted automatically and must be preserved
 for reviewed migration. The scripts do not authorize live data
 replacement, cross-store snapshot claims or a production deployment.
+**A backup that has never been restored is not a backup.**
 Both hosted operator-tool rehearsal and host-specific recovery sign-off
 are required. Preserve protected off-host backups.
 

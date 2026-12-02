@@ -105,9 +105,16 @@ class TestInfrastructureArtifacts:
         deploy = (REPO_ROOT / "scripts" / "deploy_staging.sh").read_text(encoding="utf-8")
         assert "/api/v1/ready" in deploy
         backup = (REPO_ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
-        assert "SHA256SUMS.txt" in backup
         restore = (REPO_ROOT / "scripts" / "restore.sh").read_text(encoding="utf-8")
-        assert "sha256sum -c" in restore
+        assert 'recovery_ops.py" backup "$@"' in backup
+        assert 'recovery_ops.py" restore "$@"' in restore
+        # Archive validation moved into the shared Python implementation.
+        # Behavioral checksum, unsafe-path, project and image refusal tests
+        # live in test_operator_recovery; the hosted rehearsal executes both
+        # actual wrappers against separate disposable databases.
+        assert (REPO_ROOT / "scripts" / "recovery_manifest.py").is_file()
+        assert (REPO_ROOT / "scripts" / "recovery_ops.py").is_file()
+        assert (REPO_ROOT / ".github/workflows/operator-recovery-rehearsal.yml").is_file()
 
     def test_staging_template_covers_the_settings_surface(self) -> None:
         from lightworld_ai.config import Settings

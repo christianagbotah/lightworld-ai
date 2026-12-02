@@ -1279,3 +1279,18 @@ both, require an inspected prebuilt local API image ID, bind the backup
 to that image ID and refuse a different restore image. Scratch rehearsal
 tags the exact source image for the separate project. Fifteen offline
 safety tests passed. Renewed hosted checks pending. No live operations.
+
+### Operator recovery: genuine hosted execution passed
+At b3fc4b1, hosted operator rehearsal 46755916516 passed end to end:
+quiesced backup, separate fresh PostgreSQL restoration, restored document
+digests, unchanged source proof and refusal to reuse the scratch project.
+Foundation CI 46755916553 and 46755928751 failed two legacy structural
+tests which expected checksum commands in the old shell wrappers and the
+original runbook maxim. Updated the structural test to verify the actual
+Python-wrapper delegation and hosted rehearsal; retained the explicit
+restored-backup requirement in the runbook. No behavior or acceptance
+gate weakened. Fifteen operator tests and both updated structural checks
+passed locally; full hosted recheck required before merge.
+Canonical main 867703b passed post-merge Foundation 46755655648,
+staging 46755655680 and beta 46755655623. D013 starts from main, separate
+from operator recovery PR #31. No live operations.
