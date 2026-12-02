@@ -186,3 +186,143 @@ def test_file_reconciliation_rejects_non_object() -> None:
             reconcile_run_record_file(bad)
     finally:
         bad.unlink()
+
+
+# ----------------------------------------------------------------------
+# D013 mandatory correction 6: malformed-count / malformed-gate
+# hardening (fractional, negative, non-finite, missing and wrongly
+# typed counts; malformed gate decisions). All must be NAMED violations
+# and the record must fail closed — never a crash, never a silent
+# coercion, never a granted gate.
+# ----------------------------------------------------------------------
+
+
+def _axis(record: dict[str, object], axis: str) -> dict[str, object]:
+    metrics = record["results"]["per_axis"][axis]  # type: ignore[index]
+    return metrics  # type: ignore[no-any-return]
+
+
+def test_fractional_case_count_is_flagged() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["cases"] = 4.5
+    report = reconcile_run_record(record)
+    assert any("fractional" in v for v in report.violations), report.violations
+    assert report.reconciled is False
+    assert report.gate_recomputed is False
+
+
+def test_negative_passed_count_is_flagged() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["passed"] = -1
+    report = reconcile_run_record(record)
+    assert any("negative" in v for v in report.violations), report.violations
+    assert report.reconciled is False
+
+
+def test_nonfinite_counts_are_flagged_not_crashes() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["cases"] = float("inf")
+    report = reconcile_run_record(record)
+    assert any("non-finite" in v for v in report.violations), report.violations
+    assert report.gate_recomputed is False
+
+
+def test_nan_accuracy_is_flagged() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["accuracy"] = float("nan")
+    report = reconcile_run_record(record)
+    assert any("non-finite" in v for v in report.violations), report.violations
+
+
+def test_missing_counts_are_flagged_distinctly() -> None:
+    record = _load(RUN_001)
+    del _axis(record, "factual-accuracy")["cases"]
+    report = reconcile_run_record(record)
+    assert any("cases count is missing" in v for v in report.violations)
+    assert report.reconciled is False
+
+
+def test_boolean_and_string_counts_are_flagged() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["cases"] = True
+    report = reconcile_run_record(record)
+    assert any("boolean" in v for v in report.violations), report.violations
+
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["passed"] = "4"
+    report = reconcile_run_record(record)
+    assert any(
+        "invalid type 'str'" in v for v in report.violations
+    ), report.violations
+
+
+def test_per_axis_metrics_not_an_object_is_flagged() -> None:
+    record = _load(RUN_001)
+    record["results"]["per_axis"]["factual-accuracy"] = "not-an-object"  # type: ignore[index]
+    report = reconcile_run_record(record)
+    assert any("not an object" in v for v in report.violations)
+    assert report.reconciled is False
+
+
+def test_malformed_items_total_is_flagged() -> None:
+    record = _load(RUN_001)
+    record["results"]["items_total"] = 14.5  # type: ignore[index]
+    report = reconcile_run_record(record)
+    assert any(
+        "items_total count is fractional" in v for v in report.violations
+    ), report.violations
+
+    record = _load(RUN_001)
+    record["results"]["items_total"] = "14"  # type: ignore[index]
+    report = reconcile_run_record(record)
+    assert any(
+        "items_total count has invalid type" in v for v in report.violations
+    ), report.violations
+
+
+def test_gate_granted_as_string_is_a_malformed_decision() -> None:
+    record = _load(RUN_001)
+    record["production_qualification_gate"]["granted"] = "true"  # type: ignore[index]
+    report = reconcile_run_record(record)
+    assert any(
+        "'granted' is not a boolean" in v for v in report.violations
+    ), report.violations
+    # bool("true") must never be coerced to a granted gate
+    assert report.gate_recomputed is False
+
+
+def test_gate_as_non_object_and_reason_as_non_string_are_flagged() -> None:
+    record = _load(RUN_001)
+    record["production_qualification_gate"] = ["granted"]
+    report = reconcile_run_record(record)
+    assert any("not an object" in v for v in report.violations)
+
+    record = _load(RUN_001)
+    record["production_qualification_gate"]["reason"] = 42  # type: ignore[index]
+    report = reconcile_run_record(record)
+    assert any("'reason' is not a string" in v for v in report.violations)
+
+
+def test_malformed_per_axis_data_fails_the_gate_closed() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["cases"] = float("inf")
+    report = reconcile_run_record(record)
+    assert report.gate_recomputed is False
+    assert any(
+        "gate recomputation refused" in v for v in report.violations
+    ), report.violations
+    assert report.reconciled is False
+
+
+def test_narrative_match_fails_closed_on_malformed_counts() -> None:
+    record = _load(RUN_001)
+    _axis(record, "factual-accuracy")["cases"] = 4.5
+    ok, reason = narrative_aggregate_matches(record, 4, 14)
+    assert ok is False
+    assert "fractional" in reason
+
+
+def test_valid_records_still_fully_reconcile_after_hardening() -> None:
+    for path in (RUN_001, RUN_002):
+        report = reconcile_run_record_file(path)
+        assert report.reconciled, f"{path}: {report.violations}"

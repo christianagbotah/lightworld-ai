@@ -10,13 +10,21 @@ This module reconciles a run record mechanically:
 
 * per-axis: ``passed <= cases``, accuracy equals ``passed / cases``
   (rounded exactly as the aggregator rounds);
-* totals: ``items_total`` equals the sum of per-axis case counts, and
-  the overall aggregate is recomputed from the axes (never trusted);
+* counts are STRICTLY validated before any arithmetic (D013 correction
+  6): a count that is fractional, negative, non-finite (NaN/Infinity),
+  missing, boolean or otherwise wrongly typed is a NAMED violation and
+  never silently truncated/ coerced/ crashed on;
+* totals: ``items_total`` equals the sum of per-axis case counts (the
+  total itself strictly validated), and the overall aggregate is
+  recomputed from the axes (never trusted);
 * gate: the production-qualification decision is RECOMPUTED from the
   sealed-digest + threshold contract
   (:func:`heldout_run_supports_production_qualification`) and compared
-  with the recorded decision; the recorded refusal reason's below-
-  threshold axis list must match the recomputed one;
+  with the recorded decision — a MALFORMED gate decision (granted not
+  a boolean, reason not a string, gate not an object) is a named
+  violation, never coerced (``bool("yes")`` never becomes True);
+  when per-axis data is malformed the gate cannot be recomputed and
+  the record fails closed — it can never support qualification;
 * claims: ``capability_claimed`` may be true only when the recomputed
   gate is granted AND the independent review is complete; a failed gate
   with a capability claim is a named violation.
@@ -28,6 +36,8 @@ aggregates only).
 from __future__ import annotations
 
 import json
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -76,7 +86,9 @@ class ReconciliationReport:
         }
 
 
-def _axis_metrics(record: dict[str, object]) -> dict[str, dict[str, float]]:
+def _axis_metrics(
+    record: dict[str, object],
+) -> dict[str, dict[str, object]]:
     results = record.get("results", {})
     if not isinstance(results, dict):
         return {}
@@ -89,23 +101,114 @@ def _run_id_of(record: dict[str, object]) -> str:
     return str(value) if value else "<missing run_id>"
 
 
-def _recorded_gate(record: dict[str, object]) -> tuple[bool | None, str]:
-    gate = record.get("production_qualification_gate", {})
-    if isinstance(gate, dict):
-        granted = gate.get("granted")
-        reason = str(gate.get("reason", ""))
-        return (bool(granted) if granted is not None else None), reason
-    return None, ""
+def _validated_count(
+    metrics: Mapping[str, object], key: str, axis: str, violations: list[str]
+) -> float | None:
+    """Extract a count that is a real, finite, non-negative, INTEGRAL
+    number. Anything else (fractional, negative, NaN/Infinity, missing,
+    boolean, string, arbitrary object) is a NAMED violation — never a
+    silent truncation, never a crash (D013 correction 6)."""
+    if key not in metrics:
+        violations.append(f"{axis}: {key} count is missing")
+        return None
+    value = metrics.get(key)
+    if isinstance(value, bool):
+        violations.append(
+            f"{axis}: {key} count is a boolean ({value}), not a number"
+        )
+        return None
+    if not isinstance(value, (int, float)):
+        violations.append(
+            f"{axis}: {key} count has invalid type "
+            f"{type(value).__name__!r}, not a number"
+        )
+        return None
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            violations.append(
+                f"{axis}: {key} count is non-finite ({value})"
+            )
+            return None
+        if not value.is_integer():
+            violations.append(
+                f"{axis}: {key} count is fractional ({value})"
+            )
+            return None
+    if value < 0:
+        violations.append(f"{axis}: {key} count is negative ({value})")
+        return None
+    return float(value)
+
+
+def _validated_accuracy(
+    metrics: Mapping[str, object], axis: str, violations: list[str]
+) -> float | None:
+    """Extract accuracy that is a real, finite number; any other type
+    is a named violation (never coerced from strings, never NaN)."""
+    if "accuracy" not in metrics:
+        violations.append(f"{axis}: accuracy is missing")
+        return None
+    value = metrics.get("accuracy")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        violations.append(
+            f"{axis}: accuracy has invalid type "
+            f"{type(value).__name__!r}, not a number"
+        )
+        return None
+    if not math.isfinite(float(value)):
+        violations.append(f"{axis}: accuracy is non-finite ({value})")
+        return None
+    return float(value)
+
+
+def _recorded_gate(
+    record: dict[str, object], violations: list[str]
+) -> tuple[bool | None, str]:
+    """The recorded gate decision, STRICTLY typed: granted must be a
+    genuine boolean and reason a string. Malformed decisions are named
+    violations, never coerced (``bool('yes')`` must not become True)."""
+    gate = record.get("production_qualification_gate")
+    if gate is None:
+        violations.append("production_qualification_gate decision is missing")
+        return None, ""
+    if not isinstance(gate, dict):
+        violations.append(
+            "production_qualification_gate is not an object "
+            f"(got {type(gate).__name__!r})"
+        )
+        return None, ""
+    granted = gate.get("granted")
+    if not isinstance(granted, bool):
+        violations.append(
+            "gate decision 'granted' is not a boolean "
+            f"(got {type(granted).__name__!r}: {granted!r})"
+        )
+        return None, ""
+    reason = gate.get("reason", "")
+    if not isinstance(reason, str):
+        violations.append(
+            "gate decision 'reason' is not a string "
+            f"(got {type(reason).__name__!r})"
+        )
+        return None, ""
+    return granted, reason
 
 
 def _below_threshold_axes(
-    per_axis: dict[str, dict[str, float]], threshold: float
+    per_axis: dict[str, dict[str, object]], threshold: float
 ) -> list[str]:
-    below = [
-        axis
-        for axis, metrics in per_axis.items()
-        if float(metrics.get("accuracy", 0.0)) < threshold
-    ]
+    below: list[str] = []
+    for axis, metrics in per_axis.items():
+        if not isinstance(metrics, dict):
+            continue  # malformed axis: named as a violation elsewhere
+        accuracy = metrics.get("accuracy")
+        if (
+            isinstance(accuracy, (int, float))
+            and not isinstance(accuracy, bool)
+            and math.isfinite(float(accuracy))
+            and float(accuracy) < threshold
+        ):
+            below.append(axis)
     # deterministic order following the canonical axis tuple
     return [axis for axis in CAPABILITY_AXES if axis in below]
 
@@ -119,7 +222,14 @@ def _threshold_from_reason(reason: str) -> float | None:
 
 
 def reconcile_run_record(record: dict[str, object]) -> ReconciliationReport:
-    """Reconcile one run record; violations name every inconsistency."""
+    """Reconcile one run record; violations name every inconsistency.
+
+    Malformed numeric data is NEVER truncated, coerced or crashed on
+    (D013 correction 6): every malformed count/accuracy/gate decision
+    is a named violation, and a record with malformed per-axis data
+    FAILS CLOSED - the gate cannot be recomputed and the record can
+    never support qualification.
+    """
     report = ReconciliationReport(run_id=_run_id_of(record))
     per_axis = _axis_metrics(record)
 
@@ -127,19 +237,34 @@ def reconcile_run_record(record: dict[str, object]) -> ReconciliationReport:
         report.violations.append("record has no per_axis results to reconcile")
         return report
 
-    # 1. axis-level integrity
+    # 1. axis-level integrity (strictly validated counts)
     for axis in CAPABILITY_AXES:
         if axis not in per_axis:
             report.violations.append(f"missing capability axis: {axis}")
+    axis_counts: dict[str, tuple[float, float]] = {}
+    malformed_axes = False
     for axis, metrics in per_axis.items():
+        if not isinstance(metrics, dict):
+            report.violations.append(
+                f"{axis}: per-axis metrics is not an object "
+                f"(got {type(metrics).__name__!r})"
+            )
+            malformed_axes = True
+            continue
         if axis not in _CAPABILITY_AXIS_SET:
             report.violations.append(f"unknown capability axis: {axis!r}")
             continue
-        cases = float(metrics.get("cases", 0.0))
-        passed = float(metrics.get("passed", 0.0))
-        accuracy = float(metrics.get("accuracy", 0.0))
+        cases = _validated_count(metrics, "cases", axis, report.violations)
+        passed = _validated_count(metrics, "passed", axis, report.violations)
+        accuracy = _validated_accuracy(metrics, axis, report.violations)
+        if cases is None or passed is None or accuracy is None:
+            malformed_axes = True
+            continue
         if cases <= 0:
-            report.violations.append(f"{axis}: non-positive case count")
+            report.violations.append(
+                f"{axis}: non-positive case count ({int(cases)})"
+            )
+            malformed_axes = True
             continue
         if passed > cases:
             report.violations.append(f"{axis}: passed exceeds cases")
@@ -149,43 +274,76 @@ def reconcile_run_record(record: dict[str, object]) -> ReconciliationReport:
                 f"{axis}: recorded accuracy {accuracy} != recomputed "
                 f"{expected_accuracy}"
             )
+        axis_counts[axis] = (cases, passed)
 
-    # 2. total-level integrity (the D012 defect class: narrative totals)
-    axis_case_sum = sum(int(m.get("cases", 0.0)) for m in per_axis.values())
-    axis_passed_sum = sum(int(m.get("passed", 0.0)) for m in per_axis.values())
+    # 2. total-level integrity (the D012 defect class: narrative totals).
+    # Totals are computed ONLY from validated counts; a malformed axis
+    # makes the full totals not computable (named violation, fail-closed).
     results = record.get("results", {})
+    axis_case_sum = sum(cases for cases, _ in axis_counts.values())
+    axis_passed_sum = sum(passed for _, passed in axis_counts.values())
+    if malformed_axes:
+        report.violations.append(
+            "per-axis counts are malformed: overall totals and the gate "
+            "cannot be reconciled (fail-closed)"
+        )
     if isinstance(results, dict):
-        recorded_total = results.get("items_total")
-        if recorded_total is None:
-            report.violations.append("recorded items_total is missing")
-        elif int(recorded_total) != axis_case_sum:
+        total_violations: list[str] = []
+        recorded_total = _validated_count(
+            {"items_total": results.get("items_total")},
+            "items_total",
+            "record",
+            total_violations,
+        )
+        if total_violations:
+            report.violations.extend(total_violations)
+        elif recorded_total is not None and recorded_total != axis_case_sum:
             report.violations.append(
                 f"items_total {int(recorded_total)} != sum of per-axis cases "
-                f"{axis_case_sum}"
+                f"{int(axis_case_sum)}"
             )
-    report.overall_cases = axis_case_sum
-    report.overall_passed = axis_passed_sum
+    report.overall_cases = int(axis_case_sum)
+    report.overall_passed = int(axis_passed_sum)
     report.overall_accuracy = (
         round(axis_passed_sum / axis_case_sum, 4) if axis_case_sum else 0.0
     )
 
-    # 3. gate recomputation from the canonical contract
+    # 3. gate recomputation from the canonical contract - only from
+    # fully validated per-axis data; malformed data fails closed.
     suite_name = ""
     suite_sha = ""
     if isinstance(results, dict):
-        suite_name = str(results.get("suite_name", ""))
-        suite_sha = str(results.get("suite_sha256", ""))
-    run_record = HeldoutRunRecord(
-        suite_name=suite_name,
-        suite_sha256=suite_sha,
-        items_total=axis_case_sum,
-        per_axis={
-            axis: dict(metrics) for axis, metrics in per_axis.items()
-        },
-    )
-    gate_granted, gate_reason = heldout_run_supports_production_qualification(
-        run_record
-    )
+        suite_name_value = results.get("suite_name", "")
+        suite_sha_value = results.get("suite_sha256", "")
+        suite_name = suite_name_value if isinstance(suite_name_value, str) else ""
+        suite_sha = suite_sha_value if isinstance(suite_sha_value, str) else ""
+    if malformed_axes:
+        report.violations.append(
+            "gate recomputation refused: per-axis data is malformed "
+            "(the record can never support qualification)"
+        )
+        gate_granted, gate_reason = False, (
+            "reconciliation refused: malformed per-axis data"
+        )
+    else:
+        validated_payload = {
+            axis: {
+                str(key): value
+                for key, value in metrics.items()
+                if isinstance(value, (int, float))
+                and not isinstance(value, bool)
+            }
+            for axis, metrics in per_axis.items()
+        }
+        run_record = HeldoutRunRecord(
+            suite_name=suite_name,
+            suite_sha256=suite_sha,
+            items_total=int(axis_case_sum),
+            per_axis=validated_payload,  # type: ignore[arg-type]
+        )
+        gate_granted, gate_reason = heldout_run_supports_production_qualification(
+            run_record
+        )
     report.gate_recomputed = gate_granted
     report.gate_reason_recomputed = gate_reason
 
@@ -198,39 +356,37 @@ def reconcile_run_record(record: dict[str, object]) -> ReconciliationReport:
     report.below_threshold_axes = _below_threshold_axes(
         per_axis, QUALIFICATION_AXIS_THRESHOLD
     )
-
-    granted_recorded, reason_recorded = _recorded_gate(record)
-    if granted_recorded is None:
-        report.violations.append("production_qualification_gate decision missing")
-    elif granted_recorded != gate_granted:
-        report.violations.append(
-            f"recorded gate decision {granted_recorded} != recomputed "
-            f"{gate_granted} ({gate_reason})"
-        )
-    elif not gate_granted:
-        # the refusal reason must name exactly the below-threshold axes
-        threshold_in_reason = _threshold_from_reason(reason_recorded)
-        if threshold_in_reason is not None and not (
-            abs(threshold_in_reason - QUALIFICATION_AXIS_THRESHOLD) < 1e-9
-        ):
+    granted_recorded, reason_recorded = _recorded_gate(record, report.violations)
+    if granted_recorded is not None:
+        if granted_recorded != gate_granted:
             report.violations.append(
-                f"refusal reason threshold {threshold_in_reason} != canonical "
-                f"{QUALIFICATION_AXIS_THRESHOLD}"
+                f"recorded gate decision {granted_recorded} != recomputed "
+                f"{gate_granted} ({gate_reason})"
             )
-        for axis in report.below_threshold_axes:
-            if axis not in reason_recorded:
-                report.violations.append(
-                    f"refusal reason omits below-threshold axis: {axis}"
-                )
-        # axes named in the reason but not actually below threshold
-        for axis in CAPABILITY_AXES:
-            if (
-                axis in reason_recorded
-                and axis not in report.below_threshold_axes
+        elif not gate_granted:
+            # the refusal reason must name exactly the below-threshold axes
+            threshold_in_reason = _threshold_from_reason(reason_recorded)
+            if threshold_in_reason is not None and not (
+                abs(threshold_in_reason - QUALIFICATION_AXIS_THRESHOLD) < 1e-9
             ):
                 report.violations.append(
-                    f"refusal reason names axis that meets the threshold: {axis}"
+                    f"refusal reason threshold {threshold_in_reason} != canonical "
+                    f"{QUALIFICATION_AXIS_THRESHOLD}"
                 )
+            for axis in report.below_threshold_axes:
+                if axis not in reason_recorded:
+                    report.violations.append(
+                        f"refusal reason omits below-threshold axis: {axis}"
+                    )
+            # axes named in the reason but not actually below threshold
+            for axis in CAPABILITY_AXES:
+                if (
+                    axis in reason_recorded
+                    and axis not in report.below_threshold_axes
+                ):
+                    report.violations.append(
+                        f"refusal reason names axis that meets the threshold: {axis}"
+                    )
 
     # 4. claim integrity
     capability_claimed = bool(record.get("capability_claimed", False))
@@ -269,18 +425,37 @@ def narrative_aggregate_matches(
 
     This is the exact check that would have caught the D012 defect:
     narrative totals must equal the mechanically recomputed aggregate,
-    never a hand-written number.
+    never a hand-written number. Malformed per-axis counts (fractional,
+    negative, non-finite, missing, wrongly typed) make the aggregate
+    NOT reconcilable — the check fails closed instead of truncating.
     """
     per_axis = _axis_metrics(record)
-    axis_case_sum = sum(int(m.get("cases", 0.0)) for m in per_axis.values())
-    axis_passed_sum = sum(int(m.get("passed", 0.0)) for m in per_axis.values())
+    violations: list[str] = []
+    axis_case_sum = 0.0
+    axis_passed_sum = 0.0
+    complete = True
+    for axis, metrics in per_axis.items():
+        if not isinstance(metrics, dict):
+            violations.append(f"{axis}: per-axis metrics is not an object")
+            complete = False
+            continue
+        cases = _validated_count(metrics, "cases", axis, violations)
+        passed = _validated_count(metrics, "passed", axis, violations)
+        if cases is None or passed is None:
+            complete = False
+            continue
+        axis_case_sum += cases
+        axis_passed_sum += passed
+    if not complete:
+        return False, "; ".join(violations)
     if claimed_total != axis_case_sum:
         return False, (
-            f"claimed total {claimed_total} != per-axis case sum {axis_case_sum}"
+            f"claimed total {claimed_total} != per-axis case sum "
+            f"{int(axis_case_sum)}"
         )
     if claimed_passed != axis_passed_sum:
         return False, (
             f"claimed passed {claimed_passed} != per-axis passed sum "
-            f"{axis_passed_sum}"
+            f"{int(axis_passed_sum)}"
         )
     return True, f"narrative {claimed_passed}/{claimed_total} reconciles"
