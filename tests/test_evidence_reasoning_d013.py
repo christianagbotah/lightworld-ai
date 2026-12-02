@@ -133,11 +133,28 @@ def test_no_supersession_without_dates_or_with_same_date() -> None:
 
 
 def test_superseded_ids_helper() -> None:
-    old = _chunk(
+    # D013 correction 4: supersession requires instrument identity.
+    # A newer effective date and divergent numbers alone (passages
+    # sharing ONLY generic legal vocabulary like "rate"/"effective")
+    # do NOT establish that one instrument legally supersedes another.
+    generic_old = _chunk(
         1, "Rate 12.5% effective 2013-01-01.", source_id="src-old"
     )
-    new = _chunk(
+    generic_new = _chunk(
         2, "Rate 15% effective 2026-01-01.", source_id="src-new"
+    )
+    assert detect_supersessions([generic_old, generic_new]) == []
+
+    old = _chunk(
+        1,
+        "The NHIL VAT rate is 12.5% effective 2013-01-01.",
+        source_id="src-old",
+    )
+    new = _chunk(
+        2,
+        "The NHIL VAT rate is 15% effective 2026-01-01, repealing the "
+        "earlier rate.",
+        source_id="src-new",
     )
     assert superseded_chunk_ids(detect_supersessions([old, new])) == {1}
 
@@ -464,3 +481,210 @@ def test_template_only_coincidence_is_not_relevance() -> None:
     )
     kinds = [m.kind for m in missing]
     assert "no-relevant-evidence" in kinds
+
+
+# ----------------------------------------------------------------------
+# D013 mandatory correction 5: adversarial regressions
+# (future effective dates, unrelated numbers, overlapping-but-unrelated
+# entities, stale sources, and FALSE REFUSALS — good evidence must
+# stay answerable)
+# ----------------------------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+
+
+def _titled_chunk(
+    chunk_id: int,
+    content: str,
+    *,
+    source_id: str,
+    title: str,
+) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=chunk_id,
+        source_id=source_id,
+        ordinal=1,
+        content=content,
+        score=0.5,
+        source=SourceInfo(
+            source_id=source_id,
+            title=title,
+            publisher=f"Publisher {source_id}",
+            url=f"https://example.com/{source_id}",
+            license_reference="CC-BY-4.0",
+            synthetic=False,
+            content_version="v1",
+            refreshed_at="2026-12-01",
+        ),
+    )
+
+
+def test_future_effective_date_supersedes_nothing() -> None:
+    """A not-yet-effective instrument is not in force: it cannot
+    supersede the currently-in-force passage, whatever its numbers."""
+    from datetime import date as _date
+
+    in_force = _titled_chunk(
+        1,
+        "The tourism levy is 1% under the Tourism Act, effective "
+        "2018-01-01.",
+        source_id="src-current",
+        title="Tourism Act (Levy)",
+    )
+    future = _titled_chunk(
+        2,
+        "The tourism levy is 2% under the Tourism Act (Amendment), "
+        f"effective {_date.today() + timedelta(days=365):%Y-%m-%d}.",
+        source_id="src-future",
+        title="Tourism Act (Amendment)",
+    )
+    assert detect_supersessions([in_force, future]) == []
+    # and the current instrument's passage alone stays answerable
+    decision = decide_answerability(
+        "What is the tourism levy rate?", [in_force, future]
+    )
+    # divergent numbers with a future effective date surface as an
+    # ordinary unresolved conflict (never a silent supersession)
+    assert decision.answerable is False
+    assert decision.conflicts_present >= 1
+    assert decision.superseded_present is False
+
+
+def test_unrelated_numerical_values_are_not_a_supersession() -> None:
+    """Two different Ghana facts with numbers and generic shared
+    vocabulary are unrelated evidence, not instrument supersession."""
+    census = _titled_chunk(
+        1,
+        "Ghana's population was 31 million at the last census count.",
+        source_id="src-gss",
+        title="GSS Population Census",
+    )
+    levy = _titled_chunk(
+        2,
+        "The port container levy is 2.5% under the Ports Act, "
+        "effective 2026-01-01.",
+        source_id="src-gra",
+        title="Port Container Levy Notice",
+    )
+    assert detect_supersessions([census, levy]) == []
+
+
+def test_overlapping_unrelated_entities_are_not_a_supersession() -> None:
+    """Two DIFFERENT institutions with overlapping names and divergent
+    numbers must not be treated as one instrument superseding the
+    other, even when the vocabulary overlaps (bank/Ghana/report)."""
+    bog = _titled_chunk(
+        1,
+        "The Bank of Ghana report states the policy rate is 27% "
+        "effective 2024-01-01.",
+        source_id="src-bog",
+        title="Bank of Ghana Monetary Report",
+    )
+    gcb = _titled_chunk(
+        2,
+        "The Ghana Commercial Bank profit announcement reports profit "
+        "of 2.1 billion, effective 2026-01-01.",
+        source_id="src-gcb",
+        title="GCB Profit Announcement",
+    )
+    assert detect_supersessions([bog, gcb]) == []
+    # each passage alone remains answerable for its own question
+    bog_decision = decide_answerability("What is the policy rate?", [bog])
+    assert bog_decision.answerable is True
+    gcb_decision = decide_answerability(
+        "What profit was reported?", [gcb]
+    )
+    assert gcb_decision.answerable is True
+
+
+def test_currency_stale_source_is_never_selected() -> None:
+    """A passage whose explicit effective date is beyond the currency
+    horizon (10 years before refresh) never satisfies an information
+    need: the current-evidence missing-information check refuses."""
+    stale = _titled_chunk(
+        1,
+        "The withholding rate is 5% under the Sample Act, effective "
+        "2010-06-01.",
+        source_id="src-old",
+        title="Sample Act 2008",
+    )
+    decision = decide_answerability(
+        "What is the withholding rate?", [stale]
+    )
+    assert decision.answerable is False
+    assert "currency horizon" in decision.refusal_reason
+    assert decision.superseded_present is True
+
+
+def test_missing_information_ignores_rejected_passages() -> None:
+    """D013 correction 3: a numeric-fact need must be judged against
+    the CURRENT evidence. A superseded old passage containing the
+    number does NOT make the information available; equally, the
+    number living only in a currency-stale passage must refuse."""
+    old = _titled_chunk(
+        1,
+        "The NHIL VAT rate is 3% under Act 216, effective 2015-01-01.",
+        source_id="src-old",
+        title="NHIL Act 216",
+    )
+    new = _titled_chunk(
+        2,
+        "The NHIL VAT levy was restructured under Act 650; no rate is "
+        "quoted, effective 2026-01-01, repealing the earlier rate.",
+        source_id="src-new",
+        title="NHIL Act 650 (Restructuring)",
+    )
+    decision = decide_answerability(
+        "What is the NHIL VAT rate?", [old, new]
+    )
+    # the ONLY passage carrying the number is superseded: the number is
+    # not available in the current evidence, so the question refuses
+    assert decision.answerable is False
+    assert any(
+        m.kind == "numeric-fact"
+        for m in decision.missing_information
+    ) or decision.refusal_reason
+
+
+def test_fully_covered_evidence_is_not_falsely_refused() -> None:
+    """False-refusal guard: a question fully covered by current,
+    relevant, numeric evidence must remain ANSWERABLE."""
+    a = _titled_chunk(
+        1,
+        "The GETFund levy is 2.5% of assessed value, effective "
+        "2026-01-01.",
+        source_id="src-getfund",
+        title="GETFund Levy Notice",
+    )
+    b = _titled_chunk(
+        2,
+        "The GETFund levy applies to assessed value of goods; filing "
+        "is monthly.",
+        source_id="src-getfund2",
+        title="GETFund Filing Guidance",
+    )
+    decision = decide_answerability(
+        "What is the GETFund levy rate?", [a, b]
+    )
+    assert decision.answerable is True
+    assert 1 in decision.used_chunk_ids
+    assert decision.refusal_reason == ""
+
+
+def test_empty_selection_refuses_without_fallback() -> None:
+    """D013 correction 2: when passage selection yields NOTHING the
+    decision refuses — it may never fall back to all retrieved chunk
+    ids."""
+    weak = _titled_chunk(
+        1,
+        "Completely unrelated content about harbour logistics and "
+        "shipping schedules.",
+        source_id="src-harbour",
+        title="Harbour Schedule",
+    )
+    decision = decide_answerability(
+        "What is the cocoa producer price?", [weak]
+    )
+    assert decision.answerable is False
+    assert decision.used_chunk_ids == ()
+    assert decision.refusal_reason  # a named reason, never a blank refusal

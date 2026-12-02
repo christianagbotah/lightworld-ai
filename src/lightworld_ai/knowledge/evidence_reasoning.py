@@ -8,10 +8,18 @@ the directive names, without weakening any existing gate:
 
 * **Effective-date and superseded-document awareness** — extract
   effective dates from passage text ("effective 2026-01-01", "shall
-  take effect from June 1, 2022", "takes effect 1 January 2026") and,
-  when two sources numerically disagree on a shared context, mark the
-  passage whose effective date is OLDER as superseded (advisory flag,
-  never a silent drop and never a verdict on which value is right).
+  take effect from June 1, 2022", "takes effect 1 January 2026") and
+  mark a passage as superseded ONLY where INSTRUMENT IDENTITY is
+  established: the two passages share instrument-specific vocabulary
+  beyond generic legal boilerplate AND the newer passage either carries
+  explicit supersession language ("repeals", "supersedes", "replaces",
+  "amends") or shares the same instrument-title family. A newer
+  effective date and divergent numbers ALONE never establish legal
+  supersession (they may be unrelated instruments or unrelated
+  measures). The marking is an advisory flag, never a silent drop and
+  never a verdict on which value is right. A superseding instrument
+  must also be IN FORCE: a future effective date cannot supersede
+  anything yet.
   Date components are excluded from the numeric-divergence set so
   quoted effective/publication dates can never mask a genuine value
   conflict, and percent-word values ("11.5 percent") are normalised
@@ -54,6 +62,57 @@ from datetime import date
 
 from lightworld_ai.gateway.base import RetrievedChunk
 from lightworld_ai.knowledge.retrieval import tokenize
+
+# ----------------------------------------------------------------------
+# Generic legal vocabulary vs instrument-specific identity (D013
+# correction 4): shared presence of generic terms is NOT evidence that
+# two passages discuss the same instrument.
+# ----------------------------------------------------------------------
+
+_GENERIC_INSTRUMENT_TERMS = frozenset(
+    {
+        "act", "law", "laws", "the", "and", "of", "for", "to", "with",
+        "under", "pursuant", "authority", "section", "sections",
+        "regulation", "regulations", "ghana", "republic", "government",
+        "minister", "ministry", "commission", "effective", "shall",
+        "levy", "tax", "rate", "rates", "fee", "fees", "value",
+        "payment", "annual", "percentage", "service", "national",
+        "public", "notice", "gazette", "office", "made", "given",
+        "provide", "provides", "specified", "including", "per",
+    }
+)
+
+# Explicit supersession/repeal language that, appearing in the NEWER
+# passage, is direct evidence the newer instrument replaces the older.
+_SUPERSESSION_CUES = (
+    "repeal", "repeals", "repealed", "revoke", "revokes", "revoked",
+    "supersede", "supersedes", "superseded", "replace", "replaces",
+    "replaced", "amend", "amends", "amended", "in lieu of",
+)
+
+
+def _instrument_specific(terms: set[str]) -> set[str]:
+    """Terms identifying a SPECIFIC instrument/subject, not generic
+    legal boilerplate shared by any two instruments."""
+    return terms - _GENERIC_INSTRUMENT_TERMS
+
+
+def _title_tokens(chunk: RetrievedChunk) -> set[str]:
+    """Instrument-identifying tokens of the passage's source title."""
+    return _instrument_specific(set(tokenize(chunk.source.title)))
+
+
+def _same_instrument_family(a: RetrievedChunk, b: RetrievedChunk) -> bool:
+    """Both source titles name the same instrument family (e.g.
+    "Value Added Tax Act 870" vs "Value Added Tax (Amendment) Schedule"
+    share the instrument-specific token "vat")."""
+    return bool(_title_tokens(a) & _title_tokens(b))
+
+
+def _has_supersession_cue(text: str) -> bool:
+    lowered = text.lower()
+    return any(cue in lowered for cue in _SUPERSESSION_CUES)
+
 
 # ----------------------------------------------------------------------
 # Effective-date extraction
@@ -183,16 +242,29 @@ def _first_effective_date(chunk: RetrievedChunk) -> date | None:
 
 
 def detect_supersessions(chunks: list[RetrievedChunk]) -> list[Supersession]:
-    """Mark cross-source numeric divergence where dates justify it.
+    """Mark cross-source supersession where INSTRUMENT IDENTITY is proven.
 
-    For each conflicting cross-source pair (shared context, disjoint
-    numbers — same signal the conflict detector uses), when one
-    passage's effective date is strictly older than the other's, the
-    older one is marked superseded. Pairs without comparable effective
-    dates produce no supersession (we do not guess from refresh times
-    alone: refresh is not enactment).
+    D013 correction 4 (hardened contract — a supersession is asserted
+    only when ALL of the following hold):
+
+    1. cross-source pair with shared context AND disjoint numbers
+       (numeric divergence, same signal the conflict detector uses);
+    2. one passage's effective date is strictly OLDER than the other's;
+    3. the superseding passage is IN FORCE (its effective date is not
+       in the future — a not-yet-effective instrument supersedes
+       nothing);
+    4. INSTRUMENT IDENTITY: the passages share at least TWO
+       instrument-SPECIFIC content terms (shared generic legal
+       vocabulary alone is never sufficient), AND the newer passage
+       either carries explicit supersession/repeal language OR the two
+       source titles name the same instrument family.
+
+    Divergent numbers with a newer date but NO instrument identity are
+    NOT a supersession — they are surfaced as ordinary conflicting
+    evidence (never silently resolved) or as unrelated evidence.
     """
     supersessions: list[Supersession] = []
+    today = date.today()
     tokenized = [set(tokenize(c.content)) for c in chunks]
     numbers = [_chunk_numbers(c.content) for c in chunks]
     effective = [_first_effective_date(c) for c in chunks]
@@ -210,9 +282,25 @@ def detect_supersessions(chunks: list[RetrievedChunk]) -> list[Supersession]:
                 continue
             if old >= new:
                 continue  # not strictly older: no supersession
+            if new > today:
+                continue  # superseding instrument not yet in force
+            specific_shared = _instrument_specific(shared)
+            if len(specific_shared) < 2:
+                # fewer than two instrument-SPECIFIC shared terms: the
+                # shared vocabulary is (mostly) generic legal boilerplate
+                # and the passages may be unrelated instruments or
+                # unrelated measures
+                continue
+            if not (
+                _has_supersession_cue(chunks[j].content)
+                or _same_instrument_family(chunks[i], chunks[j])
+            ):
+                # newer date + divergent numbers alone do NOT establish
+                # that one instrument legally supersedes another
+                continue
             supersessions.append(
                 Supersession(
-                    subject=sorted(shared)[0],
+                    subject=sorted(specific_shared)[0],
                     effective_date_newer=new,
                     superseding_source=chunks[j].source_id,
                     superseded_source=chunks[i].source_id,
@@ -620,14 +708,26 @@ def decide_answerability(
 ) -> AnswerDecision:
     """Decide answerability with fail-closed precedence.
 
+    D013 corrections applied to the precedence:
+
+    * missing information is measured against the CURRENT evidence only
+      (passages already rejected as superseded or currency-stale never
+      satisfy an information need);
+    * an empty VALID passage selection REFUSES — the answerability
+      fallback that returned all retrieved chunk ids when selection
+      produced nothing is removed; an answer may never be grounded on
+      evidence the selection stage itself rejected.
+
     Precedence (each refusal names its exact reason):
     1. no permitted evidence at all → refuse;
     2. unresolved conflicting evidence → refuse (conflicts are
        surfaced, never silently resolved);
-    3. every passage superseded → refuse;
-    4. required information missing (numeric fact absent / no relevant
-       passage) → refuse;
-    5. otherwise answerable from the selected passages.
+    3. every passage superseded or currency-stale → refuse;
+    4. required information missing against the current evidence
+       (numeric fact absent / no relevant passage) → refuse;
+    5. passage selection over the current evidence yields nothing
+       → refuse (no fallback to rejected passages);
+    6. otherwise answerable from the selected passages only.
     """
     if not chunks:
         return AnswerDecision(
@@ -647,7 +747,17 @@ def decide_answerability(
         conflicts = len(detect_conflicts(chunks))
     supersessions = detect_supersessions(chunks)
     stale_ids = superseded_chunk_ids(supersessions)
-    missing = detect_missing_information(query, chunks)
+
+    # D013 correction 3: the CURRENT evidence is everything not
+    # superseded and not currency-stale. Missing information is
+    # detected against THIS set only — a stale or superseded passage
+    # must never be counted as making required information "available".
+    current: list[RetrievedChunk] = [
+        c
+        for c in chunks
+        if c.chunk_id not in stale_ids and not _currency_stale(c)
+    ]
+    missing = detect_missing_information(query, current)
 
     if conflicts:
         return AnswerDecision(
@@ -664,12 +774,7 @@ def decide_answerability(
             ),
             missing_information=tuple(missing),
         )
-    all_ids = {c.chunk_id for c in chunks}
-    all_stale = (
-        stale_ids.issuperset(all_ids)
-        or all(_currency_stale(c) for c in chunks)
-    )
-    if all_stale:
+    if not current:
         return AnswerDecision(
             answerable=False,
             refusal_reason=(
@@ -701,22 +806,39 @@ def decide_answerability(
         return AnswerDecision(
             answerable=False,
             refusal_reason=(
-                "The question asks for a specific value but the retrieved "
-                "passages do not contain it; refusing rather than "
-                "inventing a number."
+                "The question asks for a specific value but the current "
+                "retrieved passages do not contain it; refusing rather "
+                "than inventing a number."
             ),
             used_chunk_ids=(),
             conflicts_present=0,
             superseded_present=bool(stale_ids),
             missing_information=tuple(missing),
         )
-    selection = select_passages(query, chunks)
+    # Selection runs over the CURRENT evidence only: superseded and
+    # currency-stale passages are never selected.
+    selection = select_passages(query, current)
+    if not selection.selected:
+        # D013 correction 2: an empty valid selection REFUSES. There is
+        # NO fallback to the full retrieved set — an answer grounded on
+        # evidence the selection stage rejected would defeat the gate.
+        return AnswerDecision(
+            answerable=False,
+            refusal_reason=(
+                "Passage selection produced no valid current passages for "
+                "this question (all candidates were rejected as stale, "
+                "superseded or below the relevance threshold); refusing "
+                "rather than grounding an answer on rejected evidence."
+            ),
+            used_chunk_ids=(),
+            conflicts_present=0,
+            superseded_present=bool(stale_ids),
+            missing_information=tuple(missing),
+        )
     return AnswerDecision(
         answerable=True,
         refusal_reason="",
-        used_chunk_ids=tuple(selection.selected_ids) or tuple(
-            c.chunk_id for c in chunks
-        ),
+        used_chunk_ids=tuple(selection.selected_ids),
         conflicts_present=0,
         superseded_present=bool(stale_ids),
         missing_information=tuple(missing),

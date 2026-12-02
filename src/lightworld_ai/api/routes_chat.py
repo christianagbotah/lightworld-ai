@@ -64,6 +64,10 @@ from lightworld_ai.gateway.base import (
     DeltaEvent,
     DoneEvent,
 )
+from lightworld_ai.knowledge.evidence_reasoning import (
+    decide_answerability,
+    safe_refusal_message,
+)
 from lightworld_ai.knowledge.retrieval import HybridRetriever
 from lightworld_ai.lumiguard import (
     enforce_output_integrity as enforce_output_integrity_guard,
@@ -93,6 +97,29 @@ _ERROR_EVENT_DETAIL = (
     "The chat service could not complete this request. No internal details "
     "are exposed; the failure has been logged for the operating team."
 )
+
+# DIRECTIVE 013 correction 1: the evidence-grounded answerability gate
+# is wired into the REAL answering pipeline (this route), not kept as a
+# standalone experimental module. A refused turn streams a
+# platform-authored safe refusal (deterministic text, no citations,
+# grounded=False — same integrity contract as router-produced content);
+# an answerable turn generates from the SELECTED current passages only.
+EVIDENCE_GATE_PROVIDER_NAME = "evidence-reasoning-gate"
+
+
+async def _evidence_refusal_stream(
+    refusal_text: str,
+) -> AsyncIterator[DeltaEvent | CitationEvent | DoneEvent]:
+    """Platform-authored stream of the evidence gate's safe refusal."""
+    for start in range(0, len(refusal_text), 48):
+        yield DeltaEvent(content=refusal_text[start : start + 48])
+    yield DoneEvent(
+        message_id=f"evidence-{uuid.uuid4()}",
+        content=refusal_text,
+        grounded=False,
+        provider=EVIDENCE_GATE_PROVIDER_NAME,
+        citations=[],
+    )
 
 
 def _schedule_interrupted_marker(
@@ -366,6 +393,34 @@ async def chat(
         tool_event_stream = capability_router.refusal_stream(routing_decision)
     routed_to_tool = tool_event_stream is not None
 
+    # DIRECTIVE 013 correction 1: the evidence-grounded answerability
+    # gate runs in the REAL answering pipeline. Every non-tool-routed
+    # turn is judged against the actual retrieved + tenant-authorized
+    # evidence BEFORE the provider generates: a refused turn streams
+    # the platform-authored safe refusal (with the named reason) and
+    # NEVER reaches the provider; an answerable turn generates from the
+    # SELECTED current passages only — stale, superseded, sub-threshold
+    # and irrelevant passages never become provider context.
+    evidence_decision = None
+    evidence_refusal_stream = None
+    provider_context = chunks
+    if not routed_to_tool:
+        evidence_decision = decide_answerability(body.message, chunks)
+        if not evidence_decision.answerable:
+            evidence_refusal_stream = _evidence_refusal_stream(
+                safe_refusal_message(evidence_decision)
+            )
+        else:
+            selected_ids = set(evidence_decision.used_chunk_ids)
+            provider_context = [
+                c for c in chunks if c.chunk_id in selected_ids
+            ]
+    evidence_refused = evidence_refusal_stream is not None
+    # Platform-authored content (tool stream or evidence refusal):
+    # deterministic text the platform itself verified, no citations,
+    # no evidence-grounding claim — the citation guard does not apply.
+    platform_authored = routed_to_tool or evidence_refused
+
     user_message = MessageModel(
         id=str(uuid.uuid4()),
         session_id=chat_session.id,
@@ -409,19 +464,32 @@ async def chat(
                     "context_chunks": len(attachment_documents),
                 }
             yield _sse("route", route_frame)
+            if evidence_decision is not None:
+                # DIRECTIVE 013: the evidence gate's decision is surfaced
+                # as an audit frame — selected current passages, detected
+                # gaps, conflicts and supersession advisories — so a client
+                # can see WHY an answer is grounded on exactly this set.
+                yield _sse("evidence", evidence_decision.to_dict())
             done_event: DoneEvent | None = None
             buffered_citations: list[CitationEvent] = []
             event_source = (
                 tool_event_stream
                 if tool_event_stream is not None
-                else provider_ref.generate(
-                    # DIRECTIVE 006 Task 5: the language instruction rides
-                    # with the question (never persisted as user content) so
-                    # every provider honours the language plan without
-                    # contract changes.
-                    question=f"{language_plan.instruction}\n\n{body.message}",
-                    context=chunks,
-                    history=history,
+                else (
+                    evidence_refusal_stream
+                    if evidence_refusal_stream is not None
+                    else provider_ref.generate(
+                        # DIRECTIVE 006 Task 5: the language instruction rides
+                        # with the question (never persisted as user content) so
+                        # every provider honours the language plan without
+                        # contract changes.
+                        question=f"{language_plan.instruction}\n\n{body.message}",
+                        # DIRECTIVE 013 correction 1: the provider's evidence
+                        # context is the SELECTED current passages, never the
+                        # raw retrieval set the selection stage rejected.
+                        context=provider_context,
+                        history=history,
+                    )
                 )
             )
             async for event in event_source:
@@ -518,14 +586,17 @@ async def chat(
             content_consistent = streamed_joined == done_event.content
             synthetic_involved = False
 
-            if routed_to_tool:
-                # DIRECTIVE 008 Task 2: tool/router-produced answers are
-                # platform-authored deterministic content verified by the
-                # tool itself (the calculator's dual-method agreement; the
-                # router's static refusal text). They carry NO citations
-                # and claim NO evidence grounding (grounded=False), so the
-                # evidence citation guard does not apply; their integrity
-                # contract is delta/terminal consistency + bounded output.
+            if routed_to_tool or evidence_refused:
+                # DIRECTIVE 008 Task 2 / DIRECTIVE 013 correction 1:
+                # tool/router/evidence-gate-produced answers are
+                # platform-authored deterministic content verified by
+                # the platform itself (the calculator's dual-method
+                # agreement; the router's static refusal text; the
+                # evidence gate's fail-closed refusal). They carry NO
+                # citations and claim NO evidence grounding
+                # (grounded=False), so the evidence citation guard does
+                # not apply; their integrity contract is delta/terminal
+                # consistency + bounded output.
                 integrity_violations = (
                     []
                     if content_consistent
@@ -538,12 +609,44 @@ async def chat(
                     final_content = done_event.content
                     final_grounded = done_event.grounded
                     final_citations: list[CitationEvent] = []
+                    if evidence_refused:
+                        # DIRECTIVE 013 correction 1: the evidence-gate
+                        # refusal is itself audited on the persisted
+                        # stream record — the named reason is retained.
+                        stream_session.add(
+                            AuditEventModel(
+                                tenant_id=tenant_id,
+                                actor=EVIDENCE_GATE_PROVIDER_NAME,
+                                action="chat.evidence_refusal",
+                                detail={
+                                    "session_id": session_id,
+                                    "request_id": request_id,
+                                    "refusal_reason": (
+                                        evidence_decision.refusal_reason
+                                        if evidence_decision is not None
+                                        else ""
+                                    ),
+                                    "missing_information": (
+                                        evidence_decision.to_dict()[
+                                            "missing_information"
+                                        ]
+                                        if evidence_decision is not None
+                                        else []
+                                    ),
+                                },
+                            )
+                        )
             else:
                 report = enforce_citation_guard(
                     answer=done_event.content,
                     provider_reported_grounded=done_event.grounded,
                     citations=buffered_citations,
-                    retrieved=chunks,
+                    # DIRECTIVE 013 correction 1: the citation guard
+                    # validates against exactly the SELECTED evidence the
+                    # provider actually saw (not the rejected retrieval
+                    # set), so a fabricated citation of a rejected passage
+                    # fails.
+                    retrieved=provider_context,
                     max_answer_chars=MAX_STREAMED_ANSWER_CHARS,
                 )
 
@@ -556,7 +659,10 @@ async def chat(
                 lumiguard_report = enforce_output_integrity_guard(
                     answer=done_event.content,
                     citations=buffered_citations,
-                    retrieved=chunks,
+                    # DIRECTIVE 013 correction 1: screening runs on the
+                    # SELECTED provider context — the same passages the
+                    # answer was generated from.
+                    retrieved=provider_context,
                 )
 
                 integrity_violations = list(report.violations) + list(
@@ -584,7 +690,7 @@ async def chat(
                     request_id,
                     "; ".join(integrity_violations[:10]),
                 )
-                if not routed_to_tool:
+                if not routed_to_tool and not evidence_refused:
                     # Server-generated replacement: platform-authored notice,
                     # plus the mandatory synthetic caution when synthetic
                     # material was involved in the retrieval for this
@@ -600,7 +706,9 @@ async def chat(
                     final_content = f"{REPLACED_NOTICE} {SYNTHETIC_CAUTION}"
                 final_grounded = False
                 final_citations = []
-            elif not routed_to_tool:
+            elif not platform_authored:
+                # Provider path only (an evidence-gate refusal or tool
+                # answer is already finalised in the platform branch).
                 final_content = done_event.content
                 final_grounded = report.grounded
                 final_citations = list(report.citations)
@@ -717,12 +825,18 @@ async def chat(
                     partial="".join(streamed_text),
                     session_id=session_id,
                     tenant_id=tenant_id,
-                    # DIRECTIVE 008: interrupted tool-routed streams carry the
-                    # tool's name, not the chat provider's.
+                    # DIRECTIVE 008/013: interrupted tool-routed streams
+                    # carry the tool's name and interrupted evidence-gate
+                    # refusals carry the gate's name, not the chat
+                    # provider's.
                     provider_name=(
                         str(routing_decision.tool)
                         if routed_to_tool and routing_decision.tool
-                        else provider_ref.name
+                        else (
+                            EVIDENCE_GATE_PROVIDER_NAME
+                            if evidence_refused
+                            else provider_ref.name
+                        )
                     ),
                     request_id=request_id,
                     database_url=request.app.state.settings.database_url,

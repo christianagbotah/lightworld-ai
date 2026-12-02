@@ -201,7 +201,13 @@ class TestNoInternalDetailsLeak:
         async with await _client(app) as client:
             headers = await register_and_login(client, "explode@example.com")
             session_id = await _new_session(client, headers)
-            frames = await _chat_collect(client, headers, session_id, "anything")
+            # D013 evidence gate: a fixture-relevant question keeps the
+            # provider on the answering path so its failure modes are
+            # genuinely exercised (the gate itself refuses no-evidence
+            # questions before any provider call).
+            frames = await _chat_collect(
+                client, headers, session_id, "What is the sample cocoa throughput?"
+            )
             names = [name for name, _ in frames]
             assert "error" in names
             assert "done" not in names
@@ -460,7 +466,11 @@ class TestProviderContractViolation:
         async with await _client(app) as client:
             headers = await register_and_login(client, "nodone@example.com")
             session_id = await _new_session(client, headers)
-            frames = await _chat_collect(client, headers, session_id, "anything")
+            # D013 evidence gate: fixture-relevant question so the provider
+            # contract violation path is genuinely reached.
+            frames = await _chat_collect(
+                client, headers, session_id, "What is the sample cocoa throughput?"
+            )
             names = [name for name, _ in frames]
             assert "error" in names
             assert "done" not in names

@@ -93,7 +93,16 @@ class TestChatStreamApi:
         done = [data for name, data in frames if name == "done"][0]
         assert done["grounded"] is False
         assert done["citations"] == []
-        assert "do not have an approved source" in done["content"].lower()
+        # D013 correction 1: the evidence-grounded answerability gate now
+        # refuses unmatched questions at the PIPELINE level (before the
+        # provider) with a named reason, replacing the provider-level
+        # abstention for this case; the refusal is platform-authored
+        # (grounded=False, no citations) and the evidence frame records
+        # the decision.
+        assert "no approved" in done["content"].lower()
+        evidence = [data for name, data in frames if name == "evidence"]
+        assert evidence and evidence[0]["answerable"] is False
+        assert evidence[0]["refusal_reason"]
 
     async def test_chat_requires_authentication(self, client) -> None:  # type: ignore[no-untyped-def]
         resp = await client.post(
