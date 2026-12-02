@@ -1,0 +1,88 @@
+name: Operator recovery script rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - hardening/d012-operator-recovery
+    paths:
+      - scripts/recovery_manifest.py
+      - scripts/recovery_ops.py
+      - scripts/backup.sh
+      - scripts/restore.sh
+      - scripts/rollback.sh
+      - tests/test_operator_recovery.py
+      - .github/workflows/operator-recovery-rehearsal.yml
+permissions:
+  contents: read
+jobs:
+  scratch-restore:
+    # Ephemeral GitHub-hosted runner only. No persistent or shared host.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      SOURCE_PROJECT: lightworld-staging
+      SCRATCH_PROJECT: lightworld-restore-ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline operator-safety tests
+        run: python3 -m unittest discover -s tests -p test_operator_recovery.py -v
+      - name: Prepare disposable source database and actual document volume
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          umask 077
+          ENV_FILE="$RUNNER_TEMP/lumi-recovery.env"
+          printf 'LIGHTWORLD_PG_PASSWORD=%s\nLIGHTWORLD_JWT_SECRET=%s\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > "$ENV_FILE"
+          compose=(docker compose -p "$SOURCE_PROJECT" --env-file "$ENV_FILE" -f docker-compose.yml)
+          "${compose[@]}" build api
+          "${compose[@]}" up -d postgres
+          for i in $(seq 1 30); do
+            if "${compose[@]}" exec -T postgres pg_isready -U lightworld -d lightworld; then break; fi
+            sleep 2
+          done
+          "${compose[@]}" exec -T postgres pg_isready -U lightworld -d lightworld
+          "${compose[@]}" run --rm --no-deps -T api alembic upgrade head
+          "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d lightworld -c \
+            "CREATE TABLE rehearsal_restore_proof(value text NOT NULL); INSERT INTO rehearsal_restore_proof VALUES ('lumi-operator-restore');"
+          "${compose[@]}" run --rm --no-deps -T api sh -c \
+            'printf %s lumi-operator-document > /var/lib/lightworld/documents/rehearsal.txt'
+          test -z "$("${compose[@]}" ps -q --status running api)"
+      - name: Execute actual backup and verify archives
+        run: |
+          scripts/backup.sh "$RUNNER_TEMP/lumi-operator-backup" \
+            --project "$SOURCE_PROJECT" --profile staging \
+            --env-file "$RUNNER_TEMP/lumi-recovery.env" --writers-quiesced
+          python3 scripts/recovery_ops.py verify "$RUNNER_TEMP/lumi-operator-backup"
+          test "$(stat -c %a "$RUNNER_TEMP/lumi-operator-backup")" = 700
+      - name: Restore into separate fresh scratch database
+        run: |
+          scratch=(docker compose -p "$SCRATCH_PROJECT" --env-file "$RUNNER_TEMP/lumi-recovery.env" -f docker-compose.yml)
+          docker image tag "$SOURCE_PROJECT-api" "$SCRATCH_PROJECT-api"
+          scripts/restore.sh "$RUNNER_TEMP/lumi-operator-backup" \
+            --project "$SCRATCH_PROJECT" --profile staging \
+            --env-file "$RUNNER_TEMP/lumi-recovery.env" \
+            --confirm-project "$SCRATCH_PROJECT" --trusted-backup
+          test "$("${scratch[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc \
+            'select value from rehearsal_restore_proof')" = lumi-operator-restore
+          "${scratch[@]}" run --rm --no-deps -T api sh -c \
+            'test "$(cat /var/lib/lightworld/documents/rehearsal.txt)" = lumi-operator-document'
+          test -z "$("${scratch[@]}" ps -q --status running api)"
+          test -z "$("${scratch[@]}" ps -q --status running web)"
+          source=(docker compose -p "$SOURCE_PROJECT" --env-file "$RUNNER_TEMP/lumi-recovery.env" -f docker-compose.yml)
+          test "$("${source[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc \
+            'select value from rehearsal_restore_proof')" = lumi-operator-restore
+          echo "Source preserved; separate database and document restoration verified."
+      - name: Refuse reuse of existing scratch project
+        run: |
+          if scripts/restore.sh "$RUNNER_TEMP/lumi-operator-backup" \
+            --project "$SCRATCH_PROJECT" --profile staging \
+            --env-file "$RUNNER_TEMP/lumi-recovery.env" \
+            --confirm-project "$SCRATCH_PROJECT" --trusted-backup; then
+            echo "ERROR: existing scratch project was accepted"
+            exit 1
+          fi
+          echo "Disposable runner is released by GitHub after job completion."

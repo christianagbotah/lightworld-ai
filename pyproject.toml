@@ -82,6 +82,8 @@ ignore = [
 # importing the package (standalone operator tools).
 "scripts/provision_model_artifact.py" = ["E402"]
 "scripts/staging_journey.py" = ["E402", "S603"]
+# Explicit operator Compose commands use argument arrays, never shell expansion.
+"scripts/recovery_ops.py" = ["S603"]
 # Canonical fail-closed contract from the original repository; kept byte-identical.
 "src/lightworld_ai/source_policy.py" = ["UP042", "I001", "E501", "W"]
 "tests/test_source_policy.py" = ["I001", "E501", "W"]

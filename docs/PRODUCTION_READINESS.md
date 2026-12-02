@@ -20,8 +20,8 @@ a rehearsed procedure rather than an improvisation.
 | 4 | Verified evaluation | Promotion decision recorded from a run bound to verified (non-synthetic) benchmark items; synthetic-only results never qualify | research registry |
 | 5 | Payment settlement contract | Official Hubtel integration contract verified; sandbox credentials authorized by an operator; `LIGHTWORLD_HUBTEL_SANDBOX_ENABLED` remains false until then | operator sign-off |
 | 6 | Email delivery verified | SMTP contract checked end-to-end; `LIGHTWORLD_EMAIL_DELIVERY_VERIFIED=true` (account recovery stays 503 without it outside dev) | operator sign-off |
-| 7 | Backup rehearsed | A backup taken with `scripts/backup.sh` has been restored with `scripts/restore.sh` into a clean stack and verified | operator sign-off |
-| 8 | Rollback rehearsed | `scripts/rollback.sh` exercised against the previous image tag | operator sign-off |
+| 7 | Backup rehearsed | A quiesced, verified v2 backup has been restored with `scripts/restore.sh` into an isolated scratch stack and independently verified | operator sign-off |
+| 8 | Rollback rehearsed | Actual previous immutable API/web images and compatible schema verified by a rollback rehearsal (automatic command currently refused) | operator sign-off |
 | 9 | Secrets managed | No secret in git; staging secrets come from the operator store into `deploy/.env.staging` (git-ignored) | repository audit |
 
 ---
@@ -84,20 +84,25 @@ verified in operations tooling.
 `scripts/deploy_staging.sh` performs: build → PostgreSQL up + health wait →
 API/web up → readiness gate (non-zero exit on failure). The script refuses
 to run without `deploy/.env.staging`. Roll-forward re-runs the same script;
-the previous image tag remains locally available for rollback (below).
+immutable release selection and rollback remain separate blocking tasks (below).
 
 ---
 
 ## 6. Backup and restore
 
-* `scripts/backup.sh [dest]` — `pg_dump` (gzipped), document-store archive,
-  and a `SHA256SUMS.txt` manifest.
-* `scripts/restore.sh <backup-dir>` — verifies the manifest, terminates
-  connections, recreates the database, restores the schema and the document
-  store.
-* **A backup that has never been restored is not a backup**: release gate 7
-  requires a rehearsed restore into a clean stack. Backups are written to
-  `deploy/backups/<stamp>/` (git-ignored) and must be copied off-host.
+Operator recovery uses explicit project/profile and environment-file
+selection. See `deploy/beta/RUNBOOK.md` for the exact commands. The v2
+backup format requires a new private directory, operator-attested
+quiescence of all writers and a stopped API. The manifest is published
+only after strict archive checks. The restore tool refuses untrusted
+provenance and non-scratch projects; it creates a separate fresh
+database, verifies restored document digests and does not serve traffic.
+Old backup formats are not accepted automatically and must be preserved
+for reviewed migration. The scripts do not authorize live data
+replacement, cross-store snapshot claims or a production deployment.
+**A backup that has never been restored is not a backup.**
+Both hosted operator-tool rehearsal and host-specific recovery sign-off
+are required. Preserve protected off-host backups.
 
 ---
 
@@ -112,11 +117,11 @@ post-cutover concern and deliberately not wired to any paid service.
 
 ## 8. Rollback
 
-`scripts/rollback.sh <previous-git-sha>` takes a pre-rollback backup,
-verifies the previous image exists, and re-deploys it. Rollback is the FIRST
-remedy for a bad release; data migrations are the exception (see
-docs/ARCHITECTURE.md — Alembic migrations must be reversible or paired with
-a documented data-backfill plan).
+Automatic rollback is fail-closed. The previous implementation did not
+bind its inspected image tag to the actual Compose deployment.
+A verified immutable API/web release pair, migration compatibility,
+release manifest, backup and isolated rollback rehearsal are outstanding.
+See the controlled-beta runbook. No live rollback is authorized.
 
 ---
 

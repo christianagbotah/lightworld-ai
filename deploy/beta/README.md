@@ -46,6 +46,6 @@ environment. It complements (never replaces) the staging rehearsal in
 
 **Blocking:** no signed host capacity review and no reviewed model-serving
 configuration yet. The admission gate, its rehearsal and the restore drill
-are implemented and executed in CI; the shared VPS remains excluded until
+are implemented and exercised by hosted CI; standalone operator-tool recovery and immutable-image rollback require their own verification; the shared VPS remains excluded until
 the capacity review exists with measured numbers. Not a deploy
 authorization.

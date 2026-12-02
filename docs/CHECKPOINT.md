@@ -1259,3 +1259,38 @@ denied), before any restore. Move only hosted rehearsal backup files to
 private RUNNER_TEMP; single document gzip layer, validate archive contents,
 explicit Bash pipefail. No deployment or production data touched.
 Renewed checks required before merge. D013 research proceeds independently.
+
+### Follow-on operator recovery tools
+Beta-overlay run 46737028377 at 7277a8d passed. Separate follow-on branch
+hardening/d012-operator-recovery replaces implicit staging backup/restore
+with explicit project-bound, quiesced backup and fresh scratch-only
+restore; strict v2 manifest and document inventory, no database drops.
+13 local synthetic safety tests passed. Hosted script rehearsal added.
+Old rollback command did not actually select the previous image; now
+refuses until immutable release pair/compatibility and rollback rehearsal
+exist. No live operations executed. D013 implementation remains separate.
+
+### Consolidated integration merged; operator recovery correction
+PR #30 merged at 867703b after all required hosted checks passed
+(Foundation 46737041490 and 46737028209, staging 46737028245, beta
+46737028377). PR #31 retargeted to main. Its first hosted run failed
+on Ruff B023/RUF005 and unsupported Compose run --no-build. Corrected
+both, require an inspected prebuilt local API image ID, bind the backup
+to that image ID and refuse a different restore image. Scratch rehearsal
+tags the exact source image for the separate project. Fifteen offline
+safety tests passed. Renewed hosted checks pending. No live operations.
+
+### Operator recovery: genuine hosted execution passed
+At b3fc4b1, hosted operator rehearsal 46755916516 passed end to end:
+quiesced backup, separate fresh PostgreSQL restoration, restored document
+digests, unchanged source proof and refusal to reuse the scratch project.
+Foundation CI 46755916553 and 46755928751 failed two legacy structural
+tests which expected checksum commands in the old shell wrappers and the
+original runbook maxim. Updated the structural test to verify the actual
+Python-wrapper delegation and hosted rehearsal; retained the explicit
+restored-backup requirement in the runbook. No behavior or acceptance
+gate weakened. Fifteen operator tests and both updated structural checks
+passed locally; full hosted recheck required before merge.
+Canonical main 867703b passed post-merge Foundation 46755655648,
+staging 46755655680 and beta 46755655623. D013 starts from main, separate
+from operator recovery PR #31. No live operations.
