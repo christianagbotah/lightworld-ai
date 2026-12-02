@@ -25,6 +25,16 @@ Findings (retrieved 2026-11-30):
   licenses must be verified before use.
 * mGhana-ST (AdwumaTech) and KASA-42: license verification PENDING -
   recorded as unverified until the license text is read from the source.
+
+D013 Task 3 verification wave (retrieved 2026-12-02, primary evidence
+from the FLORES+ dataset card on Hugging Face):
+* FLORES+ per-language coverage VERIFIED for the five priority
+  languages: Twi PRESENT (twi_Latn with two varieties: Akuapem Twi
+  [glottocode akua1239] and Asante Twi [asan1239]); Ewe PRESENT
+  (ewe_Latn); Ga ABSENT (no gaa_Latn); Fante ABSENT (no fat_Latn);
+  Dagbani ABSENT (no dag_Latn). Only Twi and Ewe have FLORES+ reference
+  data available for evaluation; the other three remain blocked on
+  native-speaker-authored references (the protocol's review workflow).
 """
 from __future__ import annotations
 
@@ -108,7 +118,10 @@ LANGUAGE_RESOURCES: tuple[LanguageResource, ...] = (
         resource_id="RES-FLORES-PLUS",
         name="FLORES+ multilingual MT evaluation benchmark",
         provider="Open Language Data Initiative (OLDI)",
-        languages=(),  # per-language coverage MUST be verified before use
+        # D013 Task 3 (verified 2026-12-02 from the dataset card's
+        # language table): Twi PRESENT as two varieties; Ewe PRESENT;
+        # Ga/Fante/Dagbani ABSENT from FLORES+.
+        languages=("twi", "ewe"),
         resource_kind="parallel-eval",
         license="CC BY-SA 4.0",
         status=RESOURCE_STATUS_SHARE_ALIKE,
@@ -118,11 +131,40 @@ LANGUAGE_RESOURCES: tuple[LanguageResource, ...] = (
             "released under CC BY-SA 4.0 ... It should not be used as "
             "training data."
         ),
+        retrieved_on="2026-12-02",
         intended_use_note=(
             "Evaluation ONLY (card explicitly forbids training use). "
-            "Share-alike applies to derivatives. Per-language coverage for "
-            "twi/ewe/gaa/fat/dag must be verified from the dataset itself "
-            "before planning an evaluation run; no coverage is claimed here."
+            "Share-alike applies to derivatives. VERIFIED coverage "
+            "(2026-12-02): twi_Latn (Akuapem [akua1239] and Asante "
+            "[asan1239] varieties), ewe_Latn; NO gaa_Latn, NO fat_Latn, "
+            "NO dag_Latn — Ga, Fante and Dagbani evaluation remains "
+            "blocked on native-speaker-authored references."
+        ),
+    ),
+    LanguageResource(
+        # D013 Task 3: the FLORES+ Twi coverage rows, verbatim from the
+        # dataset card language table (retrieved 2026-12-02), recorded
+        # separately so the Twi-variety evidence is citable in evaluation
+        # planning.
+        resource_id="RES-FLORES-PLUS-TWI-VERIETY-EVIDENCE",
+        name="FLORES+ Twi variety coverage rows (evaluation evidence)",
+        provider="Open Language Data Initiative (OLDI)",
+        languages=("twi",),
+        resource_kind="parallel-eval",
+        license="CC BY-SA 4.0",
+        status=RESOURCE_STATUS_SHARE_ALIKE,
+        evidence_url="https://huggingface.co/datasets/openlanguagedata/flores_plus",
+        evidence_quote=(
+            "| `twi` | `Latn` | `akua1239` | Akuapem Twi |  |\n"
+            "| `twi` | `Latn` | `asan1239` | Asante Twi |  |\n"
+            "| `ewe` | `Latn` | `ewee1241` | Ewe |  |"
+        ),
+        retrieved_on="2026-12-02",
+        intended_use_note=(
+            "Verbatim table rows from the dataset card's language "
+            "coverage (retrieved 2026-12-02). Akuapem and Asante Twi "
+            "are DISTINCT varieties — an evaluation over either must "
+            "record which variety it measured."
         ),
     ),
     LanguageResource(

@@ -120,3 +120,144 @@ def validate_preference(primary: str, fallback: str) -> tuple[bool, str]:
     if primary == fallback:
         return False, "fallback language must differ from the primary language"
     return True, ""
+
+
+# ----------------------------------------------------------------------
+# Code-switching detection (DIRECTIVE 013 Task 3 — LumiLingua)
+# ----------------------------------------------------------------------
+
+# High-frequency, unambiguous Ghanaian-language markers (romanized).
+# Deliberately CONSERVATIVE: only words that are not English words and
+# are established Ghanaian vocabulary. Detection is a recorded SIGNAL for
+# the plan, never a fluency claim.
+_GHANAIAN_MARKERS: dict[str, frozenset[str]] = {
+    # Only UNAMBIGUOUS markers: words that are not ordinary English words.
+    # Short ambiguous function words (me/wo/ye/na/de/ti...) are deliberately
+    # excluded — counting them produced false positives on plain English.
+    "tw": frozenset(
+        {
+            "medaase", "akwaaba", "dabi", "yɛfrɛ", "adekyee",
+            "koforidua", "asem", "kɛse", "ahoɔden", "amanɔne",
+            "abɔfra", "abusua", "ɔman", "ɛyɛ", "meda",
+        }
+    ),
+    "ee": frozenset(
+        {
+            "akpe", "woezɔ", "migbe", "nuto", "klama",
+            "xexe", "afɔfi", "gbedu", "nugbɔ",
+        }
+    ),
+    "gaa": frozenset(
+        {"ataya", "oyatoo", "kwaakwei", "abɔ", "mɔi"}
+    ),
+    "fat": frozenset({"eka", "mbra", "foforo", "hyɛase", "mbanyin"}),
+    "dag": frozenset(
+        {"ninyera", "naagban", "pahili", "beligu", "biɛhigu", "suhudoo"}
+    ),
+}
+
+_ENGLISH_FUNCTION_HINTS = frozenset(
+    {"the", "is", "and", "what", "when", "how", "please", "about", "can"}
+)
+
+
+@dataclass(frozen=True)
+class CodeSwitchingSignal:
+    """A recorded observation that one turn mixes languages.
+
+    This is a detection SIGNAL for planning and audit — it is NOT a
+    fluency or capability claim, and the plan's honesty rules apply
+    unchanged to mixed-language turns.
+    """
+
+    detected: bool
+    primary_ghanaian: str  # registry code of the dominant Ghanaian part
+    ghanaian_word_fraction: float
+    mixed_with_english: bool
+    note: str
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "detected": self.detected,
+            "primary_ghanaian": self.primary_ghanaian,
+            "ghanaian_word_fraction": round(self.ghanaian_word_fraction, 3),
+            "mixed_with_english": self.mixed_with_english,
+            "note": self.note,
+        }
+
+
+def detect_code_switching(text: str) -> CodeSwitchingSignal:
+    """Detect Ghanaian-English code-switching in one message.
+
+    Deterministic, offline and conservative: a Ghanaian language is
+    detected only when at least two distinct Ghanaian markers from the
+    SAME language appear (or one marker plus a language-specific letter
+    such as ɛ/ɔ for Twi). English co-presence is measured against a
+    small English function-word set. The dominant Ghanaian language is
+    the one with the most markers; ties break in registry order.
+    """
+    words = [w.strip(".,!?;:'\"()[]").lower() for w in text.split()]
+    words = [w for w in words if w]
+    if not words:
+        return CodeSwitchingSignal(
+            detected=False,
+            primary_ghanaian="",
+            ghanaian_word_fraction=0.0,
+            mixed_with_english=False,
+            note="empty message",
+        )
+    counts: dict[str, int] = {}
+    for code, markers in _GHANAIAN_MARKERS.items():
+        counts[code] = sum(1 for w in words if w in markers)
+    # Twi-specific letters (ɛ/ɔ) are strong single-token evidence: one
+    # letter observation counts as one additional Twi marker (so a single
+    # Twi marker word PLUS the letter is enough; a lone letter is not).
+    if "ɛ" in text.lower() or "ɔ" in text.lower():
+        counts["tw"] = counts.get("tw", 0) + 1
+    best_code = ""
+    best = 0
+    for code in ("tw", "ee", "gaa", "fat", "dag"):
+        if counts.get(code, 0) > best:
+            best = counts[code]
+            best_code = code
+    ghanaian_total = sum(counts.values())
+    english_function = sum(1 for w in words if w in _ENGLISH_FUNCTION_HINTS)
+    detected = best >= 2
+    mixed = detected and english_function > 0
+    fraction = ghanaian_total / len(words) if detected else 0.0
+    if not detected:
+        note = (
+            "no Ghanaian code-switching detected (fewer than two markers "
+            "of any single Ghanaian language)"
+        )
+    else:
+        spec = language_for(best_code)
+        name = spec.name if spec is not None else best_code
+        note = (
+            f"code-switched turn: dominant Ghanaian language {name} "
+            f"({best_code}) with {best} marker(s) among {len(words)} words; "
+            + (
+                "English present alongside"
+                if mixed
+                else "no English function words detected"
+            )
+            + "; this is a routing signal, not a fluency claim"
+        )
+    return CodeSwitchingSignal(
+        detected=detected,
+        primary_ghanaian=best_code if detected else "",
+        ghanaian_word_fraction=fraction,
+        mixed_with_english=mixed,
+        note=note,
+    )
+
+
+__all__ = [
+    "DEFAULT_LANGUAGE",
+    "CodeSwitchingSignal",
+    "LanguagePlan",
+    "LanguagePreference",
+    "detect_code_switching",
+    "resolve_language_plan",
+    "validate_preference",
+]
