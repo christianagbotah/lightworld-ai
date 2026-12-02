@@ -1,0 +1,367 @@
+"""DIRECTIVE 013 Task 2: evidence-grounded reasoning layer regressions.
+
+Covers the capabilities that were missing from the D008/D012 stack:
+effective-date extraction, superseded-document awareness, passage
+selection with recorded rejections, multi-document synthesis,
+missing-information detection and the fail-closed answerability
+decision with safe refusal. All cases are offline and deterministic;
+an LLM's confidence is never used as proof.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+from lightworld_ai.gateway.base import RetrievedChunk, SourceInfo
+from lightworld_ai.knowledge.evidence_reasoning import (
+    decide_answerability,
+    detect_missing_information,
+    detect_supersessions,
+    extract_effective_dates,
+    safe_refusal_message,
+    select_passages,
+    superseded_chunk_ids,
+    synthesize_findings,
+)
+
+
+def _chunk(
+    chunk_id: int,
+    content: str,
+    *,
+    source_id: str = "src-a",
+    score: float = 0.5,
+) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=chunk_id,
+        source_id=source_id,
+        ordinal=1,
+        content=content,
+        score=score,
+        source=SourceInfo(
+            source_id=source_id,
+            title=f"Source {source_id}",
+            publisher=f"Publisher {source_id}",
+            url=f"https://example.com/{source_id}",
+            license_reference="CC-BY-4.0",
+            synthetic=False,
+            content_version="v1",
+            refreshed_at="2026-12-01",
+        ),
+    )
+
+
+# ----------------------------------------------------------------------
+# Effective dates
+# ----------------------------------------------------------------------
+
+
+def test_iso_effective_date_is_extracted() -> None:
+    text = (
+        "The Value Added Tax Act 2025 (Act 1151) is effective 2026-01-01 "
+        "and revises the prior rate structure."
+    )
+    assert extract_effective_dates(text) == [date(2026, 1, 1)]
+
+
+def test_long_and_reversed_effective_dates_are_extracted() -> None:
+    iso = "Tariffs take effect from 1 June 2022 per the notice."
+    rev = "The revised regulations become effective January 1, 2026."
+    assert extract_effective_dates(iso) == [date(2022, 6, 1)]
+    assert extract_effective_dates(rev) == [date(2026, 1, 1)]
+
+
+def test_publication_dates_without_effective_cue_are_not_effective() -> None:
+    text = "The CPI bulletin published 2026-10-15 covers October."
+    assert extract_effective_dates(text) == []
+
+
+def test_multiple_effective_dates_sorted_unique() -> None:
+    text = (
+        "Act A is effective 2026-03-01. Act B takes effect 1 March 2026. "
+        "Act C is in force from 2025-09-30."
+    )
+    assert extract_effective_dates(text) == [
+        date(2025, 9, 30), date(2026, 3, 1)
+    ]
+
+
+# ----------------------------------------------------------------------
+# Supersession awareness
+# ----------------------------------------------------------------------
+
+
+def test_older_effective_date_is_marked_superseded() -> None:
+    old = _chunk(
+        1,
+        "The standard VAT rate is 12.5% under the Value Added Tax Act "
+        "2013 (Act 870), effective 2013-01-01.",
+        source_id="src-old",
+    )
+    new = _chunk(
+        2,
+        "The Value Added Tax Act 2025 (Act 1151) sets the standard VAT "
+        "rate at 15%, effective 2026-01-01.",
+        source_id="src-new",
+    )
+    supersessions = detect_supersessions([old, new])
+    assert len(supersessions) == 1
+    assert supersessions[0].superseded_chunk_id == 1
+    assert supersessions[0].superseding_source == "src-new"
+    assert supersessions[0].effective_date_newer == date(2026, 1, 1)
+    assert "never decides which value" in supersessions[0].to_dict()["note"]
+
+
+def test_no_supersession_without_dates_or_with_same_date() -> None:
+    undated = _chunk(
+        1, "The rate is 10% for cocoa exports.", source_id="src-a"
+    )
+    undated2 = _chunk(
+        2, "The rate is 15% for cocoa exports.", source_id="src-b"
+    )
+    assert detect_supersessions([undated, undated2]) == []
+    same_a = _chunk(
+        1,
+        "Fee is GHS 40 for registration, effective 2026-01-01.",
+        source_id="src-a",
+    )
+    same_b = _chunk(
+        2,
+        "Fee is GHS 55 for registration, effective 2026-01-01.",
+        source_id="src-b",
+    )
+    assert detect_supersessions([same_a, same_b]) == []
+
+
+def test_superseded_ids_helper() -> None:
+    old = _chunk(
+        1, "Rate 12.5% effective 2013-01-01.", source_id="src-old"
+    )
+    new = _chunk(
+        2, "Rate 15% effective 2026-01-01.", source_id="src-new"
+    )
+    assert superseded_chunk_ids(detect_supersessions([old, new])) == {1}
+
+
+# ----------------------------------------------------------------------
+# Passage selection
+# ----------------------------------------------------------------------
+
+
+def test_selection_records_every_rejection_reason() -> None:
+    stale = _chunk(
+        1,
+        "VAT rate 12.5% under Act 870 effective 2013-01-01.",
+        source_id="src-old",
+    )
+    fresh = _chunk(
+        2,
+        "VAT rate 15% under Act 1151 effective 2026-01-01.",
+        source_id="src-new",
+    )
+    irrelevant = _chunk(
+        3,
+        "The harbour handles container shipping logistics.",
+        source_id="src-c",
+    )
+    selection = select_passages(
+        "What is the VAT rate?", [stale, fresh, irrelevant]
+    )
+    reasons = dict(selection.rejected)
+    assert reasons[1] == "superseded-by-newer-effective-date"
+    assert reasons[3] == "below-minimum-query-term-coverage"
+    assert selection.selected_ids == [2]
+
+
+def test_selection_enforces_source_diversity_when_available() -> None:
+    a1 = _chunk(
+        1, "Cocoa production rose 34 percent this season.", source_id="src-a"
+    )
+    a2 = _chunk(
+        2, "Cocoa production rose 34 percent this season again.",
+        source_id="src-a",
+    )
+    b1 = _chunk(
+        3, "Cocoa production is measured by GSS statistics.",
+        source_id="src-b",
+    )
+    selection = select_passages(
+        "cocoa production", [a1, a2, b1], max_passages=2
+    )
+    sources = [c.source_id for c in selection.selected]
+    assert sources == ["src-a", "src-b"]
+    reasons = dict(selection.rejected)
+    assert reasons[2] == "source-diversity-deprioritized"
+
+
+def test_selection_respects_max_passage_budget() -> None:
+    chunks = [
+        _chunk(i, f"cocoa production season {i} report", source_id=f"s{i}")
+        for i in range(1, 6)
+    ]
+    selection = select_passages("cocoa production season", chunks, max_passages=2)
+    assert len(selection.selected) == 2
+    assert dict(selection.rejected)[3] == "max-passage-budget"
+
+
+def test_empty_selection_is_empty() -> None:
+    selection = select_passages("anything", [])
+    assert selection.selected == [] and selection.rejected == []
+
+
+# ----------------------------------------------------------------------
+# Multi-document synthesis
+# ----------------------------------------------------------------------
+
+
+def test_findings_require_multiple_documents() -> None:
+    alone = _chunk(
+        1, "Inflation was 11.5 percent in October per GSS.", source_id="a"
+    )
+    assert synthesize_findings([alone]) == []
+    other = _chunk(
+        2,
+        "Inflation was 11.5 percent in October per the bank research.",
+        source_id="b",
+    )
+    findings = synthesize_findings([alone, other])
+    assert len(findings) == 1
+    finding = findings[0]
+    assert "inflation" in finding.shared_terms
+    assert sorted(finding.documents) == ["a", "b"]
+    assert finding.per_document_values == {
+        "a": ("11.5%",), "b": ("11.5%",)
+    }
+
+
+def test_divergent_values_are_visible_not_averaged() -> None:
+    a = _chunk(
+        1, "Inflation was 11.5 percent in October per GSS.", source_id="a"
+    )
+    b = _chunk(
+        2, "Inflation was 9.8 percent in October per the survey.", source_id="b"
+    )
+    findings = synthesize_findings([a, b])
+    values = findings[0].per_document_values
+    assert values["a"] == ("11.5%",) and values["b"] == ("9.8%",)
+
+
+# ----------------------------------------------------------------------
+# Missing-information detection
+# ----------------------------------------------------------------------
+
+
+def test_numeric_question_without_numbers_is_detected() -> None:
+    passage = _chunk(
+        1,
+        "The Value Added Tax Act governs the taxation of goods and "
+        "services supplied in Ghana.",
+        source_id="a",
+    )
+    missing = detect_missing_information(
+        "What is the VAT rate?", [passage]
+    )
+    kinds = [m.kind for m in missing]
+    assert "numeric-fact" in kinds
+
+
+def test_no_relevant_evidence_is_detected() -> None:
+    passage = _chunk(
+        1, "Cocoa production statistics for the season.", source_id="a"
+    )
+    missing = detect_missing_information(
+        "How is port tariff handled at the harbour?", [passage]
+    )
+    assert missing[0].kind == "no-relevant-evidence"
+
+
+def test_no_chunks_is_no_evidence() -> None:
+    missing = detect_missing_information("What is the VAT rate?", [])
+    assert missing[0].kind == "no-relevant-evidence"
+
+
+def test_no_missing_information_when_answer_present() -> None:
+    passage = _chunk(
+        1, "The VAT rate is 15% effective 2026-01-01.", source_id="a"
+    )
+    assert detect_missing_information("What is the VAT rate?", [passage]) == []
+
+
+# ----------------------------------------------------------------------
+# Answerability and safe refusal
+# ----------------------------------------------------------------------
+
+
+def test_no_evidence_refuses_honestly() -> None:
+    decision = decide_answerability("What is the VAT rate?", [])
+    assert decision.answerable is False
+    assert "No approved" in decision.refusal_reason
+    assert safe_refusal_message(decision).startswith("I cannot answer")
+
+
+def test_conflicting_evidence_refuses() -> None:
+    a = _chunk(
+        1, "Inflation was 11.5 percent in October per GSS.", source_id="a"
+    )
+    b = _chunk(
+        2, "Inflation was 9.8 percent in October per the survey.", source_id="b"
+    )
+    decision = decide_answerability("What was October inflation?", [a, b])
+    assert decision.answerable is False
+    assert "conflicts" in decision.refusal_reason
+    assert decision.conflicts_present >= 1
+
+
+def test_all_superseded_evidence_refuses() -> None:
+    stale = _chunk(
+        1, "VAT rate 12.5% under Act 870 effective 2013-01-01.",
+        source_id="src-old",
+    )
+    fresh = _chunk(
+        2, "VAT rate 15% under Act 1151 effective 2026-01-01.",
+        source_id="src-new",
+    )
+    decision = decide_answerability("What is the VAT rate?", [stale, fresh])
+    # together they present a genuine unresolved value conflict (the
+    # date components quoted alongside the values must not mask it)
+    assert decision.answerable is False
+    assert decision.conflicts_present >= 1
+    # the fresh passage alone answers
+    alone = decide_answerability("What is the VAT rate?", [fresh])
+    assert alone.answerable is True
+    assert alone.used_chunk_ids == (2,)
+    # the 2013-dated passage alone is beyond the currency horizon
+    stale_only = decide_answerability("What is the VAT rate?", [stale])
+    assert stale_only.answerable is False
+
+
+def test_numeric_gap_refuses() -> None:
+    passage = _chunk(
+        1,
+        "The Value Added Tax Act governs the taxation of goods and "
+        "services supplied in Ghana.",
+        source_id="a",
+    )
+    decision = decide_answerability("What is the VAT rate?", [passage])
+    assert decision.answerable is False
+    assert "specific value" in decision.refusal_reason
+
+
+def test_answerable_decision_uses_selected_passages() -> None:
+    passage = _chunk(
+        1, "The VAT rate is 15% effective 2026-01-01.", source_id="a"
+    )
+    decision = decide_answerability("What is the VAT rate?", [passage])
+    assert decision.answerable is True
+    assert decision.used_chunk_ids == (1,)
+    assert safe_refusal_message(decision) == ""
+
+
+def test_decision_is_machine_checkable() -> None:
+    passage = _chunk(
+        1, "The VAT rate is 15% effective 2026-01-01.", source_id="a"
+    )
+    payload = decide_answerability("What is the VAT rate?", [passage]).to_dict()
+    assert payload["answerable"] is True
+    refused = decide_answerability("What is the VAT rate?", []).to_dict()
+    assert refused["answerable"] is False
+    assert refused["refusal_reason"]

@@ -1304,3 +1304,38 @@ This entry supersedes the earlier pending recovery and publication notes.
 - [ ] Review staging deploy/migration orchestration, immutable image
   manifests, host-specific recovery and authorized cutover plan. No
   production deployment or model qualification granted.
+
+### Directive 013 — Ghana intelligence development (separate branch)
+- [x] Session recovery: local branch feat/d013-ghana-intelligence rebased onto
+  canonical main dd169f4 (PR #31 operator-recovery hardening merged by the
+  repository integrator). D013 work remains separate; no integration PR filed.
+- [x] Task 1 Ghana knowledge engine: 26-candidate acquisition register across
+  13 sectors with primary rights evidence retrieved 2026-12-02 (Parliament
+  non-commercial terms, GSS research-only microdata, Common Voice Twi CC0,
+  WaxalNLP CC BY/SA, copyright-footed sources blocked, folklore NFB permission
+  requirement, data.gov.gh license verification failed twice). Permission
+  drafts prepared and NOT sent. 13 tests.
+- [x] Task 7 qualification reconciliation: mechanical recompute of per-axis
+  accuracy, aggregate and fail-closed gate from the canonical heldout
+  contract; executed on real evidence (HELDOUT-RUN-001 4/14, HELDOUT-RUN-002
+  8/14, gates REFUSED, zero violations). 17 tests; ruff and mypy clean.
+- [x] Task 2 evidence-grounded reasoning layer (evidence_reasoning.py):
+  effective-date extraction (ISO/long/reversed, case-insensitive, cue-bound),
+  superseded-document awareness, currency horizon (explicit effective date
+  older than 10 years before source refresh -> refuse to state as current,
+  fail-closed), passage selection with recorded rejection reasons, source
+  diversity, multi-document synthesis with per-document values, missing-
+  information detection (numeric-fact / no-relevant-evidence) and fail-closed
+  answerability with named refusal reasons. Query coverage is acronym-aware
+  for well-known Ghanaian administrative abbreviations (VAT, GRA, GSS, NIA,
+  SSNIT).
+- [x] Task 2 conflict-detection correction (strengthens an existing gate):
+  advanced numeric extraction no longer treats quoted date components as
+  values, so a shared date fragment (e.g. "01" in 2013-01-01 vs 2026-01-01)
+  can no longer mask genuine divergence (12.5% vs 15% across acts is now
+  reported), and "11.5 percent" vs "11.5%" is no longer a phantom conflict.
+  Detection is strictly more conservative; no threshold or gate weakened.
+- [x] Verification: 23 new evidence-reasoning regressions; full backend suite
+  1,174 passed / 23 skipped; 13 browser E2E passed; ruff and mypy clean.
+  No model-intelligence or qualification claims made; measured evaluation of
+  this layer against real retrievable expectations is the follow-up task.

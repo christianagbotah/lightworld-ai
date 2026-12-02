@@ -1294,3 +1294,23 @@ passed locally; full hosted recheck required before merge.
 Canonical main 867703b passed post-merge Foundation 46755655648,
 staging 46755655680 and beta 46755655623. D013 starts from main, separate
 from operator recovery PR #31. No live operations.
+
+### Directive 013 checkpoint: session recovery and evidence-grounded reasoning
+Fresh-session recovery on feat/d013-ghana-intelligence: local D013 commits
+(Task 1 acquisition register 9f1ec90 lineage, Task 7 qualification
+reconciliation) rebased onto canonical main dd169f4 after PR #31 merged; no
+integration PR filed and no shared-branch history rewritten. Completed and
+pushed: evidence-grounded reasoning layer for Task 2 — effective-date
+extraction, supersession marking (advisory only), currency horizon with
+fail-closed refusal for explicitly dated values beyond 10 years before the
+source refresh date, passage selection with recorded rejections, multi-
+document synthesis, missing-information detection and named-reason safe
+refusal; acronym-aware coverage for VAT/GRA/GSS/NIA/SSNIT. Existing
+conflict detection corrected so quoted date components cannot mask genuine
+numeric divergence and percent-word spelling cannot create phantom
+divergence (strictly more conservative, no gate weakened). Evidence:
+23 new regressions, full backend suite 1,174 passed / 23 skipped, 13
+browser E2E passed, ruff and mypy clean. All prior research evidence
+(LUMI-MATH-001 4/24, HELDOUT-RUN-001 4/14, HELDOUT-RUN-002 8/14, all
+failed experiments) retained untouched. No model qualification, no
+production deployment, no permission dispatch, no live operations.

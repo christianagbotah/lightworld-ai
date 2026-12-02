@@ -91,9 +91,40 @@ def freshness_decay(tier: str) -> float:
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 _CONTENT_PAIR_RE = re.compile(r"[\w']+", re.UNICODE)
 
+# Date-expression handling for numeric extraction (D013 Task 2): the
+# components of a quoted date (2013-01-01 -> "2013", "01", "01") must
+# never enter the numeric set — otherwise genuine value divergence
+# between two sources is masked by a shared date component, and the
+# same value phrased "11.5 percent" vs "11.5%" becomes a phantom
+# divergence. Date STRIPPING is not date UNDERSTANDING: no claim is
+# made about which passage is current.
+_MONTHS = (
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+)
+_ISO_DATE_RE = re.compile(r"20\d{2}-\d{2}-\d{2}")
+_LONG_DATE_RE = re.compile(
+    r"\d{1,2}\s+(?:" + "|".join(_MONTHS) + r")\.?,?\s+20\d{2}",
+    re.IGNORECASE,
+)
+_REVERSED_LONG_DATE_RE = re.compile(
+    r"(?:" + "|".join(_MONTHS) + r")\.?\s+\d{1,2},?\s+20\d{2}",
+    re.IGNORECASE,
+)
+_PERCENT_WORD_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:percent|per\s+cent)\b", re.IGNORECASE
+)
+
 
 def _numbers(text: str) -> set[str]:
-    return set(_NUMBER_RE.findall(text))
+    """Numeric values in text with date components excluded and
+    percent-word values normalised, so conflict detection and numeric
+    grounding compare VALUES, not date fragments or spelling variants."""
+    cleaned = _PERCENT_WORD_RE.sub(r"\1%", text)
+    cleaned = _ISO_DATE_RE.sub(" ", cleaned)
+    cleaned = _LONG_DATE_RE.sub(" ", cleaned)
+    cleaned = _REVERSED_LONG_DATE_RE.sub(" ", cleaned)
+    return set(_NUMBER_RE.findall(cleaned))
 
 
 def _query_phrases(query: str) -> list[str]:
