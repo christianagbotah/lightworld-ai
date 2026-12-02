@@ -1318,3 +1318,15 @@ findings (import spacing and unused E402 suppressions); corrected them.
 Main dd169f4 post-merge Foundation 46834900167, staging 46834900328,
 beta 46834900247 and operator recovery 46834900283 all passed.
 No live deployment or cleanup; independent D013 research continues.
+
+### Private browser Alpha deployed (2026-12-02)
+Canonical application main remains 40ab387. Separate owner Alpha runtime
+8916b40 passed Foundation CI 46873712266 and hosted browser UI smoke
+46873712192. Runtime-only verified archive installed at /var/www/lumi-alpha
+with 6.9 MiB footprint; /alpha/ and its assets correctly require auth
+at origin and Cloudflare edge. Public / remains 200; API remains 404.
+Password verifier empty pending owner-local interactive provisioning.
+No password exposed, no model weights or inference process on VPS.
+Actual authorized browser access and GPU inference are unverified.
+See docs/operations/BROWSER_ALPHA.md. Server-backed Alpha remains blocked
+by shared-host capacity and qualification. D013 research independent.
