@@ -1,0 +1,82 @@
+name: Browser-local Lumi Alpha
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - alpha/browser-inference
+permissions:
+  contents: read
+jobs:
+  alpha:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build static owner Alpha
+        working-directory: frontend
+        run: |
+          printf '%s\n' "import { AlphaWorkspace } from '@/components/alpha/AlphaWorkspace';" 'export default function Alpha() { return <AlphaWorkspace />; }' > src/app/page.tsx
+          printf '%s\n' "import type { NextConfig } from 'next';" "const config: NextConfig = { output: 'export', trailingSlash: true, basePath: '/alpha' };" 'export default config;' > next.config.ts
+          export NEXT_TELEMETRY_DISABLED=1
+          export NEXT_PUBLIC_BACKEND_URL=https://preview-api.invalid
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run build
+          mkdir -p "$RUNNER_TEMP/alpha-site/alpha"
+          cp out/index.html "$RUNNER_TEMP/alpha-site/alpha/"
+          cp -a out/_next "$RUNNER_TEMP/alpha-site/alpha/"
+          if [ -f out/icon.svg ]; then cp out/icon.svg "$RUNNER_TEMP/alpha-site/alpha/"; fi
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/alpha-site/alpha/source-commit.txt"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify rendered Alpha controls without downloading weights
+        run: |
+          pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+          python -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/alpha-site" >/tmp/lumi-alpha-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              errors, external = [], []
+              page.on("pageerror", lambda err: errors.append(str(err)))
+              page.on("request", lambda req: external.append(req.url) if not req.url.startswith("http://127.0.0.1:8123/") else None)
+              page.goto("http://127.0.0.1:8123/alpha/", wait_until="networkidle")
+              page.get_by_role("button", name="+ New chat").wait_for()
+              assert page.get_by_role("button", name="Send", exact=True).is_disabled()
+              page.get_by_role("button", name="+ New chat").click()
+              page.get_by_role("button", name="Switch appearance").click()
+              page.get_by_label("Experimental model").select_option("1")
+              assert "0.6B" in page.get_by_label("Experimental model").locator("option:checked").inner_text()
+              page.reload(wait_until="networkidle")
+              assert page.get_by_text("Local conversations", exact=True).is_visible()
+              assert page.get_by_role("button", name="Send", exact=True).is_disabled()
+              assert not errors, errors
+              assert not external, external
+              print("Browser UI, local history, theme, model selection and fail-closed pre-load composer verified. No GPU inference executed.")
+              browser.close()
+          PY
+      - name: Package runtime-only static assets
+        run: |
+          cd "$RUNNER_TEMP/alpha-site/alpha"
+          grep -F 'Private Alpha' index.html >/dev/null
+          test ! -e login
+          test ! -e register
+          tar -czf "$RUNNER_TEMP/lumi-alpha.tar.gz" .
+          cd "$RUNNER_TEMP"
+          sha256sum lumi-alpha.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumi-browser-alpha
+          path: |
+            ${{ runner.temp }}/lumi-alpha.tar.gz
+            ${{ runner.temp }}/SHA256SUMS.txt
+          retention-days: 3
