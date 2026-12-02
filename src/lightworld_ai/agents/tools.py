@@ -28,6 +28,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from lightworld_ai.documents.analysis import extractive_summary
+
 MAX_STEPS_PER_TASK = 25
 MAX_WALL_SECONDS = 30.0
 MAX_RESULT_BYTES = 64_000
@@ -134,6 +136,117 @@ async def _tool_math_sum(params: dict[str, Any]) -> dict[str, Any]:
     return {"sum": total}
 
 
+# ---------------------------------------------------------------------------
+# DIRECTIVE 013 Task 8: genuine capability expansion — deterministic
+# structured-data, text-analysis and date-arithmetic tools. All read/
+# compute class, zero side effects, verified arithmetic.
+# ---------------------------------------------------------------------------
+
+
+def _column_stats(values: list[float]) -> dict[str, float]:
+    """Deterministic column statistics over a list of real numbers."""
+    if not values:
+        return {"count": 0}
+    ordered = sorted(values)
+    count = len(values)
+    mid = count // 2
+    median = (
+        ordered[mid] if count % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+    )
+    return {
+        "count": count,
+        "sum": round(sum(values), 6),
+        "mean": round(sum(values) / count, 6),
+        "min": ordered[0],
+        "max": ordered[-1],
+        "median": median,
+    }
+
+
+async def _tool_table_stats(params: dict[str, Any]) -> dict[str, Any]:
+    """Structured-data analysis (deterministic): per-column statistics
+    over provided CSV text with a numeric column chosen by name."""
+    csv_text = str(params.get("csv", ""))
+    column = str(params.get("column", ""))
+    if not csv_text.strip() or not column:
+        raise AgentToolError(
+            "csv and column are required for table statistics"
+        )
+    lines = [line for line in csv_text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        raise AgentToolError("csv must carry a header row and data rows")
+    header = [cell.strip() for cell in lines[0].split(",")]
+    if column not in header:
+        raise AgentToolError(
+            f"column {column!r} is not in the header {header[:10]}"
+        )
+    index = header.index(column)
+    values: list[float] = []
+    for line in lines[1:]:
+        cells = [cell.strip() for cell in line.split(",")]
+        if len(cells) != len(header):
+            raise AgentToolError(
+                "csv rows must have the same number of cells as the header"
+            )
+        raw = cells[index]
+        try:
+            value = float(raw)
+        except ValueError as exc:
+            raise AgentToolError(
+                f"column {column!r} contains a non-numeric value {raw!r}"
+            ) from exc
+        if value != value or value in (float("inf"), float("-inf")):
+            raise AgentToolError(
+                f"column {column!r} contains a non-finite value"
+            )
+        values.append(value)
+    stats = _column_stats(values)
+    return {"column": column, **stats}
+
+
+async def _tool_text_summary(params: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic extractive summary of provided text (the document
+    analysis engine, exposed as a tool)."""
+    text = str(params.get("text", ""))
+    if not text.strip():
+        raise AgentToolError("text is required for summarisation")
+    max_sentences = int(params.get("max_sentences", 5))
+    if not 1 <= max_sentences <= 20:
+        raise AgentToolError("max_sentences must be between 1 and 20")
+    result = extractive_summary(text, max_sentences=max_sentences)
+    content_terms: set[str] = {
+        term
+        for sentence in result.sentences
+        for term in sentence.lower().split()
+    }
+    return {
+        "summary_sentences": list(result.sentences),
+        "selected": len(result.sentences),
+        "method": result.method,
+        "note": result.note,
+        "vocabulary_terms": len(content_terms),
+    }
+
+
+async def _tool_date_difference(params: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic calendar arithmetic between two ISO dates."""
+    from datetime import date
+
+    start = str(params.get("start", ""))
+    end = str(params.get("end", ""))
+    try:
+        start_date = date.fromisoformat(start)
+        end_date = date.fromisoformat(end)
+    except ValueError as exc:
+        raise AgentToolError(
+            "start and end must be ISO dates (YYYY-MM-DD)"
+        ) from exc
+    if end_date < start_date:
+        raise AgentToolError("end must not precede start")
+    delta = (end_date - start_date).days
+    return {"days": delta, "weeks": delta // 7, "start": start, "end": end}
+
+
 def default_registry() -> ToolRegistry:
     """The shipped registry: deterministic, side-effect-free tools only."""
     registry = ToolRegistry()
@@ -170,6 +283,47 @@ def default_registry() -> ToolRegistry:
             consequential=True,
             handler=None,
             input_types={},
+        )
+    )
+
+    # DIRECTIVE 013 Task 8: genuine deterministic capability tools.
+    registry.register(
+        ToolSpec(
+            name="table.stats",
+            description=(
+                "Per-column statistics (count/sum/mean/min/max/median) over "
+                "provided CSV text (deterministic)."
+            ),
+            permission="compute",
+            consequential=False,
+            handler=_tool_table_stats,
+            input_types={"csv": (str,), "column": (str,)},
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="text.summary",
+            description=(
+                "Deterministic extractive summary and keywords of provided "
+                "text."
+            ),
+            permission="compute",
+            consequential=False,
+            handler=_tool_text_summary,
+            input_types={"text": (str,)},
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="date.difference",
+            description=(
+                "Calendar-day difference between two ISO dates "
+                "(deterministic)."
+            ),
+            permission="compute",
+            consequential=False,
+            handler=_tool_date_difference,
+            input_types={"start": (str,), "end": (str,)},
         )
     )
     return registry

@@ -105,6 +105,13 @@ async def capabilities(
         }
         for row in rows
     ]
+    # DIRECTIVE 013 Task 8: the deployment-wide honest inventory — media
+    # capabilities distinguish wired real execution from interface-only
+    # surfaces, and the deterministic agent tools that genuinely execute
+    # are listed with their permission classes.
+    from lightworld_ai.routing.inventory import deployment_inventory
+
+    inventory = deployment_inventory(request.app.state.media_provider_registry)
     return {
         "capabilities": capability_router.status(),
         "models": models,
@@ -116,6 +123,9 @@ async def capabilities(
                 "serving yet."
             ),
         },
+        "media": inventory["media"],
+        "agent_tools": inventory["agent_tools"],
+        "honesty_note": inventory["honesty_note"],
     }
 
 
