@@ -15,12 +15,17 @@ Fail-closed contract (identical in spirit to D010, enforced by
   verbatim quote captured on the retrieval date.
 * ``publicly accessible`` is NEVER mapped to ``authorized``. A copyright
   footer without an express re-use grant stays ``blocked-pending-rights``.
-* Two language datasets carry commercially compatible licenses verified
-  from the PRIMARY dataset pages (Common Voice Twi = CC0-1.0; Google
-  WaxalNLP = CC BY 4.0 / CC BY-SA 4.0). Their ``authorized`` status is a
-  RIGHTS finding only: platform ingestion still requires the reviewed
-  source-approval workflow, and training still requires the corpus
-  readiness gate (``research/corpus_readiness.py``).
+* Common Voice Twi carries a commercially compatible license verified
+  from the PRIMARY dataset page (CC0-1.0). Its ``authorized`` status is
+  a RIGHTS finding only: platform ingestion still requires the
+  reviewed source-approval workflow, and training still requires the
+  corpus readiness gate (``research/corpus_readiness.py``).
+* WaxalNLP is BLOCKED pending rights (D013 correction 8): the
+  dataset-level dual license metadata (CC BY 4.0 / CC BY-SA 4.0) does
+  NOT establish that every subset carries identical redistribution and
+  derivative-work terms; subset-specific licenses and the EXACT dataset
+  revision must be pinned before ANY use. The verbatim license line is
+  preserved separately from the researcher's interpretation.
 * Ghanaian folklore: Copyright Act 2005 (Act 690) reserves folklore
   rights; commercial use requires National Folklore Board permission —
   recorded as ``requires-approval``, never as an implied grant.
@@ -85,84 +90,111 @@ COMMON_VOICE_TW_EVIDENCE = RightsEvidence(
     evidence_quote=(
         "License: CC0-1.0 (Creative Commons Zero v1.0 Universal). "
         "Common Voice Scripted Speech 27.0 - Twi: 996 clips, 1.4 hours "
-        "recorded, 0.36 hours validated, 22 speakers. Permitted uses "
-        "include training and evaluating ASR models and commercial use; "
-        "it is forbidden to attempt to determine the identity of "
-        "speakers or to re-host or re-share this dataset."
+        "recorded, 0.36 hours validated, 22 speakers."
     ),
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="dataset-card",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER INTERPRETATION (not publisher text): under CC0 the "
+        "dataset's stated forbidden uses remain binding — no attempt to "
+        "determine speaker identity and no re-hosting or re-sharing of "
+        "the dataset itself (cite the dataset instead). Dataset id "
+        "cmu5oplv600yemi07eiv63hz9 must be pinned at download time."
+    ),
 )
 
 WAXAL_NLP_EVIDENCE = RightsEvidence(
     evidence_url="https://huggingface.co/datasets/google/WaxalNLP",
-    evidence_quote=(
-        "License: cc-by-sa-4.0 and cc-by-4.0 (dual). The WAXAL dataset "
-        "is a large-scale multilingual speech corpus for African "
-        "languages including Akan/Twi, Ewe (ewe_asr subset, 203k rows) "
-        "and Fante (fat_tts subset, 1.17k rows); commercial use is "
-        "permitted with attribution under CC BY 4.0, with share-alike "
-        "obligations under CC BY-SA 4.0."
-    ),
+    # D013 correction 7/8: the evidence quote contains ONLY the
+    # verbatim publisher license line; the researcher's interpretation
+    # and the subset caveat live in the researcher note, clearly NOT
+    # publisher text.
+    evidence_quote="License: cc-by-sa-4.0 and cc-by-4.0 (dual).",
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="dataset-card",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER INTERPRETATION (not publisher text): the dataset-"
+        "level dual license metadata does NOT establish that every "
+        "subset (e.g. ewe_asr, fat_tts, twi_tts) carries identical "
+        "redistribution and derivative-work terms. Dual licensing "
+        "normally means the licensee CHOOSES one license; the subset-"
+        "specific terms must be verified on the pinned revision before "
+        "any use. Exact dataset revision must be pinned at access time."
+    ),
 )
 
 GHANA_QA_EVIDENCE = RightsEvidence(
     evidence_url="https://huggingface.co/datasets/ghananlpcommunity/ghana-qa",
-    evidence_quote=(
-        "License: CC BY-NC 4.0 — free to use, share, and adapt for "
-        "non-commercial research and educational purposes with "
-        "attribution. Commercial use is not permitted without additional "
-        "permission. 5,125,796 QA pairs across English (1.58M), Twi "
-        "(1.18M), Ewe (1.18M) and Ga (1.18M)."
-    ),
+    evidence_quote="License: CC BY-NC 4.0",
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="dataset-card",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER INTERPRETATION (not publisher text): CC BY-NC 4.0 "
+        "means free to use, share and adapt for NON-COMMERCIAL research "
+        "and educational purposes with attribution; commercial use is "
+        "not permitted without additional permission. Card statistics "
+        "(retrieved 2026-12-02): 5,125,796 QA pairs across English "
+        "(1.58M), Twi (1.18M), Ewe (1.18M) and Ga (1.18M); "
+        "machine-translated provenance stated on the card."
+    ),
 )
 
 BOG_FOOTER_EVIDENCE = RightsEvidence(
     evidence_url="https://www.bog.gov.gh",
-    evidence_quote=(
-        "© 2026 Bank of Ghana. All rights reserved. — site-wide footer "
-        "carried on Bank of Ghana pages (verified on the regulatory "
-        "framework page); no express re-use license statement was found."
-    ),
+    evidence_quote="© 2026 Bank of Ghana. All rights reserved.",
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="publisher-page-footer",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): this site-wide footer was "
+        "verified on the Bank of Ghana regulatory-framework page; no "
+        "express re-use license statement was found anywhere on the site."
+    ),
 )
 
 GHS_FOOTER_EVIDENCE = RightsEvidence(
     evidence_url="https://www.ghs.gov.gh/resources-hub",
-    evidence_quote=(
-        "Copyright © 2026 Ghana Health Service. All Rights Reserved. — "
-        "footer on the Ghana Health Service Resources Hub; no express "
-        "re-use license statement was found."
-    ),
+    evidence_quote="Copyright © 2026 Ghana Health Service. All Rights Reserved.",
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="publisher-page-footer",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): footer observed on the "
+        "Ghana Health Service Resources Hub; no express re-use license "
+        "statement was found."
+    ),
 )
 
 MOFA_FOOTER_EVIDENCE = RightsEvidence(
     evidence_url="https://www.mofa.gov.gh",
-    evidence_quote=(
-        "© 2026 Ministry of Food & Agriculture. All rights reserved. — "
-        "site-wide footer on MoFA pages including the Feed Ghana "
-        "Programme publication; no express re-use license found."
-    ),
+    evidence_quote="© 2026 Ministry of Food & Agriculture. All rights reserved.",
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="publisher-page-footer",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): site-wide footer observed "
+        "on MoFA pages including the Feed Ghana Programme publication; "
+        "no express re-use license found."
+    ),
 )
 
 SEC_GH_FOOTER_EVIDENCE = RightsEvidence(
     evidence_url="https://sec.gov.gh/directivesandguidelines",
     evidence_quote=(
         "Copyright © 2026 Securities and Exchange Commission, Ghana. All "
-        "Rights — footer on the SEC Ghana directives and guidelines "
-        "pages; no express re-use license statement was found."
+        "Rights"
     ),
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="publisher-page-footer",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): footer observed on the "
+        "SEC Ghana directives and guidelines pages; no express re-use "
+        "license statement was found."
+    ),
 )
 
 GHPA_TARIFF_EVIDENCE = RightsEvidence(
@@ -170,15 +202,18 @@ GHPA_TARIFF_EVIDENCE = RightsEvidence(
         "https://cdn.gac.com/prod/docs/GHANA_JUNE-2022-REVISED-PORT-TARIFFS.pdf"
     ),
     evidence_quote=(
-        "Ghana Ports and Harbours Authority — the following revised Port "
-        "Tariff is hereby Published and shall take effect from June 1, "
-        "2022. (Carrier-hosted copy of the official GPHA tariff "
-        "publication; the ghanaports.gov.gh news section announces "
-        "tariff revisions; no express re-use license accompanies the "
-        "official publication.)"
+        "the following revised Port Tariff is hereby Published and shall "
+        "take effect from June 1, 2022"
     ),
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="official-publication-copy",
+    quote_kind="verbatim",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): this is a carrier-hosted "
+        "copy of the official GPHA tariff publication; the "
+        "ghanaports.gov.gh news section announces tariff revisions; no "
+        "express re-use license accompanies the official publication."
+    ),
 )
 
 MINCOM_LI2176_EVIDENCE = RightsEvidence(
@@ -213,28 +248,38 @@ MOF_BUDGET_EVIDENCE = RightsEvidence(
 DATAGOV_RETRY_EVIDENCE = RightsEvidence(
     evidence_url="https://data.gov.gh/license",
     evidence_quote=(
-        "The 'Ghana Open Data License' page was UNREACHABLE on "
-        "2026-12-02 (second recorded failed verification after "
-        "2026-11-30): the portal error page carried no license terms, so "
-        "the exact terms remain unverifiable and everything from the "
-        "portal stays blocked."
+        "(no verbatim publisher text was retrievable: the license page "
+        "was unreachable on both verification attempts)"
     ),
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="license-page-broken",
+    quote_kind="researcher-paraphrase",
+    researcher_note=(
+        "RESEARCHER NOTE (not publisher text): the 'Ghana Open Data "
+        "License' page was UNREACHABLE on 2026-12-02 (second recorded "
+        "failed verification after 2026-11-30); the portal error page "
+        "carried no license terms, so the exact terms remain unverifiable "
+        "and everything from the portal stays blocked."
+    ),
 )
 
 FOLKLORE_EVIDENCE = RightsEvidence(
     evidence_url="https://www.parliament.gh/docs?type=Acts&OT",
     evidence_quote=(
-        "Ghana's Copyright Act 2005 (Act 690) vests folklore rights "
-        "(literary, artistic and scientific expressions belonging to the "
-        "cultural heritage of Ghana) with the state; the National "
-        "Folklore Board publicly cautions that commercial or "
-        "non-customary use of Ghanaian folklore requires its permission. "
-        "No folklore content is ingested by this register."
+        "(no verbatim publisher text was captured for this entry; see "
+        "the researcher note for the statute paraphrase)"
     ),
     retrieved_on=D013_ACQUISITION_DATE,
     source_kind="statute-plus-regulator-notice",
+    quote_kind="researcher-paraphrase",
+    researcher_note=(
+        "RESEARCHER PARAPHRASE (statute content, no verbatim publisher "
+        "text was captured): the Copyright Act 2005 (Act 690) vests "
+        "folklore rights with the state; the National Folklore Board "
+        "publicly cautions that commercial or non-customary use of "
+        "Ghanaian folklore requires its permission. No folklore content "
+        "is ingested by this register."
+    ),
 )
 
 GHANANLP_REPO_EVIDENCE = RightsEvidence(
@@ -796,26 +841,32 @@ def _d013_candidates() -> tuple[AcquisitionCandidate, ...]:
             title="WaxalNLP — multilingual African speech corpus (Akan/Twi, Ewe, Fante subsets)",
             official_url="https://huggingface.co/datasets/google/WaxalNLP",
             format="audio+transcripts",
-            rights_status=STATUS_AUTHORIZED,
-            intended_uses=(
-                USE_INTERNAL_EVALUATION,
-                USE_NONCOMMERCIAL_RESEARCH,
-                USE_COMMERCIAL_TRAINING,
-            ),
+            # D013 correction 8: the dataset-level dual license metadata
+            # (CC BY 4.0 / CC BY-SA 4.0) does NOT establish that every
+            # subset has identical redistribution and derivative-work
+            # terms. Subset-specific licenses must be verified against
+            # the PINNED revision before ANY use (including internal
+            # evaluation); until then the candidate is blocked.
+            rights_status=STATUS_BLOCKED_PENDING_RIGHTS,
+            intended_uses=(USE_INTERNAL_EVALUATION,),
             rights_evidence=WAXAL_NLP_EVIDENCE,
             freshness_fact=(
-                "Dataset carries ASR and TTS subsets by language (e.g. "
-                "ewe_asr 203k rows, fat_tts 1.17k rows, twi_tts 1.09k "
-                "rows); pin the revision hash at download time."
+                "EXACT revision pin required (D013 correction 8): record "
+                "the dataset revision hash AND per-subset license terms "
+                "(ewe_asr, fat_tts, twi_tts, akan/twi subsets) at access "
+                "time; subset row counts observed on the 2026-12-02 "
+                "revision (ewe_asr 203k, fat_tts 1.17k, twi_tts 1.09k) "
+                "must be re-verified on the pinned revision."
             ),
             notes=(
-                "RIGHTS AUTHORIZED under dual CC BY 4.0 / CC BY-SA 4.0: "
-                "commercial use is permitted WITH attribution; under "
-                "CC BY-SA derivatives must be share-alike. Redistribution "
-                "is permitted only with attribution and license "
-                "compliance. Platform ingestion still requires the "
-                "reviewed source-approval workflow; training requires the "
-                "corpus readiness gate."
+                "BLOCKED PENDING RIGHTS (D013 correction 8): the "
+                "dataset-level dual CC BY 4.0 / CC BY-SA 4.0 metadata "
+                "does not automatically extend to every subset — "
+                "subset-specific redistribution and derivative-work terms "
+                "must be verified on the pinned revision, and dual "
+                "licensing normally means the licensee chooses one "
+                "license, not both. No ingestion, evaluation or training "
+                "is permitted until per-subset terms are verified."
             ),
         ),
         AcquisitionCandidate(
@@ -973,7 +1024,6 @@ D013_REQUIRED_SECTORS: tuple[str, ...] = (
 # workflow and the corpus readiness gate still apply.
 _RIGHTS_AUTHORIZED_IDS = (
     "GH-LANG-COMMON-VOICE-TWI-27",
-    "GH-LANG-WAXAL-NLP-SPEECH",
 )
 
 

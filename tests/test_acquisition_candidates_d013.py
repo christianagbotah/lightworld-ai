@@ -5,10 +5,12 @@ specific candidates across the required sectors. The fail-closed contract:
 
 * every required sector has at least one specific candidate;
 * every rights statement carries primary evidence + the retrieval date;
-* only the two verified commercially compatible language datasets
-  (Common Voice Twi CC0-1.0; WaxalNLP CC BY/CC BY-SA) are
-  rights-authorized, and their authorization is a RIGHTS finding only —
-  the platform ingestion workflow and corpus readiness gate still apply;
+* only Common Voice Twi (CC0-1.0) is rights-authorized — a RIGHTS
+  finding only; the platform ingestion workflow and corpus readiness
+  gate still apply;
+* WaxalNLP is BLOCKED pending rights (D013 correction 8): dataset-level
+  dual license metadata does not establish per-subset terms; exact
+  revision + subset-specific licenses must be pinned before any use;
 * copyright-only footers (BoG, GHS, MoFA, SEC Ghana) are BLOCKED, never
   authorized: public accessibility is not a license;
 * Ghanaian folklore requires National Folklore Board permission;
@@ -63,17 +65,37 @@ def test_public_accessibility_never_becomes_authorization() -> None:
         assert by_id[candidate_id].rights_status == STATUS_BLOCKED_PENDING_RIGHTS
 
 
-def test_only_two_language_datasets_are_rights_authorized() -> None:
+def test_only_common_voice_twi_is_rights_authorized() -> None:
+    """D013 correction 8: WaxalNLP was downgraded from authorized — the
+    dataset-level dual license does not establish per-subset terms."""
     summary = d013_register_summary()
     assert summary["rights_authorized"] == [
         "GH-LANG-COMMON-VOICE-TWI-27",
-        "GH-LANG-WAXAL-NLP-SPEECH",
     ]
     for candidate in D013_CANDIDATES:
         if candidate.rights_status == STATUS_AUTHORIZED:
             # only language candidates with verified open licenses
             assert candidate.sector == "language", candidate.candidate_id
             assert USE_COMMERCIAL_TRAINING in candidate.intended_uses
+
+
+def test_waxal_is_blocked_pending_subset_license_pinning() -> None:
+    """D013 correction 8: subset-specific licenses + exact revision."""
+    by_id = {c.candidate_id: c for c in D013_CANDIDATES}
+    waxal = by_id["GH-LANG-WAXAL-NLP-SPEECH"]
+    assert waxal.rights_status == STATUS_BLOCKED_PENDING_RIGHTS
+    assert USE_COMMERCIAL_TRAINING not in waxal.intended_uses
+    note = waxal.notes.lower()
+    assert "subset" in note
+    assert "pinned revision" in note
+    fact = waxal.freshness_fact.lower()
+    assert "revision hash" in fact or "exact revision" in fact
+    assert "ewe_asr" in waxal.freshness_fact
+    # the verbatim license line is preserved separately from the
+    # researcher interpretation (D013 correction 7)
+    assert waxal.rights_evidence.quote_kind == "verbatim"
+    assert waxal.rights_evidence.evidence_quote.startswith("License:")
+    assert "RESEARCHER INTERPRETATION" in waxal.rights_evidence.researcher_note
 
 
 def test_authorized_rights_are_not_ingestion() -> None:
@@ -134,10 +156,28 @@ def test_evidence_dates_are_pinned_to_the_research_wave() -> None:
         assert candidate.rights_evidence.retrieved_on == D013_ACQUISITION_DATE
 
 
-def test_status_distribution_is_recorded() -> None:
+def test_status_distribution_is_recorded_and_totals_reconcile() -> None:
+    """D013 correction 7: status totals must reconcile mechanically."""
     summary = d013_register_summary()
     by_status = summary["by_status"]
     assert by_status[STATUS_BLOCKED_PENDING_RIGHTS] >= 10
     assert by_status[STATUS_NONCOMMERCIAL_ONLY] >= 3
     assert by_status[STATUS_REQUIRES_APPROVAL] >= 3
-    assert by_status[STATUS_AUTHORIZED] == 2
+    assert by_status[STATUS_AUTHORIZED] == 1
+    assert summary["total"] == len(D013_CANDIDATES)
+    assert sum(by_status.values()) == summary["total"]
+
+
+def test_verbatim_quotes_are_distinguished_from_researcher_notes() -> None:
+    """D013 correction 7: every evidence entry declares its quote kind;
+    researcher interpretations live in researcher_note, never silently
+    inside the publisher quote."""
+    allowed = {"verbatim", "mixed", "researcher-paraphrase"}
+    for candidate in D013_CANDIDATES:
+        ev = candidate.rights_evidence
+        assert ev.quote_kind in allowed, candidate.candidate_id
+        if ev.quote_kind == "verbatim":
+            assert ev.evidence_quote
+        if ev.quote_kind == "researcher-paraphrase":
+            assert "no verbatim publisher text" in ev.evidence_quote
+            assert ev.researcher_note

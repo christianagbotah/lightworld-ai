@@ -70,12 +70,28 @@ USE_INTERNAL_EVALUATION = "internal-evaluation"
 
 @dataclass(frozen=True)
 class RightsEvidence:
-    """Primary evidence for one usage-rights statement."""
+    """Primary evidence for one usage-rights statement.
+
+    D013 correction 7: verbatim publisher quotations are distinguished
+    from researcher paraphrases. ``evidence_quote`` must contain ONLY
+    text the publisher actually published; ``researcher_note`` carries
+    the researcher's own interpretation or annotation (clearly NOT
+    publisher text); ``quote_kind`` records which of the three the
+    evidence is:
+      * "verbatim" — the quote is publisher text only;
+      * "mixed" — the quote interleaves publisher text with researcher
+        paraphrase (legacy entries; the verbatim fragment is named in
+        the researcher note);
+      * "researcher-paraphrase" — the quote is entirely researcher
+        summary (no verbatim publisher text was captured).
+    """
 
     evidence_url: str
     evidence_quote: str
     retrieved_on: str  # ISO date of retrieval
     source_kind: str  # e.g. "license-page", "dataset-card", "terms-of-use"
+    quote_kind: str = "verbatim"
+    researcher_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -111,6 +127,8 @@ class AcquisitionCandidate:
                 "evidence_quote": self.rights_evidence.evidence_quote,
                 "retrieved_on": self.rights_evidence.retrieved_on,
                 "source_kind": self.rights_evidence.source_kind,
+                "quote_kind": self.rights_evidence.quote_kind,
+                "researcher_note": self.rights_evidence.researcher_note,
             },
             "freshness_fact": self.freshness_fact,
             "human_review_required": self.human_review_required,

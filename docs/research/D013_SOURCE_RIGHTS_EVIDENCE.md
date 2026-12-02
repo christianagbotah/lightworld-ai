@@ -4,7 +4,11 @@ Status: RESEARCH RECORD (retrieved 2026-12-02, web-verified primary
 evidence). Nothing on this page is ingested, approved or served. The
 machine-readable register is
 `src/lightworld_ai/knowledge/acquisition_candidates_d013.py`
-(26 candidates); tests in `tests/test_acquisition_candidates_d013.py`.
+(25 candidates); tests in `tests/test_acquisition_candidates_d013.py`.
+Status totals in this document are MECHANICALLY derived from the
+register (`d013_register_summary()`) and reconcile exactly:
+25 = 16 blocked + 4 non-commercial + 4 requires-approval + 1
+authorized.
 
 ## Method
 
@@ -14,12 +18,19 @@ machine-readable register is
 2. Verbatim quotes, URLs and the retrieval date (2026-12-02) are
    recorded in the register; this document preserves the research trail.
 3. `publicly accessible` is NEVER mapped to `authorized`.
-4. Two commercially compatible language datasets were verified from
-   their primary dataset pages (Common Voice Twi = CC0-1.0; Google
-   WaxalNLP = CC BY 4.0 / CC BY-SA 4.0). Their authorization is a
-   RIGHTS finding only; ingestion still requires the platform
-   source-approval workflow and training still requires the corpus
-   readiness gate.
+4. One commercially compatible language dataset was verified from its
+   primary dataset page (Common Voice Twi = CC0-1.0). Its
+   authorization is a RIGHTS finding only; ingestion still requires
+   the platform source-approval workflow and training still requires
+   the corpus readiness gate.
+5. D013 corrections 7/8 (independent review): verbatim publisher
+   quotations are now distinguished from researcher paraphrases in the
+   register (`quote_kind` + `researcher_note`), and WaxalNLP was
+   DOWNGRADED from rights-authorized to blocked-pending-rights — the
+   dataset-level dual license metadata (CC BY 4.0 / CC BY-SA 4.0) does
+   not automatically establish that every subset has identical
+   redistribution and derivative-work terms; subset-specific licenses
+   and the exact dataset revision must be pinned before any use.
 
 ## Verified primary evidence (2026-12-02)
 
@@ -63,25 +74,35 @@ Source: https://mozilladatacollective.com/datasets/cmu5oplv600yemi07eiv63hz9
 
 > "License: CC0-1.0 (Creative Commons Zero v1.0 Universal). Common
 > Voice Scripted Speech 27.0 - Twi: 996 clips, 1.4 hours recorded, 0.36
-> hours validated, 22 speakers. Forbidden to attempt to determine the
-> identity of speakers. Forbidden to re-host or re-share this dataset."
+> hours validated, 22 speakers."
 
-Finding: commercially compatible (CC0) for training and evaluation;
-binding conditions: no speaker re-identification, no re-hosting or
-re-sharing of the dataset. Small seed corpus (0.36 validated hours).
-Register: GH-LANG-COMMON-VOICE-TWI-27 (rights-authorized).
+Finding: commercially compatible (CC0) for training and evaluation.
+Binding conditions (interpretation of the dataset's stated forbidden
+uses, D013 correction 7): no speaker re-identification, no re-hosting
+or re-sharing of the dataset itself. Small seed corpus (0.36 validated
+hours). Dataset id cmu5oplv600yemi07eiv63hz9 must be pinned at
+download time. Register: GH-LANG-COMMON-VOICE-TWI-27
+(rights-authorized).
 
-### Google WaxalNLP — African speech corpus (CC BY 4.0 / CC BY-SA 4.0)
+### Google WaxalNLP — African speech corpus (dual license metadata)
 
 Source: https://huggingface.co/datasets/google/WaxalNLP
 
 > "License: cc-by-sa-4.0 and cc-by-4.0 (dual)."
-> Akan/Twi, Ewe (ewe_asr subset, 203k rows) and Fante (fat_tts subset,
-> 1.17k rows) among the covered languages.
 
-Finding: commercial use permitted with attribution (CC BY 4.0);
-share-alike obligations under CC BY-SA 4.0. Register:
-GH-LANG-WAXAL-NLP-SPEECH (rights-authorized).
+RESEARCHER NOTE (not publisher text): Akan/Twi, Ewe (ewe_asr subset,
+203k rows) and Fante (fat_tts subset, 1.17k rows) are among the
+covered languages (statistics observed on the 2026-12-02 revision).
+
+Finding (D013 correction 8): BLOCKED PENDING RIGHTS. The dataset-level
+dual license metadata does NOT establish that every subset carries
+identical redistribution and derivative-work terms; dual licensing
+normally means the licensee chooses one license, not both.
+Subset-specific license terms and the EXACT dataset revision must be
+pinned before any use (including internal evaluation). Register:
+GH-LANG-WAXAL-NLP-SPEECH (blocked-pending-rights; previously recorded
+as rights-authorized before this correction — recorded honestly, not
+silently rewritten).
 
 ### Ghana NLP Community — ghana-qa (CC BY-NC 4.0)
 
@@ -141,16 +162,21 @@ content is ingested.
   tweet copyright remains with authors; data-statement terms must be
   verified → requires-approval (GH-LANG-ASANETWISIENTI).
 
-## License-status summary (26 candidates)
+## License-status summary (25 candidates, mechanically reconciled)
 
 | Status | Count | Meaning |
 |---|---:|---|
-| blocked-pending-rights | 13 | publicly accessible, NO verified license (or license page broken) |
+| blocked-pending-rights | 16 | publicly accessible, NO verified license (or license page broken, or subset terms unpinned — incl. WaxalNLP after D013 correction 8) |
 | noncommercial-only | 4 | CC BY-NC / research-only terms (GhaLII, GSS, Parliament, ghana-qa) |
-| requires-approval | 5 | sold/licensed standards (WAEC, Bible Society), folklore (NFB), tweet corpora |
-| authorized (rights only) | 2 | Common Voice Twi (CC0-1.0), WaxalNLP (CC BY/CC BY-SA) |
+| requires-approval | 4 | sold/licensed standards (WAEC, Bible Society), folklore (NFB), tweet corpora |
+| authorized (rights only) | 1 | Common Voice Twi (CC0-1.0) |
+
+Total: 25 = 16 + 4 + 4 + 1. (The earlier documented summary said
+"26 candidates" with a table summing to 24 — both wrong; the totals
+here are recomputed mechanically from the register and asserted by
+tests.)
 
 Zero Ghanaian government/regulatory publications are ingestable today.
-The two authorized language datasets carry attribution and
-no-re-hosting obligations respectively, and platform ingestion still
-requires the reviewed source-approval workflow.
+The one authorized language dataset (Common Voice Twi) carries
+binding no-re-hosting/no-re-identification obligations, and platform
+ingestion still requires the reviewed source-approval workflow.

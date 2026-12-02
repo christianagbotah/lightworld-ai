@@ -1309,12 +1309,19 @@ This entry supersedes the earlier pending recovery and publication notes.
 - [x] Session recovery: local branch feat/d013-ghana-intelligence rebased onto
   canonical main dd169f4 (PR #31 operator-recovery hardening merged by the
   repository integrator). D013 work remains separate; no integration PR filed.
-- [x] Task 1 Ghana knowledge engine: 26-candidate acquisition register across
+- [x] Task 1 Ghana knowledge engine: 25-candidate acquisition register across
   13 sectors with primary rights evidence retrieved 2026-12-02 (Parliament
   non-commercial terms, GSS research-only microdata, Common Voice Twi CC0,
-  WaxalNLP CC BY/SA, copyright-footed sources blocked, folklore NFB permission
-  requirement, data.gov.gh license verification failed twice). Permission
-  drafts prepared and NOT sent. 13 tests.
+  copyright-footed sources blocked, folklore NFB permission requirement,
+  data.gov.gh license verification failed twice). Permission drafts prepared
+  and NOT sent. [D013 CORRECTION 7/8 2026-12-02: register totals corrected
+  to the mechanically reconciled 25 = 16 blocked + 4 non-commercial +
+  4 requires-approval + 1 authorized; verbatim publisher quotes are now
+  distinguished from researcher paraphrases (quote_kind + researcher_note);
+  WaxalNLP DOWNGRADED authorized -> blocked-pending-rights because
+  dataset-level dual license metadata does not establish per-subset
+  redistribution/derivative terms — subset licenses and exact revision must
+  be pinned before any use.] 15 tests.
 - [x] Task 7 qualification reconciliation: mechanical recompute of per-axis
   accuracy, aggregate and fail-closed gate from the canonical heldout
   contract; executed on real evidence (HELDOUT-RUN-001 4/14, HELDOUT-RUN-002
