@@ -6,6 +6,7 @@ import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm';
 import { BrandMark } from '@/components/BrandMark';
 import { useTheme } from '@/components/ThemeProvider';
 import { runtimeErrorText, visibleAnswer, withDeadline, recentTurns } from './runtime';
+import { evaluateOfflineQuestion, OFFLINE_REFUSAL } from './evidenceGate';
 
 const MODELS = [
   { id: 'Qwen3-4B-q4f16_1-MLC', title: 'Qwen3 4B · recommended',
@@ -15,7 +16,7 @@ const MODELS = [
 ] as const;
 const BINARY_REVISION = '5b7251f3bdce957be2a7bf73a6f6c560d9874df4';
 const STORE = 'lumi_alpha_local_history_v1';
-type Turn = { role: 'user' | 'assistant'; content: string };
+type Turn = { role: 'user' | 'assistant'; content: string; origin?: 'offline-policy' };
 type Thread = { id: string; title: string; turns: Turn[] };
 const newThread = (): Thread => ({ id: crypto.randomUUID(), title: 'New conversation', turns: [] });
 const SYSTEM = 'You are an experimental assistant in the Lightworld AI browser Alpha. You are an unqualified Qwen model, not an independently trained Lumi foundation model. Do not invent citations, claim access to current web or Ghana government sources, or claim to execute tools. Be helpful, distinguish uncertainty, and recommend verification for high-stakes decisions. Answer directly and concisely.';
@@ -154,11 +155,19 @@ export function AlphaWorkspace() {
   async function send(event: FormEvent) {
     event.preventDefault();
     const question = draft.trim();
-    if (!thread || !engine.current || phase !== 'ready' || generation.current || !question || question.length > 2500) return;
+    if (!thread || generation.current || phase === 'loading' || !question || question.length > 2500) return;
     if (thread.turns.length >= 38) { setNotice('This conversation has reached the local Alpha limit. Start a new chat.'); return; }
     const id = thread.id;
     const job = epoch.current;
     const turns: Turn[] = [...thread.turns, { role: 'user', content: question }];
+    // An offline policy refusal is produced by the platform, never the model.
+    const decision = evaluateOfflineQuestion(question);
+    if (!decision.allowed) {
+      setThreads((old) => old.map((t) => t.id === id ? { ...t, title: t.turns.length ? t.title : question.slice(0, 60), turns: [...turns, { role: 'assistant', content: OFFLINE_REFUSAL, origin: 'offline-policy' }] } : t));
+      setDraft(''); setFailure(''); setNotice('Offline evidence safeguard · No model request was made.');
+      return;
+    }
+    if (!engine.current || phase !== 'ready') { setNotice('Load a model to use experimental creative, coding and text tasks.'); return; }
     generation.current = true; stopped.current = false;
     setBusy(true); setDraft(''); setStream(''); setNotice(''); setFailure(''); setStage('Preparing your question');
     restoreQuestion.current = () => {
@@ -170,7 +179,8 @@ export function AlphaWorkspace() {
     let completed = false;
     try {
       // Keep the context conservative and explicitly target the loaded model.
-      const recent = recentTurns(turns);
+      // Isolate allowed requests from historical, possibly hallucinated turns.
+      const recent = recentTurns([{ role: 'user', content: question }]);
       const currentEngine = engine.current;
       if (!currentEngine) throw new Error('Model must be loaded.');
       const messages = [{ role: 'system' as const, content: SYSTEM }, ...recent];
@@ -258,17 +268,17 @@ export function AlphaWorkspace() {
           </div>
           <div ref={transcript} className="min-h-0 flex-1 overflow-y-auto px-4 py-6" aria-label="Conversation">
             <div className="mx-auto flex max-w-3xl flex-col gap-5">
-              {!thread?.turns.length && <div className="py-10 text-center"><BrandMark className="mx-auto h-14 w-14"/><h2 className="mt-5 text-xl font-semibold">Talk to Lumi Alpha</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted">Load an experimental model to begin a real conversation on your device. Answers may be inaccurate. Do not enter confidential or high-stakes information.</p></div>}
-              {thread?.turns.map((m, i) => <article key={i} className={m.role === 'user' ? 'ml-auto max-w-[85%] rounded-2xl bg-brand-soft px-4 py-3' : 'rounded-xl border border-line bg-surface px-4 py-3'}><p className="mb-1 text-xs font-medium text-muted">{m.role === 'user' ? 'You' : 'Experimental model · not source-grounded'}</p><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.content}</p></article>)}
+              {!thread?.turns.length && <div className="py-10 text-center"><BrandMark className="mx-auto h-14 w-14"/><h2 className="mt-5 text-xl font-semibold">Talk to Lumi Alpha</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted">Current facts require verified sources and are unavailable here. Load a model for experimental greetings, creative writing, coding and text tasks. Do not enter confidential information.</p></div>}
+              {thread?.turns.map((m, i) => <article key={i} className={m.role === 'user' ? 'ml-auto max-w-[85%] rounded-2xl bg-brand-soft px-4 py-3' : 'rounded-xl border border-line bg-surface px-4 py-3'}><p className="mb-1 text-xs font-medium text-muted">{m.role === 'user' ? 'You' : m.origin === 'offline-policy' ? 'Lightworld AI · offline evidence safeguard' : 'Experimental model · not source-grounded'}</p><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.content}</p></article>)}
               {busy && <article className="rounded-xl border border-line bg-surface p-4"><p className="mb-2 text-xs text-muted">Generating · unverified</p><p className="whitespace-pre-wrap break-words text-sm">{stream || 'Processing your question…'}</p></article>}
             </div>
           </div>
           <form onSubmit={(e) => void send(e)} className="border-t border-line bg-surface p-4">
             <div className="mx-auto flex max-w-3xl items-end gap-2">
-              <textarea aria-label="Ask Lumi" maxLength={2500} rows={2} disabled={phase !== 'ready' || busy} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={phase === 'ready' ? 'Ask Lumi Alpha a question' : 'Load a model to start chatting'} className="min-w-0 flex-1 resize-none rounded-xl border border-line bg-canvas px-3 py-3 text-sm"/>
-              {busy ? <button type="button" onClick={() => {resetEngine();setFailure('');setNotice('Generation cancelled. Your question is restored. Reload the model to continue.');}} className="rounded-xl border border-line px-4 py-3 text-sm">Stop</button> : <button disabled={phase !== 'ready' || !draft.trim()} className="rounded-xl bg-brand px-5 py-3 text-sm font-medium text-white disabled:opacity-50">Send</button>}
+              <textarea aria-label="Ask Lumi" maxLength={2500} rows={2} disabled={phase === 'loading' || busy} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='Ask a question or try a creative task' className="min-w-0 flex-1 resize-none rounded-xl border border-line bg-canvas px-3 py-3 text-sm"/>
+              {busy ? <button type="button" onClick={() => {resetEngine();setFailure('');setNotice('Generation cancelled. Your question is restored. Reload the model to continue.');}} className="rounded-xl border border-line px-4 py-3 text-sm">Stop</button> : <button disabled={phase === 'loading' || !draft.trim()} className="rounded-xl bg-brand px-5 py-3 text-sm font-medium text-white disabled:opacity-50">Send</button>}
             </div>
-            <p className="mx-auto mt-2 max-w-3xl text-xs text-muted">Conversation history stays in this browser. No uploads, accounts, source citations, verified tools or subscriptions are connected.</p>
+            <p className="mx-auto mt-2 max-w-3xl text-xs text-muted">Offline facts are refused until verified sources are connected. Experimental creative, coding and text tasks are available after loading a model. History stays in this browser.</p>
           </form>
         </main>
       </div>
