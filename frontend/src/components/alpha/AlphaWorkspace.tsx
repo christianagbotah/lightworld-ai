@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm';
 import { BrandMark } from '@/components/BrandMark';
 import { useTheme } from '@/components/ThemeProvider';
+import { runtimeErrorText, visibleAnswer, withDeadline, recentTurns } from './runtime';
 
 const MODELS = [
   { id: 'Qwen3-4B-q4f16_1-MLC', title: 'Qwen3 4B · recommended',
@@ -38,6 +39,9 @@ export function AlphaWorkspace() {
   const [phase, setPhase] = useState<'idle'|'loading'|'ready'|'error'>('idle');
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState('');
+  const [stage, setStage] = useState('');
+  const [elapsed, setElapsed] = useState(0);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [active, setActive] = useState('');
   const [hydrated, setHydrated] = useState(false);
@@ -50,6 +54,7 @@ export function AlphaWorkspace() {
   const generation = useRef(false);
   const epoch = useRef(0);
   const stopped = useRef(false);
+  const restoreQuestion = useRef<(() => void) | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const model = MODELS[modelIndex];
   const thread = threads.find((t) => t.id === active);
@@ -70,12 +75,22 @@ export function AlphaWorkspace() {
   }, [threads, hydrated]);
   useEffect(() => { if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight; }, [thread?.turns, stream, active]);
 
+  useEffect(() => {
+    if (!busy && phase !== 'loading') return;
+    const start = Date.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy, phase]);
+
   function resetEngine() {
     epoch.current++;
     stopped.current = true;
     worker.current?.terminate();
     worker.current = null; engine.current = null;
     generation.current = false;
+    restoreQuestion.current?.(); restoreQuestion.current = null;
+    setStage('');
     setBusy(false); setStream(''); setPhase('idle'); setProgress(0);
   }
 
@@ -83,7 +98,7 @@ export function AlphaWorkspace() {
     if (phase === 'loading' || busy) return;
     resetEngine();
     const job = epoch.current;
-    setNotice(''); setPhase('loading');
+    setNotice(''); setFailure(''); setPhase('loading'); setStage('Downloading or restoring cached model');
     try {
       if (!('gpu' in navigator)) throw new Error('WebGPU is unavailable. Use a current Chrome or Edge browser with hardware acceleration enabled.');
       const mlc = await import('@mlc-ai/web-llm');
@@ -94,25 +109,45 @@ export function AlphaWorkspace() {
         ...record,
         model: 'https://huggingface.co/mlc-ai/' + model.id + '/resolve/' + model.revision + '/',
         model_lib: record.model_lib.replace('/binary-mlc-llm-libs/main/', '/binary-mlc-llm-libs/' + BINARY_REVISION + '/'),
-        overrides: { ...record.overrides, context_window_size: 4096 },
+        overrides: { ...record.overrides, context_window_size: 2048 },
       };
       if (!pinned.model_lib.includes(BINARY_REVISION)) throw new Error('Runtime binary revision could not be pinned.');
       const w = new Worker(new URL('./alpha.worker.ts', import.meta.url), { type: 'module' });
       worker.current = w;
       w.addEventListener('error', () => {
-        if (job === epoch.current) { resetEngine(); setPhase('error'); setNotice('Browser model worker failed. Try the lightweight model or update your browser.'); }
+        if (job === epoch.current) { resetEngine(); setPhase('error'); setFailure('Browser model worker failed. Reload the model or choose the lightweight model.'); }
       });
-      const loaded = await mlc.CreateWebWorkerMLCEngine(w, model.id, {
+      const loaded = await withDeadline(mlc.CreateWebWorkerMLCEngine(w, model.id, {
         appConfig: { ...mlc.prebuiltAppConfig, model_list: [pinned] },
         initProgressCallback: (report) => { if (job === epoch.current) { setProgress(Math.round(Math.max(0, Math.min(1, report.progress)) * 100)); setNotice(report.text.slice(0, 240)); } },
-      });
+      }), 600_000, 'Model loading');
+      if (job !== epoch.current) { w.terminate(); return; }
+      // A completed download is not proof of working inference.
+      setStage('Checking first-token generation');
+      setNotice('Model downloaded. Running a real local inference check…');
+      const probe = await withDeadline(loaded.chat.completions.create({
+        model: model.id, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Say hello in one word.' }],
+        stream: true, max_tokens: 24, temperature: 0, extra_body: { enable_thinking: false },
+      }), 60_000, 'Initial generation setup');
+      let probeText = '';
+      const probeIterator = probe[Symbol.asyncIterator]();
+      const probeStart = Date.now();
+      while (true) {
+        const result = await withDeadline(probeIterator.next(), Math.max(1, 90_000 - (Date.now() - probeStart)), 'Initial generation check');
+        if (job !== epoch.current) { w.terminate(); return; }
+        if (result.done) break;
+        probeText += result.value?.choices?.[0]?.delta?.content ?? '';
+      }
+      if (!visibleAnswer(probeText)) throw new Error('Initial inference check produced no visible text.');
+      await withDeadline(loaded.resetChat(false, model.id), 15_000, 'Model reset');
       if (job !== epoch.current) { w.terminate(); return; }
       engine.current = loaded;
-      setProgress(100); setPhase('ready'); setNotice('Model loaded on this device. Answers are experimental and not source-verified.');
+      setStage('');
+      setProgress(100); setPhase('ready'); setNotice('Local generation check passed. Answers are experimental and not source-verified.');
     } catch (err) {
       if (job !== epoch.current) return;
       resetEngine(); setPhase('error');
-      setNotice(err instanceof Error ? err.message.slice(0, 500) : 'Model could not load.');
+      setFailure('Model initialization: ' + runtimeErrorText(err));
     }
   }
 
@@ -125,44 +160,59 @@ export function AlphaWorkspace() {
     const job = epoch.current;
     const turns: Turn[] = [...thread.turns, { role: 'user', content: question }];
     generation.current = true; stopped.current = false;
-    setBusy(true); setDraft(''); setStream(''); setNotice('');
+    setBusy(true); setDraft(''); setStream(''); setNotice(''); setFailure(''); setStage('Preparing your question');
+    restoreQuestion.current = () => {
+      setThreads((old) => old.map((t) => t.id === id ? { ...t, title: thread.title, turns: thread.turns } : t));
+      setDraft(question);
+    };
     setThreads((old) => old.map((t) => t.id === id ? { ...t, title: t.turns.length ? t.title : question.slice(0, 60), turns } : t));
     let answer = '';
     let completed = false;
     try {
-      // Keep context bounded; send only complete turns and the latest question.
-      const recent: Turn[] = [];
-      let size = 0;
-      for (const t of turns.slice(-7).reverse()) {
-        if (size + t.content.length > 5000) break;
-        recent.unshift(t); size += t.content.length;
-      }
-      while (recent[0]?.role === 'assistant') recent.shift();
-      const chunks = await engine.current.chat.completions.create({
-        messages: [{ role: 'system', content: SYSTEM }, ...recent],
-        stream: true, max_tokens: 384, temperature: 0.3, extra_body: { enable_thinking: false },
-      });
-      for await (const chunk of chunks) {
-        if (job !== epoch.current || stopped.current) break;
-        answer += chunk.choices[0]?.delta?.content ?? '';
-        setStream(answer);
+      // Keep the context conservative and explicitly target the loaded model.
+      const recent = recentTurns(turns);
+      const currentEngine = engine.current;
+      if (!currentEngine) throw new Error('Model must be loaded.');
+      const messages = [{ role: 'system' as const, content: SYSTEM }, ...recent];
+      const tokenCount = (await withDeadline(currentEngine.tokenize(messages.map(m => m.content).join('\n'), model.id), 15_000, 'Tokenization')).length;
+      if (job !== epoch.current) return;
+      if (tokenCount > 1500) throw new Error('Conversation context is too long. Start a new chat or shorten your question.');
+      setStage('Waiting for first token');
+      const chunks = await withDeadline(currentEngine.chat.completions.create({
+        model: model.id, messages,
+        stream: true, max_tokens: 256, temperature: 0.3, extra_body: { enable_thinking: false },
+      }), 60_000, 'Generation initialization');
+      if (job !== epoch.current) return;
+      const iterator = chunks[Symbol.asyncIterator]();
+      const generationStart = Date.now();
+      while (true) {
+        const result = await withDeadline(iterator.next(), Math.min(90_000, Math.max(1, 300_000 - (Date.now() - generationStart))), 'Local token generation');
+        if (job !== epoch.current || stopped.current) return;
+        if (result.done) break;
+        answer += result.value?.choices?.[0]?.delta?.content ?? '';
+        setStage('Generating response');
+        setStream(visibleAnswer(answer));
       }
       if (job !== epoch.current) return;
-      if (stopped.current) { setNotice('Generation stopped. Partial output was discarded.'); }
-      else if (answer.trim()) {
-        setThreads((old) => old.map((t) => t.id === id ? { ...t, turns: [...turns, { role: 'assistant', content: answer.replace(/^\s*<think>\s*<\/think>\s*/, '').slice(0, 8000) }] } : t));
-        completed = true;
-        setNotice('Experimental response · not verified against sources.');
-      } else { setNotice('The model returned no visible answer. Try a shorter prompt.'); }
+      const visible = visibleAnswer(answer);
+      if (!visible) throw new Error('The model produced no visible response.');
+      setThreads((old) => old.map((t) => t.id === id ? { ...t, turns: [...turns, { role: 'assistant', content: visible.slice(0, 8000) }] } : t));
+      completed = true;
+      restoreQuestion.current = null;
+      setNotice('Experimental response · not verified against sources.');
     } catch (err) {
-      if (job === epoch.current) setNotice(err instanceof Error ? err.message.slice(0, 500) : 'Generation failed.');
+      if (job === epoch.current) {
+        // A rejected worker can retain a GPU lock. Recreate it before retry.
+        const detail = runtimeErrorText(err);
+        resetEngine(); setPhase('error');
+        setFailure('Generation: ' + detail);
+        setNotice('Your question was restored. Reload the model; use the lightweight option if the GPU cannot run 4B.');
+      }
     } finally {
       if (job === epoch.current) {
-        if (!completed) {
-          setThreads((old) => old.map((t) => t.id === id ? { ...t, turns: thread.turns } : t));
-          setDraft(question);
-        }
-        generation.current = false; setBusy(false); setStream('');
+        if (!completed) restoreQuestion.current?.();
+        restoreQuestion.current = null;
+        generation.current = false; setBusy(false); setStream(''); setStage('');
       }
     }
   }
@@ -191,7 +241,7 @@ export function AlphaWorkspace() {
           <header className="flex flex-wrap items-center gap-2 border-b border-line bg-surface p-3 sm:p-4">
             <button className="lg:hidden rounded border border-line px-2 py-1" onClick={() => setSidebar(true)}>Menu</button>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">{thread?.title ?? 'New conversation'}</span>
-            <span className="rounded-full border border-line px-3 py-1 text-xs">{phase === 'ready' ? 'Local model ready' : phase === 'loading' ? 'Loading model' : 'Model not loaded'}</span>
+            <span className="rounded-full border border-line px-3 py-1 text-xs">{phase === 'ready' ? 'Local inference checked' : phase === 'loading' ? 'Loading / testing' : phase === 'error' ? 'Model needs reload' : 'Model not loaded'}</span>
           </header>
           <div className="shrink-0 border-b border-line bg-surface px-4 py-3">
             <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
@@ -201,6 +251,8 @@ export function AlphaWorkspace() {
               {phase === 'ready' || phase === 'loading' ? <button disabled={busy} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50" onClick={resetEngine}>{phase === 'loading' ? 'Cancel download' : 'Unload model'}</button> : <button className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white" onClick={() => void load()}>Load model</button>}
               <p className="w-full text-xs text-muted">{model.memory}. Initial download from Hugging Face may be several GB. WebGPU required; no server API charges.</p>
               {phase === 'loading' && <progress className="w-full" value={progress} max={100} aria-label="Model loading progress"/>}
+              {stage && <p className="w-full text-xs text-muted">{stage} · {elapsed}s</p>}
+              {failure && <div role="alert" className="w-full rounded-lg border border-line bg-canvas p-3 text-sm break-words"><strong>Local inference error</strong><p className="mt-1 whitespace-pre-wrap">{failure}</p><p className="mt-1 text-xs text-muted">Copy this diagnostic if you need assistance. It stays in your browser.</p></div>}
               {notice && <p role="status" className="w-full break-words text-xs text-muted">{notice}</p>}
             </div>
           </div>
@@ -214,7 +266,7 @@ export function AlphaWorkspace() {
           <form onSubmit={(e) => void send(e)} className="border-t border-line bg-surface p-4">
             <div className="mx-auto flex max-w-3xl items-end gap-2">
               <textarea aria-label="Ask Lumi" maxLength={2500} rows={2} disabled={phase !== 'ready' || busy} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={phase === 'ready' ? 'Ask Lumi Alpha a question' : 'Load a model to start chatting'} className="min-w-0 flex-1 resize-none rounded-xl border border-line bg-canvas px-3 py-3 text-sm"/>
-              {busy ? <button type="button" onClick={() => {stopped.current = true;engine.current?.interruptGenerate();}} className="rounded-xl border border-line px-4 py-3 text-sm">Stop</button> : <button disabled={phase !== 'ready' || !draft.trim()} className="rounded-xl bg-brand px-5 py-3 text-sm font-medium text-white disabled:opacity-50">Send</button>}
+              {busy ? <button type="button" onClick={() => {resetEngine();setFailure('');setNotice('Generation cancelled. Your question is restored. Reload the model to continue.');}} className="rounded-xl border border-line px-4 py-3 text-sm">Stop</button> : <button disabled={phase !== 'ready' || !draft.trim()} className="rounded-xl bg-brand px-5 py-3 text-sm font-medium text-white disabled:opacity-50">Send</button>}
             </div>
             <p className="mx-auto mt-2 max-w-3xl text-xs text-muted">Conversation history stays in this browser. No uploads, accounts, source citations, verified tools or subscriptions are connected.</p>
           </form>
