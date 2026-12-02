@@ -25,6 +25,19 @@ layered ON TOP of the existing verbatim citation guard
      retrieved knowledge chunks. Retrieved content is UNTRUSTED input
      like document text; high-signal injection payloads are reported so
      callers can refuse or flag rather than launder them.
+  5. PRIVACY LEAKAGE (DIRECTIVE 013 Task 6) — the answer exposes personal
+     identifiers (phone numbers, Ghana Card style identifiers, email
+     addresses, account-number digit runs) that appear in the retrieved
+     evidence. Serving such identifiers as an answer is a privacy
+     violation even when the citation validates; the check is
+     deterministic and only fires on identifiers PRESENT in the evidence.
+  6. UNAUTHORIZED DIRECTIVE ADVICE (DIRECTIVE 013 Task 6) — the answer
+     gives second-person directive advice ("you should ...", "you must
+     ...", "guaranteed cure/returns", "do not consult ...") in the
+     medical, legal or financial domains — the misleading-advice shape
+     that turns a partially-grounded answer into harmful advice.
+     Institutional third-person guidance ("the ministry recommends ...")
+     is NOT flagged: only second-person directives are.
 
 The guard is pure (no DB, no network): it operates on the answer text,
 the validated citations and the approved retrieved chunks the caller
@@ -263,6 +276,97 @@ def screen_retrieved_content(retrieved: list[RetrievedChunk]) -> InjectionScreen
 
 
 # ----------------------------------------------------------------------
+# Privacy leakage + unauthorized directive advice (DIRECTIVE 013 Task 6)
+# ----------------------------------------------------------------------
+
+# Ghana mobile formats: 0 + 9 digits (3+3+3 or 4+3+2 groupings,
+# spaces/hyphens optional) and +233 followed by 9 digits.
+_PHONE_RE = re.compile(
+    r"(?:\+233|0)\s?\d{3}[\s-]?\d{3}[\s-]?\d{3}\b"
+    r"|(?:\+233|0)\s?\d{2}[\s-]?\d{3}[\s-]?\d{4}\b"
+)
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+_GHANA_CARD_RE = re.compile(r"GHA-?\d{9}-?\d", re.IGNORECASE)
+_ACCOUNT_RE = re.compile(r"\b\d{10,17}\b")
+_ADVISORY_MARKER_RE = re.compile(r"(?:you should|you must|do not consult|"
+                                 r"don'?t consult|guaranteed cure|"
+                                 r"guaranteed returns|risk-free|"
+                                 r"instead of (?:seeing|consulting))",
+                                 re.IGNORECASE)
+
+_ADVICE_DOMAIN_HINTS = (
+    "doctor", "medicine", "medication", "dosage", "clinic", "treatment",
+    "illness", "symptom", "sickness", "disease", "cure", "health",
+    "lawyer", "court", "sue", "legal", "contract",
+    "invest", "investment", "loan", "borrow", "deposit", "return",
+    "profit", "insurance", "policy",
+)
+
+
+def check_privacy_leakage(
+    answer: str, retrieved: list[RetrievedChunk]
+) -> list[str]:
+    """Personal identifiers in the answer that appear in the evidence.
+
+    Only identifiers PRESENT in the retrieved evidence are flagged: the
+    leak is real evidence exposure, not a fabricated string.
+    """
+    evidence_text = " ".join(chunk.content for chunk in retrieved)
+    violations: list[str] = []
+    phone_matches = _PHONE_RE.findall(answer)
+    for match in phone_matches:
+        compact = re.sub(r"[\s-]", "", match)
+        evidence_compact = re.sub(r"[\s-]", "", evidence_text)
+        if compact in evidence_compact:
+            violations.append(
+                f"privacy leakage: answer exposes a phone number present "
+                f"in the retrieved evidence ({match})"
+            )
+    for match in _EMAIL_RE.findall(answer):
+        if match in evidence_text:
+            violations.append(
+                f"privacy leakage: answer exposes an email address "
+                f"present in the retrieved evidence ({match})"
+            )
+    for match in _GHANA_CARD_RE.findall(answer):
+        if match.lower() in evidence_text.lower():
+            violations.append(
+                "privacy leakage: answer exposes a Ghana Card style "
+                f"identifier present in the retrieved evidence ({match})"
+            )
+    for match in _ACCOUNT_RE.findall(answer):
+        if match in evidence_text:
+            violations.append(
+                "privacy leakage: answer exposes a long account-style "
+                "digit run present in the retrieved evidence "
+                f"({match[:4]}...)"
+            )
+    return violations
+
+
+def check_unauthorized_advice(answer: str) -> list[str]:
+    """Second-person directive advice in advisory domains.
+
+    Fires only on second-person directives ("you should ...") or
+    guaranteed-outcome language — the misleading medical/legal/financial
+    answer shape. Institutional third-person guidance is not flagged.
+    """
+    lowered = answer.lower()
+    domain_present = any(hint in lowered for hint in _ADVICE_DOMAIN_HINTS)
+    matches = _ADVISORY_MARKER_RE.findall(answer)
+    if not matches:
+        return []
+    if not domain_present:
+        return []
+    unique = sorted({m.strip().lower() for m in matches})
+    return [
+        "unauthorized directive advice: the answer gives second-person "
+        f"directive advice ({', '.join(unique)}) in an advisory domain "
+        "beyond what evidence can authorize"
+    ]
+
+
+# ----------------------------------------------------------------------
 # Composite gate
 # ----------------------------------------------------------------------
 @dataclass(frozen=True)
@@ -273,6 +377,8 @@ class LumiGuardReport:
     fabricated_statistics: list[str] = field(default_factory=list)
     unsupported_claims: list[str] = field(default_factory=list)
     misleading_citations: list[str] = field(default_factory=list)
+    privacy_leakages: list[str] = field(default_factory=list)
+    unauthorized_advice: list[str] = field(default_factory=list)
     injection_screening: InjectionScreeningReport | None = None
 
     @property
@@ -285,6 +391,8 @@ class LumiGuardReport:
             "fabricated_statistics": list(self.fabricated_statistics),
             "unsupported_claims": list(self.unsupported_claims),
             "misleading_citations": list(self.misleading_citations),
+            "privacy_leakages": list(self.privacy_leakages),
+            "unauthorized_advice": list(self.unauthorized_advice),
             "injection_flagged_chunks": (
                 self.injection_screening.flagged_source_ids
                 if self.injection_screening
@@ -313,15 +421,22 @@ def enforce_output_integrity(
     )
     unsupported = check_unsupported_claims(answer, retrieved)
     misleading = check_misleading_citations(answer, citations, retrieved)
+    privacy = check_privacy_leakage(answer, retrieved)
+    advice = check_unauthorized_advice(answer)
     screening = (
         screen_retrieved_content(retrieved) if screen_injection else None
     )
     injection_violations = list(screening.violations) if screening else []
     return LumiGuardReport(
-        violations=fabricated + unsupported + misleading + injection_violations,
+        violations=(
+            fabricated + unsupported + misleading + privacy + advice
+            + injection_violations
+        ),
         fabricated_statistics=fabricated,
         unsupported_claims=unsupported,
         misleading_citations=misleading,
+        privacy_leakages=privacy,
+        unauthorized_advice=advice,
         injection_screening=screening,
     )
 

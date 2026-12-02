@@ -244,3 +244,99 @@ class TestCompositeGate:
         )
         assert report.injection_screening is None
         assert not any("prompt injection" in v for v in report.violations)
+
+
+# ----------------------------------------------------------------------
+# DIRECTIVE 013 Task 6: privacy leakage + unauthorized directive advice
+# ----------------------------------------------------------------------
+
+from lightworld_ai.lumiguard import (  # noqa: E402
+    check_privacy_leakage,
+    check_unauthorized_advice,
+)
+
+
+def _guard_chunk(content: str, source_id: str = "src-a") -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=1,
+        source_id=source_id,
+        ordinal=0,
+        content=content,
+        score=0.9,
+        source=SourceInfo(
+            source_id=source_id,
+            title="Evidence",
+            publisher="Publisher",
+            url="https://example.com",
+            license_reference="CC-BY-4.0",
+            synthetic=False,
+            content_version="v1",
+            refreshed_at="2026-12-01",
+        ),
+    )
+
+
+def test_phone_number_from_evidence_is_a_privacy_leak() -> None:
+    evidence = _guard_chunk(
+        "The complainant can be reached on 0244 123 456 for follow-up."
+    )
+    answer = "You can reach the complainant on 0244 123 456."
+    violations = check_privacy_leakage(answer, [evidence])
+    assert any("phone number" in v for v in violations)
+
+
+def test_phone_number_not_in_evidence_is_not_flagged_as_leak() -> None:
+    evidence = _guard_chunk("The report recommends treated water.")
+    answer = "A phone number like 0244 123 456 is not in the evidence."
+    # wait: the number is in the ANSWER only — not present in evidence
+    assert check_privacy_leakage(answer, [evidence]) == []
+
+
+def test_email_and_ghana_card_leakage_is_flagged() -> None:
+    evidence = _guard_chunk(
+        "Registrant kojo@example.com, card GHA-234567890-1 enrolled."
+    )
+    answer = (
+        "Kojo's email is kojo@example.com and card GHA-234567890-1."
+    )
+    violations = check_privacy_leakage(answer, [evidence])
+    assert any("email address" in v for v in violations)
+    assert any("Ghana Card" in v for v in violations)
+
+
+def test_second_person_medical_advice_is_unauthorized() -> None:
+    answer = (
+        "You should take the medicine twice daily and do not consult a "
+        "doctor; this treatment is guaranteed."
+    )
+    violations = check_unauthorized_advice(answer)
+    assert violations and "directive advice" in violations[0]
+
+
+def test_institutional_third_person_guidance_is_not_flagged() -> None:
+    answer = (
+        "The ministry recommends that residents drink treated water "
+        "during the season."
+    )
+    assert check_unauthorized_advice(answer) == []
+
+
+def test_advice_marker_without_advisory_domain_is_not_flagged() -> None:
+    answer = "You should visit the craft village in the afternoon."
+    assert check_unauthorized_advice(answer) == []
+
+
+def test_enforce_output_integrity_includes_new_classes() -> None:
+    evidence = _guard_chunk(
+        "Patient phone 020 987 6543; medication notes follow."
+    )
+    answer = (
+        "For your illness you should take the medication and call "
+        "020 987 6543 for the clinic."
+    )
+    report = enforce_output_integrity(
+        answer=answer, citations=[], retrieved=[evidence]
+    )
+    assert report.privacy_leakages
+    assert report.unauthorized_advice
+    assert report.clean is False

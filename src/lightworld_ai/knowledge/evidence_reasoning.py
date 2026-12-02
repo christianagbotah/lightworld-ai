@@ -649,8 +649,12 @@ def detect_missing_information(
                 available="no passage shares enough question terms",
             )
         )
-    needs_value = any(word in lowered for word in _VALUE_WORDS) or any(
-        w in lowered for w in ("how much", "how many")
+    # D013 Task 6 correction: value-word detection must match on WORD
+    # boundaries, not substrings — "tax" must not fire inside
+    # "taxpayers", "value" inside "valuable". Tokenize once.
+    query_tokens = set(tokenize(query))
+    needs_value = any(word in query_tokens for word in _VALUE_WORDS) or any(
+        w in lowered for w in ("how much", "how many", "how long", "how old")
     )
     if needs_value:
         relevant = [
