@@ -1,0 +1,42 @@
+name: Lumi Native 001 from-scratch research
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/lumi-native-001]
+    paths:
+      - research/lumi_native/v1/**
+      - .github/workflows/lumi-native-001.yml
+permissions:
+  contents: read
+jobs:
+  native-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned CPU research dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements-ml.txt)"
+          python -m pip install "$(grep '^tokenizers==' requirements-ml.txt)" "$(grep '^safetensors==' requirements-ml.txt)" "$(grep '^numpy==' requirements-ml.txt)"
+      - name: Freeze corpus and execute genuine from-scratch training
+        run: |
+          python research/lumi_native/v1/corpus.py > "$RUNNER_TEMP/native-corpus-before.json"
+          python research/lumi_native/v1/train.py "$RUNNER_TEMP/native-evidence" "$RUNNER_TEMP/native-private-weights"
+          cmp "$RUNNER_TEMP/native-corpus-before.json" "$RUNNER_TEMP/native-evidence/corpus.json"
+          python -m pip freeze > "$RUNNER_TEMP/native-evidence/environment.txt"
+          cp research/lumi_native/v1/PREREGISTRATION.md "$RUNNER_TEMP/native-evidence/"
+          cd "$RUNNER_TEMP/native-evidence"
+          sha256sum corpus.json tokenizer.json result.json environment.txt PREREGISTRATION.md > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumi-native-001-evidence
+          path: ${{ runner.temp }}/native-evidence/
+          retention-days: 3
+          if-no-files-found: error
