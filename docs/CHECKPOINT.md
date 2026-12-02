@@ -1294,3 +1294,14 @@ passed locally; full hosted recheck required before merge.
 Canonical main 867703b passed post-merge Foundation 46755655648,
 staging 46755655680 and beta 46755655623. D013 starts from main, separate
 from operator recovery PR #31. No live operations.
+
+### Immutable release identity and retention planning
+PR #31 merged at dd169f4; exact-head Foundation CI 46830796745 /
+46830787464 passed, with prior genuine recovery rehearsal 46755916516.
+New independent branch hardening/immutable-release-manifest implements
+strict content-addressed staging image-pair records, exact image
+inspection, no-build overlays, schema/configuration switch refusal, and
+two-release planning that protects shared and referenced images.
+18 offline tests passed. Hosted same-source distinct-image-pair
+switch/rollback drill prepared; not cross-source compatibility or
+deployment authorization. No retention deletion or live rollback.

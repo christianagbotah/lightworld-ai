@@ -1,0 +1,136 @@
+name: Immutable release rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - hardening/immutable-release-manifest
+    paths:
+      - scripts/release_manifest.py
+      - scripts/release_ops.py
+      - tests/test_release_manifest.py
+      - .github/workflows/immutable-release-rehearsal.yml
+permissions:
+  contents: read
+jobs:
+  image-pair-switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROJECT: lightworld-release-rehearsal
+      SCHEMA: "0021_d011_beta_access"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline release policy tests
+        run: python3 -m unittest discover -s tests -p test_release_manifest.py -v
+      - name: Build two distinct actual application image pairs
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          # Same source and schema, distinct image identities; this is a
+          # measured image-switch drill, NOT cross-version compatibility.
+          for variant in previous current; do
+            docker build -f Dockerfile \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.lightworld.rehearsal.variant=$variant" \
+              -t "lumi-rehearsal-api:$variant" .
+            docker build -f Dockerfile.frontend \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.lightworld.rehearsal.variant=$variant" \
+              --build-arg NEXT_PUBLIC_BACKEND_URL=http://localhost:8000 \
+              -t "lumi-rehearsal-web:$variant" .
+          done
+      - name: Bind the image identities and render no-build overlays
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/lumi-release"
+          D="$RUNNER_TEMP/lumi-release"
+          printf 'LIGHTWORLD_PG_PASSWORD=%s\nLIGHTWORLD_JWT_SECRET=%s\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > "$D/rehearsal.env"
+          CONFIG="$(sha256sum docker-compose.yml | cut -d' ' -f1)"
+          printf '%s\n' "$CONFIG" > "$D/config.sha"
+          for variant in previous current; do
+            python3 scripts/release_ops.py record --commit "$GITHUB_SHA" \
+              --api "lumi-rehearsal-api:$variant" --web "lumi-rehearsal-web:$variant" \
+              --schema "$SCHEMA" --config-sha256 "$CONFIG" --output "$D/$variant.json"
+            python3 scripts/release_ops.py overlay "$D/$variant.json" --output "$D/$variant.yml"
+            docker compose -p "$PROJECT" --env-file "$D/rehearsal.env" \
+              -f docker-compose.yml -f "$D/$variant.yml" config --format json \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); assert all("build" not in d["services"][s] and d["services"][s]["pull_policy"]=="never" for s in ("api","web"))'
+          done
+          python3 - "$D" <<'PY'
+          import json,sys
+          from pathlib import Path
+          d=Path(sys.argv[1])
+          a=json.loads((d/"previous.json").read_text())
+          b=json.loads((d/"current.json").read_text())
+          assert a["release_id"] != b["release_id"]
+          assert all(a[s+"_image"] != b[s+"_image"] for s in ("api","web"))
+          PY
+      - name: Start previous pair and establish persistent fixture
+        run: |
+          D="$RUNNER_TEMP/lumi-release"
+          compose=(docker compose -p "$PROJECT" --env-file "$D/rehearsal.env" -f docker-compose.yml -f "$D/previous.yml")
+          "${compose[@]}" up -d postgres
+          for i in $(seq 1 30); do
+            if "${compose[@]}" exec -T postgres pg_isready -U lightworld -d lightworld; then break; fi
+            sleep 2
+          done
+          "${compose[@]}" exec -T postgres pg_isready -U lightworld -d lightworld
+          "${compose[@]}" run --rm --no-deps --pull never -T api alembic upgrade head
+          test "$("${compose[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc 'select version_num from alembic_version')" = "$SCHEMA"
+          "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lightworld -d lightworld -c \
+            "CREATE TABLE release_rehearsal_proof(value text NOT NULL); INSERT INTO release_rehearsal_proof VALUES ('lumi-release-data');"
+          "${compose[@]}" up -d --no-build --pull never api web
+          "${compose[@]}" exec -T api sh -c 'printf %s lumi-release-document > /var/lib/lightworld/documents/release-proof.txt'
+      - name: Exercise previous, current and previous image identities
+        run: |
+          D="$RUNNER_TEMP/lumi-release"
+          CONFIG="$(cat "$D/config.sha")"
+          check_pair() {
+            variant="$1"
+            compose=(docker compose -p "$PROJECT" --env-file "$D/rehearsal.env" -f docker-compose.yml -f "$D/$variant.yml")
+            for service in api web; do
+              cid="$("${compose[@]}" ps -q "$service")"
+              test -n "$cid"
+              actual="$(docker inspect --format '{{.Image}}' "$cid")"
+              expected="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]+"_image"])' "$D/$variant.json" "$service")"
+              test "$actual" = "$expected"
+            done
+            for i in $(seq 1 45); do
+              if curl -fsS http://localhost:8000/api/v1/health >/dev/null && curl -fsS http://localhost:3000/ >/dev/null; then break; fi
+              sleep 2
+            done
+            curl -fsS http://localhost:8000/api/v1/health >/dev/null
+            curl -fsS http://localhost:3000/ >/dev/null
+            test "$("${compose[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc 'select value from release_rehearsal_proof')" = lumi-release-data
+            test "$("${compose[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc 'select version_num from alembic_version')" = "$SCHEMA"
+            "${compose[@]}" exec -T api sh -c 'test "$(cat /var/lib/lightworld/documents/release-proof.txt)" = lumi-release-document'
+            echo "Verified $variant API/web images, health, schema and persistent fixtures"
+          }
+          switch_pair() {
+            from="$1"
+            to="$2"
+            compose=(docker compose -p "$PROJECT" --env-file "$D/rehearsal.env" -f docker-compose.yml -f "$D/$from.yml")
+            live="$("${compose[@]}" exec -T postgres psql -U lightworld -d lightworld -tAc 'select version_num from alembic_version')"
+            python3 scripts/release_ops.py switch-plan "$D/$from.json" "$D/$to.json" --live-schema "$live" --config-sha256 "$CONFIG"
+            docker compose -p "$PROJECT" --env-file "$D/rehearsal.env" \
+              -f docker-compose.yml -f "$D/$to.yml" up -d --no-build --pull never api web
+          }
+          check_pair previous
+          switch_pair previous current
+          check_pair current
+          switch_pair current previous
+          check_pair previous
+          echo "Same-source same-schema image-pair rollback exercised; no live deployment."
+      - name: Verify conservative two-release plan
+        run: |
+          D="$RUNNER_TEMP/lumi-release"
+          active="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["release_id"])' "$D/previous.json")"
+          previous="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["release_id"])' "$D/current.json")"
+          python3 scripts/release_ops.py retention-plan --record "$D/previous.json" --record "$D/current.json" \
+            --active "$active" --previous "$previous" > "$D/retention.json"
+          python3 -c 'import json,sys;p=json.load(open(sys.argv[1]));assert len(p["retain"])==2 and p["delete_authorized"] is False' "$D/retention.json"
+          echo "No deletion performed. Disposable runner is released by GitHub."

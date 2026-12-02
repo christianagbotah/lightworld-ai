@@ -1304,3 +1304,19 @@ This entry supersedes the earlier pending recovery and publication notes.
 - [ ] Review staging deploy/migration orchestration, immutable image
   manifests, host-specific recovery and authorized cutover plan. No
   production deployment or model qualification granted.
+
+### Immutable release management — independent workstream
+- [x] PR #31 merged at dd169f4 after renewed Foundation CI
+  46830796745 / 46830787464; standalone recovery 46755916516 passed.
+- [x] Strict content-addressed staging release record, exact API/web
+  image inspection, schema/configuration equality gate, no-build
+  overlay, conservative two-release planner. 18 offline tests pass.
+- [ ] Hosted same-source distinct-image-pair switch and rollback drill:
+  actual image IDs, persistent PostgreSQL and document proof, health,
+  schema and two-release plan. No live action or deletion.
+- [ ] Immutable release promotion/provenance evidence and verified
+  active/previous pointers; real previous-source compatibility drill.
+- [ ] Authorized two-release cleanup enforcement after independent
+  reference and recoverability checks, including external services.
+- [ ] Explicit deployment/migration orchestration, administrative security,
+  host capacity approval and model qualification.
