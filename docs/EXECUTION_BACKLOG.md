@@ -1332,3 +1332,14 @@ This entry supersedes the earlier pending recovery and publication notes.
   Do not hardcode answers to observed test questions.
 - [ ] Independently evaluate fresh factual and abstention cases;
   no qualification based on a single successful generation.
+
+### Offline safeguard follow-up
+- [x] Conservative disconnected-mode factual request refusal (heuristic).
+- [x] Bounded exact local integer calculation, independently labeled.
+- [x] Static runtime build and protected deployment with rollback.
+- [ ] Owner-device acceptance of both policy and actual model paths.
+- [ ] Replace narrow heuristic with independently evaluated capability
+  routing; restore safe contextual conversation, address false refusals
+  and mixed-request leakage. No blanket claim of factual safety.
+- [ ] Integrate approved source retrieval and citations; no hardcoded
+  political answers or unauthorized publisher corpus ingestion.

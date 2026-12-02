@@ -1351,3 +1351,15 @@ Current-officeholder question returned a fictional person: factual
 accuracy failed. No live knowledge connected; no model promotion.
 4B device inference, wider reliability, source-grounded chat and
 current-fact refusal remain open. See BROWSER_ALPHA.md.
+
+### Alpha offline safeguards deployed
+dbf26cd static runtime passes 30 targeted tests, production typecheck,
+lint and export. Conservative offline evidence refusal and bounded exact
+integer arithmetic run without model access. Allowed experimental tasks
+still use browser-local inference, isolated from old unverified turns.
+No live source retrieval or general factual accuracy claim.
+Artifact b374bfd300a247161e468ce67029881579091a3d777631743850593c815a5acf
+verified and deployed. Origin preview 200, protected Alpha 401 anonymous,
+Cloudflare 401; previous release retained. Old inactive release moved to
+private temporary recovery storage; no deletion. Hosted CI disabled.
+Owner-device verification and authoritative knowledge integration remain.

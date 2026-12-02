@@ -102,3 +102,34 @@ permission-checked, date-aware evidence retrieval and citations before
 making Ghana-specific factual accuracy claims. No per-question
 hardcoded answer substitution. Retest 4B and record latency/device
 diagnostics separately. Hosted Actions remains disabled.
+
+## Offline factual safety and basic calculation — 2026-12-02
+Runtime dbf26cd implements conservative offline request gating. The
+platform refuses unsupported factual questions before any model call;
+current/sensitive fact keywords are denied even in otherwise allowed
+tasks. The limited allowlist covers simple greetings, creative writing,
+code prompts and explicitly supplied text transformations. This is a
+heuristic, not comprehensive intent classification or truth verification:
+mixed requests and unseen phrasing can be misclassified. Unsupported
+non-factual requests can also be refused. Allowed model responses remain
+unverified. Historical unverified answers are excluded from new model
+context; follow-up conversation context is temporarily unavailable.
+Prior local history stays visible and is not silently deleted.
+
+A separate exact BigInt tool supports one bounded two-integer operation
+(add, subtract, multiply, divide), reduced fractions and division-by-zero
+refusal. No eval, model generation, word-problem or financial verification
+claim. Policy and arithmetic responses are labeled platform-authored;
+both work without a loaded model.
+
+30 targeted Bun tests (52 assertions), production type/lint/build passed.
+Actions remains disabled. Static-only build used existing locked
+dependency workspace with resource caps; no model weights loaded on VPS.
+Artifact SHA256 b374bfd300a247161e468ce67029881579091a3d777631743850593c815a5acf;
+36 entries, 7100985 bytes, 9 verified HTML asset references. Atomically
+switched protected Alpha to dbf26cdad1b6395005957b11c687d8cde3c8833c.
+Origin / 200, Alpha routes 401 anonymous, /api/v1/health 404,
+Cloudflare Alpha 401. Auth unchanged. Previous 6da8107 retained for
+rollback. Old inactive 8916b40 moved (not deleted) to root-only temporary
+recovery storage outside active releases, leaving two release directories.
+No claim of actual user-device retest, full E2E or source-grounded facts.
