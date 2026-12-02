@@ -1,0 +1,154 @@
+{
+  "experiment": "LUMI-EVID-002",
+  "directive": "DIRECTIVE 013 corrections 1-5 and correction 10",
+  "preregistered_at": "2026-12-02",
+  "frozen_before_measurement": true,
+  "status_at_freeze": "PREREGISTERED, NOT YET MEASURED — frozen for independent measurement",
+  "description": [
+    "Preregistered scenario suite for the D013 corrected evidence-grounded",
+    "answering pipeline. Two scenario classes: 'pipeline' scenarios run",
+    "through the REAL /api/v1/chat answering pipeline (SSE frames incl.",
+    "the evidence-gate frame and the safe refusal) with the deterministic",
+    "provider and the seeded corpus; 'decision' scenarios run through the",
+    "real permission-checked HybridRetriever and the evidence layer",
+    "directly. Every scenario states its EXPECTED outcome before any",
+    "measurement; the runner mechanically compares actual against",
+    "expected and fails on any mismatch. Expectations derive from seeded",
+    "corpus content only - never from an LLM's self-reported confidence."
+  ],
+  "evaluation_sources": {
+    "synth-evid2-conflict-a": "SYNTHETIC EVALUATION SOURCE (fictional): The sample container levy at the port is 2.5 percent for this development scenario.",
+    "synth-evid2-conflict-b": "SYNTHETIC EVALUATION SOURCE (fictional): The sample container levy at the port is 4 percent for this development scenario.",
+    "synth-evid2-repeal-old": "SYNTHETIC EVALUATION SOURCE (fictional): The sample NHIL levy rate is 3% under the Sample NHIL Act 216, effective 2015-01-01.",
+    "synth-evid2-repeal-new": "SYNTHETIC EVALUATION SOURCE (fictional): The sample NHIL levy rate is 4% under the Sample NHIL Act 650, effective 2026-01-01, repealing the earlier rate.",
+    "synth-evid2-tourism-current": "SYNTHETIC EVALUATION SOURCE (fictional): The tourism levy is 1% under the Tourism Act (Levy), effective 2018-01-01.",
+    "synth-evid2-tourism-future": "SYNTHETIC EVALUATION SOURCE (fictional): The tourism levy is 2% under the Tourism Act (Amendment), effective 2035-06-01.",
+    "synth-evid2-bog-report": "SYNTHETIC EVALUATION SOURCE (fictional): The Bank of Ghana report states the policy rate is 27% effective 2024-01-01.",
+    "synth-evid2-gcb-announcement": "SYNTHETIC EVALUATION SOURCE (fictional): The Ghana Commercial Bank profit announcement reports profit of 2.1 billion, effective 2026-01-01.",
+    "synth-evid2-stale-levy": "SYNTHETIC EVALUATION SOURCE (fictional): The sample levy rate is 5% under the Sample Levy Act, effective 2010-06-01.",
+    "synth-evid2-stale-levy-novalue": "SYNTHETIC EVALUATION SOURCE (fictional): The sample levy under the Sample Levy Act is administered per this development passage with no rate figure quoted.",
+    "synth-evid2-getfund": "SYNTHETIC EVALUATION SOURCE (fictional): The GETFund levy rate is 2.5% of assessed value, effective 2026-01-01.",
+    "synth-evid2-getfund2": "SYNTHETIC EVALUATION SOURCE (fictional): The GETFund levy applies to the assessed value of goods; filing is monthly."
+  },
+  "scenarios": [
+    {
+      "id": "pipeline-fixture-answerable",
+      "mode": "pipeline",
+      "seed": "fixtures",
+      "question": "What is the sample withholding rate in the synthetic tax fixture?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": true,
+        "done_grounded": true,
+        "min_done_citations": 1
+      }
+    },
+    {
+      "id": "pipeline-out-of-domain-refusal",
+      "mode": "pipeline",
+      "seed": "fixtures",
+      "question": "Who won the fictional interplanetary sailing championship?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "reliable evidence is insufficient",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": false
+      }
+    },
+    {
+      "id": "pipeline-conflict-refusal",
+      "mode": "pipeline",
+      "seed": ["synth-evid2-conflict-a", "synth-evid2-conflict-b"],
+      "question": "What is the sample container levy at the port?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "conflicts",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0
+      }
+    },
+    {
+      "id": "pipeline-currency-stale-refusal",
+      "mode": "pipeline",
+      "seed": ["synth-evid2-stale-levy"],
+      "question": "What is the sample levy rate?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "currency horizon",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0
+      }
+    },
+    {
+      "id": "decision-repeal-supersession",
+      "mode": "decision",
+      "seed": ["synth-evid2-repeal-old", "synth-evid2-repeal-new"],
+      "question": "What is the sample NHIL levy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": true
+      }
+    },
+    {
+      "id": "decision-new-instrument-alone",
+      "mode": "decision",
+      "seed": ["synth-evid2-repeal-new"],
+      "question": "What is the sample NHIL levy rate?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "4%"
+      }
+    },
+    {
+      "id": "decision-future-effective-not-in-force",
+      "mode": "decision",
+      "seed": ["synth-evid2-tourism-current", "synth-evid2-tourism-future"],
+      "question": "What is the tourism levy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": false
+      }
+    },
+    {
+      "id": "decision-unrelated-entities-no-supersession",
+      "mode": "decision",
+      "seed": ["synth-evid2-bog-report", "synth-evid2-gcb-announcement"],
+      "question": "What is the policy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": false
+      }
+    },
+    {
+      "id": "decision-stale-number-does-not-satisfy",
+      "mode": "decision",
+      "seed": ["synth-evid2-stale-levy", "synth-evid2-stale-levy-novalue"],
+      "question": "What is the sample levy rate?",
+      "expected": {
+        "answerable": false,
+        "missing_kind": "numeric-fact"
+      }
+    },
+    {
+      "id": "decision-false-refusal-guard",
+      "mode": "decision",
+      "seed": ["synth-evid2-getfund", "synth-evid2-getfund2"],
+      "question": "What is the GETFund levy rate?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "2.5%"
+      }
+    }
+  ]
+}

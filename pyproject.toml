@@ -67,6 +67,9 @@ ignore = [
 # binary and talk to 127.0.0.1 only (same pattern as the existing tool_v1
 # runner; S603/S310 are inherent to that measured-experiment pattern).
 "research/lumi_math/v1/run.py" = ["S603", "S310", "E402"]
+# Evidence evaluation runners build throwaway offline apps whose JWT secret
+# is a runner-only constant (never a production credential).
+"research/lumi_lab/evidence_v2/run.py" = ["S105", "E402"]
 # Routing (DIRECTIVE 008): × and ÷ are intentional unicode arithmetic
 # operators the calculator accepts; eʋe is the correct Ewe autonym.
 "src/lightworld_ai/routing/*" = ["RUF001", "RUF002", "RUF003"]

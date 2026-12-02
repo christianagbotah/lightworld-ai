@@ -1,0 +1,37 @@
+{
+  "experiment": "LUMI-EVID-002-RUNNER-SMOKE",
+  "directive": "runner machinery verification only",
+  "description": [
+    "NOT the frozen LUMI-EVID-002 suite. This file exists solely to verify",
+    "the runner's machinery (both pipeline and decision modes) works",
+    "offline before the frozen suite is handed to independent measurement.",
+    "It must never be reported as a measurement of the frozen suite."
+  ],
+  "evaluation_sources": {
+    "synth-smoke-a": "SYNTHETIC SMOKE SOURCE (fictional): The smoke fixture rate is 9% effective 2026-01-01."
+  },
+  "scenarios": [
+    {
+      "id": "smoke-pipeline-answerable",
+      "mode": "pipeline",
+      "seed": "fixtures",
+      "question": "What is the sample withholding rate in the synthetic tax fixture?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": true,
+        "done_grounded": true,
+        "min_done_citations": 1
+      }
+    },
+    {
+      "id": "smoke-decision-answerable",
+      "mode": "decision",
+      "seed": ["synth-smoke-a"],
+      "question": "What is the smoke fixture rate?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "9%"
+      }
+    }
+  ]
+}

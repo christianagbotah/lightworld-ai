@@ -5,6 +5,13 @@
 - Runner: `research/lumi_lab/evidence_v1/run.py` with preregistered
   `cases.json` (11 scenarios)
 - Status: COMPLETE — final measurement 11/11 scenarios PASS
+- D013 corrections 2026-12-02: the independent review directed that the
+  second run be described as a successful REGRESSION RERUN after
+  correction, NOT as a fresh independent qualification result. The
+  10/11 and 11/11 records below are preserved verbatim (digest-pinned);
+  a further regression rerun under the corrected layer (pipeline
+  integration + supersession hardening) is retained as
+  result-regression-postd013corrections.json (11/11).
 
 ## What was measured
 
@@ -27,6 +34,10 @@ multi-document synthesis with per-document values.
 
 ## Measurement log (both runs retained)
 
+The original run measured 10/11; the correction was applied; the
+re-run of the SAME frozen suite (regression rerun, not a fresh
+independent qualification measurement) passed 11/11:
+
 1. **Run 1 (result-run1-10of11.json): 10/11.** The failure was the
    out-of-domain scenario: "Who won the fictional interplanetary sailing
    championship?" was declared answerable because "fictional" — repeated
@@ -44,7 +55,18 @@ multi-document synthesis with per-document values.
    query yields zero coverage and refuses (fail-closed). The correction
    only makes refusals more conservative; no threshold was weakened and
    the preregistered expectations were never edited.
-3. **Run 2 (result.json): 11/11 PASS.**
+3. **Run 2 (result.json): 11/11 PASS — a REGRESSION RERUN of the same
+   frozen suite after the correction above. It demonstrates that the
+   correction removed the measured defect without breaking any
+   previously passing scenario; it is NOT an independent second
+   qualification measurement (the suite was measured once, failed one
+   scenario, was corrected, and was re-measured).**
+4. **Post-D013-corrections regression rerun
+   (result-regression-postd013corrections.json): 11/11 PASS.** After the
+   independent-review corrections (pipeline integration of the evidence
+   gate, empty-selection refusal, current-evidence missing-information
+   check, supersession instrument-identity hardening), the SAME frozen
+   suite was re-run to verify no regression; 11/11 retained.
 
 Also corrected during this task (measured prerequisite): cross-source
 conflict detection no longer counts quoted date components as values
