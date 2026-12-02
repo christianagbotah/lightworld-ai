@@ -1,0 +1,54 @@
+name: Frontend visual preview
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - preview/lumi-interface
+permissions:
+  contents: read
+jobs:
+  static-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build isolated visual preview from actual workspace components
+        working-directory: frontend
+        run: |
+          # Modify only the ephemeral checkout. Production app routes stay unchanged.
+          printf '%s\n' "import { PreviewWorkspace } from '@/components/preview/PreviewWorkspace';" 'export default function Preview() { return <PreviewWorkspace />; }' > src/app/page.tsx
+          printf '%s\n' "import type { NextConfig } from 'next';" "const config: NextConfig = { output: 'export', trailingSlash: true };" 'export default config;' > next.config.ts
+          export NEXT_PUBLIC_BACKEND_URL=https://preview-api.invalid
+          export NEXT_TELEMETRY_DISABLED=1
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run build
+          test -f out/index.html
+          # Publish only preview entry and its assets. No login/register routes.
+          mkdir -p "$RUNNER_TEMP/preview"
+          cp out/index.html "$RUNNER_TEMP/preview/"
+          cp -a out/_next "$RUNNER_TEMP/preview/"
+          if [ -f out/icon.svg ]; then cp out/icon.svg "$RUNNER_TEMP/preview/"; fi
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/preview/source-commit.txt"
+      - name: Verify preview archive and publish
+        run: |
+          cd "$RUNNER_TEMP/preview"
+          grep -F 'Interface preview' index.html >/dev/null
+          test ! -e login
+          test ! -e register
+          tar -czf "$RUNNER_TEMP/lumi-preview.tar.gz" .
+          cd "$RUNNER_TEMP"
+          sha256sum lumi-preview.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumi-frontend-preview
+          path: |
+            ${{ runner.temp }}/lumi-preview.tar.gz
+            ${{ runner.temp }}/SHA256SUMS.txt
+          retention-days: 3
