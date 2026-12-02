@@ -121,7 +121,9 @@ Automatic rollback is fail-closed. The previous implementation did not
 bind its inspected image tag to the actual Compose deployment.
 A verified immutable API/web release pair, migration compatibility,
 release manifest, backup and isolated rollback rehearsal are outstanding.
-See the controlled-beta runbook. No live rollback is authorized.
+See the controlled-beta runbook and `docs/operations/IMMUTABLE_RELEASES.md`.
+The staging identity planner is not a live rollback authorization.
+No live rollback is authorized.
 
 ---
 
