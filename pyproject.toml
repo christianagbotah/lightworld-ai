@@ -67,6 +67,9 @@ ignore = [
 # binary and talk to 127.0.0.1 only (same pattern as the existing tool_v1
 # runner; S603/S310 are inherent to that measured-experiment pattern).
 "research/lumi_math/v1/run.py" = ["S603", "S310", "E402"]
+# The LUMI-MATH-002 hosted runner follows the identical pinned-runtime
+# measured-experiment pattern (127.0.0.1 llama-server, digest-verified).
+"research/lumi_math/v2/run.py" = ["S603", "S310", "E402"]
 # Evidence evaluation runners build throwaway offline apps whose JWT secret
 # is a runner-only constant (never a production credential).
 "research/lumi_lab/evidence_v2/run.py" = ["S105", "E402"]

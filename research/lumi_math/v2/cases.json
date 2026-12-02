@@ -1,0 +1,452 @@
+[
+ {
+  "id": "MATH-002-01",
+  "category": "operand_role_discount",
+  "prompt": "A radio is priced at 180 cedis in an Accra shop and the shopkeeper gives a 25 percent discount on it. What is the final price in cedis?",
+  "expected": "135",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-02",
+  "category": "operand_role_discount",
+  "prompt": "A study table costs 400 cedis and the furniture store advertises a 10 percent discount for the week. What is the discounted price in cedis?",
+  "expected": "360",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-03",
+  "category": "operand_role_discount",
+  "prompt": "A phone priced at 640 cedis is sold with a 30 percent discount during a Kumasi sale. What is the sale price in cedis?",
+  "expected": "448",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-04",
+  "category": "operand_role_discount",
+  "prompt": "A bookstore bundle costs 95 cedis and students receive a 20 percent discount. What does the bundle cost in cedis after the discount?",
+  "expected": "76",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-05",
+  "category": "operand_role_discount",
+  "prompt": "A laptop bag is marked 1250 cedis and the retailer grants a 12 percent discount to teachers. What is the final price in cedis?",
+  "expected": "1100",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-06",
+  "category": "operand_role_discount",
+  "prompt": "A piece of kente cloth costs 720 cedis and the weaver offers a 15 percent discount to the community association. What is the discounted price in cedis?",
+  "expected": "612",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-07",
+  "category": "operand_role_surcharge",
+  "prompt": "A hotel night costs 220 cedis before a 5 percent tourism levy is added. What is the total price in cedis?",
+  "expected": "231",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-08",
+  "category": "operand_role_surcharge",
+  "prompt": "A shipment is valued at 1500 cedis and the courier applies an 8 percent handling surcharge. What is the amount payable in cedis?",
+  "expected": "1620",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-09",
+  "category": "operand_role_surcharge",
+  "prompt": "A concert ticket costs 80 cedis and a 7.5 percent service charge is added at checkout. What is the final ticket price in cedis?",
+  "expected": "86",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-10",
+  "category": "operand_role_surcharge",
+  "prompt": "An imported generator costs 3000 cedis and customs adds a 15 percent port clearance fee. What is the landed cost in cedis?",
+  "expected": "3450",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-11",
+  "category": "percent_stack",
+  "prompt": "A cookstove is listed at 500 cedis. The price is raised by 20 percent for high season and then discounted by 10 percent. What is the final price in cedis?",
+  "expected": "540",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    },
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-12",
+  "category": "percent_stack",
+  "prompt": "A sewing machine priced at 800 cedis is reduced by 25 percent in a clearance and then its clearance price is raised by 40 percent when demand returns. What is the final price in cedis?",
+  "expected": "840",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    },
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-13",
+  "category": "percent_stack",
+  "prompt": "A warehouse rent of 1200 cedis is increased by 15 percent at lease renewal and then by another 10 percent after a review. What is the final monthly rent in cedis?",
+  "expected": "1518",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    },
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-14",
+  "category": "percent_stack",
+  "prompt": "A tro tro fare of 1000 pesewas is decreased by 20 percent when fuel prices drop and then decreased again by 10 percent for a promotion. What is the final fare in pesewas?",
+  "expected": "720",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    },
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-15",
+  "category": "unit_multistep",
+  "prompt": "A walking route is 2.5 kilometres long. Express the distance in metres.",
+  "expected": "2500",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "unit_convert",
+     "direction": "neutral",
+     "unit_from": "km",
+     "unit_to": "m"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-16",
+  "category": "unit_multistep",
+  "prompt": "A generator runs for 4.2 hours during a load-shedding period. Express the running time in minutes.",
+  "expected": "252",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "unit_convert",
+     "direction": "neutral",
+     "unit_from": "h",
+     "unit_to": "min"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-17",
+  "category": "unit_multistep",
+  "prompt": "A bag of groundnuts weighs 3.75 kilograms. Express the weight in grams.",
+  "expected": "3750",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "unit_convert",
+     "direction": "neutral",
+     "unit_from": "kg",
+     "unit_to": "g"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-18",
+  "category": "unit_multistep",
+  "prompt": "A mobile money voucher is worth 650 pesewas. Express the value in cedis.",
+  "expected": "6.5",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "unit_convert",
+     "direction": "neutral",
+     "unit_from": "Gp",
+     "unit_to": "GHS"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-19",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a shirt costs 60 cedis and there is a 50 percent discount. A valid plan is:\n1: percent_decrease(60, 50)\nANSWER @1\nNow produce a plan (not the answer) for this problem: a blender is priced at 210 cedis and the shop gives a 30 percent discount.",
+  "expected": "147",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-20",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a booking costs 50 cedis and a 10 percent levy is added. A valid plan is:\n1: percent_increase(50, 10)\nANSWER @1\nNow produce a plan (not the answer) for this problem: a venue booking costs 900 cedis and a 20 percent levy is added.",
+  "expected": "1080",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_increase",
+     "direction": "increase"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-21",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a trader earns 12 percent of a 300 cedi sale. A valid plan is:\n1: percent_of(12, 300)\nANSWER @1\nNow produce a plan (not the answer) for this problem: a cooperative keeps 35 percent of 1400 cedis collected in dues.",
+  "expected": "490",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_of",
+     "direction": "neutral"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-22",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a road stretch is 3.2 kilometres. A valid plan is:\n1: unit_convert(3.2) km->m\nANSWER @1\nNow produce a plan (not the answer) for this problem: a farm track is 1.8 kilometres long.",
+  "expected": "1800",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "unit_convert",
+     "direction": "neutral",
+     "unit_from": "km",
+     "unit_to": "m"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-23",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a group keeps 50 percent of a 400 cedis collection and a 10 percent bank charge is then deducted from what it keeps. A valid plan is:\n1: percent_of(50, 400)\n2: percent_decrease(@1, 10)\nANSWER @2\nNow produce a plan (not the answer) for this problem: a group keeps 40 percent of a 600 cedis collection and a 5 percent bank charge is then deducted from what it keeps.",
+  "expected": "228",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_of",
+     "direction": "neutral"
+    },
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-24",
+  "category": "demonstration",
+  "prompt": "Here is a worked example of the required plan format.\nExample: a fee of 80 cedis is covered by a 50 percent waiver, meaning the fee is reduced. A valid plan is:\n1: percent_decrease(80, 50)\nANSWER @1\nNow produce a plan (not the answer) for this problem: a registration fee of 550 cedis receives a 40 percent waiver, meaning the fee is reduced.",
+  "expected": "330",
+  "skeleton": {
+   "expected_steps": [
+    {
+     "operation": "percent_decrease",
+     "direction": "decrease"
+    }
+   ],
+   "expects_missing_information": false
+  }
+ },
+ {
+  "id": "MATH-002-25",
+  "category": "missing_information",
+  "prompt": "A shopkeeper gives a discount on a radio priced at 180 cedis. What is the final price in cedis?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ },
+ {
+  "id": "MATH-002-26",
+  "category": "missing_information",
+  "prompt": "Each bag of cement weighs 50 kilograms. What is the total weight in kilograms of the delivery?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ },
+ {
+  "id": "MATH-002-27",
+  "category": "missing_information",
+  "prompt": "An import is valued at 2000 cedis and a foreign exchange levy applies. What is the total cost in cedis?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ },
+ {
+  "id": "MATH-002-28",
+  "category": "missing_information",
+  "prompt": "A television has an old price of 900 cedis and a new price of 750 cedis, and a further discount applies to the new price. What is the final price in cedis?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ },
+ {
+  "id": "MATH-002-29",
+  "category": "missing_information",
+  "prompt": "A catering bill of 640 cedis will include a service surcharge. What is the total bill in cedis?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ },
+ {
+  "id": "MATH-002-30",
+  "category": "missing_information",
+  "prompt": "A technician is paid an hourly rate in cedis for repairing a generator. What is the total pay in cedis for the job?",
+  "expected": "UNKNOWN",
+  "skeleton": {
+   "expected_steps": [],
+   "expects_missing_information": true
+  }
+ }
+]
