@@ -32,15 +32,15 @@ Research sources for this register (retrieved 2026-12-02) are recorded in
 from __future__ import annotations
 
 from lightworld_ai.knowledge.acquisition_candidates import (
-    AcquisitionCandidate,
-    RightsEvidence,
-    USE_COMMERCIAL_TRAINING,
-    USE_INTERNAL_EVALUATION,
-    USE_NONCOMMERCIAL_RESEARCH,
     STATUS_AUTHORIZED,
     STATUS_BLOCKED_PENDING_RIGHTS,
     STATUS_NONCOMMERCIAL_ONLY,
     STATUS_REQUIRES_APPROVAL,
+    USE_COMMERCIAL_TRAINING,
+    USE_INTERNAL_EVALUATION,
+    USE_NONCOMMERCIAL_RESEARCH,
+    AcquisitionCandidate,
+    RightsEvidence,
 )
 
 D013_ACQUISITION_DATE = "2026-12-02"
