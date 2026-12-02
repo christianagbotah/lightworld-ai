@@ -1342,3 +1342,12 @@ Protected /alpha/ switched to verified assets, old release retained.
 Origin preview 200 / Alpha 401; Cloudflare 401 no-store.
 Actual device GPU generation remains unverified. GitHub Actions
 disabled; no full fresh CI or live backend/model deployment.
+
+### Browser Alpha device generation observed; factual gate failed
+2026-12-02: owner screenshot confirms 0.6B runtime 6da8107 reached
+"Local inference checked" and delivered an actual visible answer.
+Generation path accepted on this observed device for one turn only.
+Current-officeholder question returned a fictional person: factual
+accuracy failed. No live knowledge connected; no model promotion.
+4B device inference, wider reliability, source-grounded chat and
+current-fact refusal remain open. See BROWSER_ALPHA.md.

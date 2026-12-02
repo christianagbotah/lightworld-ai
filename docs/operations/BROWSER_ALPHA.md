@@ -79,3 +79,26 @@ Public preview 200; Alpha HTML and source metadata anonymous 401; Cloudflare
 Owner must reload browser, load a model, complete actual warm-up and
 verify response generation. The GPU failure itself is NOT resolved or
 qualified until that test succeeds. Browser Alpha stays experimental.
+
+## Physical-device acceptance observation — 2026-12-02
+Owner-provided screenshot confirms the repaired 0.6B browser runtime
+completed the streamed readiness probe and returned visible text for
+a user turn. This is first observed device-side generation, not a
+controlled GPU benchmark. The 4B runtime remains unverified.
+The generated response falsely named a fictional character as Ghana's
+current president. Classified as a factual hallucination on an
+unqualified, ungrounded experimental model. No live source retrieval
+or model qualification was present; the warning label was visible.
+Current official presidential profile:
+https://presidency.gov.gh/biography/
+Official press release dated 2026-11-17:
+https://presidency.gov.gh/au-commission-chairperson-pays-courtesy-call-on-president-mahama/
+The owner screenshot and any conversation history are not published.
+Do not treat this public test observation as training data, a new
+independent benchmark, or approval to ingest publisher content.
+Priority: distinguish time-sensitive facts from general conversation,
+refuse unverifiable current facts in disconnected mode, and integrate
+permission-checked, date-aware evidence retrieval and citations before
+making Ghana-specific factual accuracy claims. No per-question
+hardcoded answer substitution. Retest 4B and record latency/device
+diagnostics separately. Hosted Actions remains disabled.

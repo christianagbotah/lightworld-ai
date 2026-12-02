@@ -1320,3 +1320,15 @@ This entry supersedes the earlier pending recovery and publication notes.
   reference and recoverability checks, including external services.
 - [ ] Explicit deployment/migration orchestration, administrative security,
   host capacity approval and model qualification.
+
+### Browser Alpha owner feedback (2026-12-02)
+- [x] Observe a real completed 0.6B browser response after generation
+  recovery deployment (owner screenshot; not independent GPU benchmark).
+- [ ] Retest 4B generation and capture non-sensitive performance data.
+- [ ] Fail closed on current factual requests when no authoritative
+  evidence is available; preserve ordinary non-factual chat capability.
+- [ ] Integrate approved source retrieval, as-of-date validation,
+  citations and output integrity checks with the interactive Alpha.
+  Do not hardcode answers to observed test questions.
+- [ ] Independently evaluate fresh factual and abstention cases;
+  no qualification based on a single successful generation.
