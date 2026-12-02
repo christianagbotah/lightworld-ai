@@ -1318,3 +1318,15 @@ findings (import spacing and unused E402 suppressions); corrected them.
 Main dd169f4 post-merge Foundation 46834900167, staging 46834900328,
 beta 46834900247 and operator recovery 46834900283 all passed.
 No live deployment or cleanup; independent D013 research continues.
+
+### Lumi Native independent research initiated
+Frozen commit 74111284f4f7102e500c9363302977936a9aa1bb contains
+LUMI-NATIVE-001 protocol, synthetic corpus builder, randomly initialized
+causal decoder, train-only BPE and hosted CPU workflow. Corpus generated
+locally and verified 576/72/72 group-disjoint examples; SHA256
+ff30341dce724375664f3648c176961cb12fc94e1c18e365dc04814dbddf8ef8.
+Runner syntax checked; actual training and checkpoint reload require
+hosted result. No pretrained weights, public model checkpoint or VPS
+training. D013 b1f888d separately reviewed; reported synthetic regression
+counts and prior heldout aggregates independently recomputed. Z.ai
+must integrate and harden the new reasoning layer before acceptance.

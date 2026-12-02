@@ -1320,3 +1320,34 @@ This entry supersedes the earlier pending recovery and publication notes.
   reference and recoverability checks, including external services.
 - [ ] Explicit deployment/migration orchestration, administrative security,
   host capacity approval and model qualification.
+
+### Lumi Native — independent model ownership workstream
+- [x] Freeze independent from-random-initialization experiment LUMI-NATIVE-001
+  (7411128). Own train-only byte-level BPE tokenizer, 3 decoder blocks,
+  width 96, 4 heads, no pretrained weights, 720 original synthetic records
+  with disjoint entity groups (576/72/72), fixed 600-step CPU training.
+- [ ] Execute hosted frozen protocol, independently verify raw scores,
+  training loss, tokenizer/corpus bindings and safe checkpoint reload.
+  Preserve failure or success; no acceptance retuning.
+- [ ] Retain an independently reproducible trained checkpoint in approved
+  private storage. No unencrypted model tensors in public artifacts.
+- [ ] Expand to rights-cleared original natural-language text, leakage-safe
+  splits, vocabulary and language fertility evaluation, larger decoder
+  configurations, training-cost/compute study and independent benchmarks.
+- [ ] Establish qualified serving only after independent model acceptance;
+  browser Alpha remains experimental Qwen, not Lumi Native or Lumi-1.
+
+### D013 independent review checkpoint
+Z.ai branch b1f888d, four commits confirmed; hosted Foundation
+46862722341 passed. LUMI-EVID-001 manifest validated; recomputed
+10/11 then 11/11 on unchanged synthetic scenario expectations, with a
+defect correction between runs. Final score is regression evidence,
+not a fresh independent test or LLM accuracy. HELDOUT totals 4/14 and
+8/14 recomputed. No production promotion.
+- [ ] Z.ai: rebase/merge canonical main safely, wire evidence decision
+  into actual answering path, remove empty-selection all-chunks fallback,
+  verify freshness and value-specific grounding, add independent tests
+  for future dates, unrelated numerical values, and false refusals.
+- [ ] Z.ai: strict integer/finite/typed qualification count and decision
+  validation; exact source version/subset/rights evidence and review;
+  continue language resources and LUMI-MATH-002. No ingestion approval.
