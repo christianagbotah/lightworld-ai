@@ -9,8 +9,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import release_ops as ops  # noqa: E402
-from release_manifest import (  # noqa: E402
+import release_ops as ops
+from release_manifest import (
     create,
     read,
     retention_plan,

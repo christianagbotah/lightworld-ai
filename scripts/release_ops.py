@@ -15,6 +15,7 @@ from pathlib import Path
 
 from release_manifest import IMAGE, SERVICES, create, read, retention_plan, switch_plan, write_new
 
+
 def output(cmd: list[str]) -> str:
     return subprocess.check_output(cmd, text=True).strip()  # noqa: S603
 
