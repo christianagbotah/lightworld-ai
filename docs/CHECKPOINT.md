@@ -1344,3 +1344,14 @@ Exact frozen source/protocols transferred and verified; public
 aggregate/provenance at docs/research/evidence/LUMI-NATIVE-002.
 No qualification, model promotion, or deployment. Next experiment
 must be separately frozen with diverse templates and counterfactuals.
+
+### Lumi Native 003 — genuine training and transfer, not qualified
+Isolated CPU 128768-parameter random-weight model, 1200 steps,
+1080/120/180 original synthetic rows, varied templates and paired
+counterfactuals. Same fresh test suite: Native002 57/120 unseen exact,
+Native003 99/120. Familiar 59/60 ->54/60; unseen pairs 14/60->43/60.
+Five of seven frozen gates passed; both per-novel gates FAILED.
+Reload replay reproduced all 180 outputs exactly; raw aggregate
+and source/hash bindings verified. No promotion. Public source and
+aggregate evidence preserved; owner-only archive includes both
+trained checkpoints and raw results. Hosted CI remains disabled.

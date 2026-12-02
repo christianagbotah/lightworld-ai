@@ -1369,3 +1369,15 @@ not a fresh independent test or LLM accuracy. HELDOUT totals 4/14 and
 - [ ] Reproduce in an independently provisioned runtime and resume
   blocked hosted CI before review/merge. No paid compute or shared VPS
   model training without capacity and authorization.
+
+### Native 003 transfer evidence
+- [x] Freeze separate 003 corpus/template/paired consistency protocol.
+- [x] Train from random weights on isolated CPU, compare exact 002
+  checkpoint on same 180 fresh prompts, verify reload and raw scores.
+- [x] Preserve failed gates, familiar regression and provenance;
+  no model promotion or post-measurement tuning.
+- [ ] Durable private checkpoint retention and external-runtime replay.
+- [ ] Separately preregister a successor targeting unfamiliar phrasing
+  and paired consistency without sacrificing familiar performance.
+- [ ] Rights-cleared natural language corpus and realistic independent
+  qualification; no production claims based on synthetic extraction.
