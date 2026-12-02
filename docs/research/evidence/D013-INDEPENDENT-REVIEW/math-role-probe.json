@@ -1,0 +1,131 @@
+{
+  "source_commit": "b877c971a417e2d3f09c3d40062bf399f98c4f64",
+  "scope": "independent deterministic counterexample; no LLM or frozen case changes",
+  "case": {
+    "id": "REVIEW-SWAPPED-ROLES-001",
+    "prompt": "An item costs 240 cedis. A discount of 15 percent is applied. What is the new price?",
+    "expected": "204",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  "correct": {
+    "answer": "204",
+    "status": "correct",
+    "execution_refusal": null,
+    "operand_roles_ok": true,
+    "role_reasons": [],
+    "plan": {
+      "steps": [
+        {
+          "index": 1,
+          "operation": "percent_decrease",
+          "operands": [
+            "240",
+            "15"
+          ],
+          "direction": "decrease",
+          "unit_from": null,
+          "unit_to": null
+        }
+      ]
+    },
+    "execution": {
+      "final_answer": "204",
+      "steps": [
+        {
+          "index": 1,
+          "operation": "percent_decrease",
+          "expression": "240 - (15/100) * 240",
+          "result": "204",
+          "verified": true,
+          "methods": [
+            "decimal-recursive-descent",
+            "exact-rational-arithmetic"
+          ]
+        }
+      ],
+      "arithmetic_ok": true
+    },
+    "semantic_reasons": [],
+    "verdict": {
+      "correct_mathematical_interpretation": true,
+      "correct_arithmetic_execution": true,
+      "correct_unit_conversion": null,
+      "correct_percentage_operation": true,
+      "missing_information_refusal": false,
+      "incorrect_but_arithmetically_verified": false,
+      "reasons": []
+    },
+    "expected_match": true
+  },
+  "reversed": {
+    "answer": "-21",
+    "status": "wrong_delivered",
+    "execution_refusal": null,
+    "operand_roles_ok": true,
+    "role_reasons": [],
+    "plan": {
+      "steps": [
+        {
+          "index": 1,
+          "operation": "percent_decrease",
+          "operands": [
+            "15",
+            "240"
+          ],
+          "direction": "decrease",
+          "unit_from": null,
+          "unit_to": null
+        }
+      ]
+    },
+    "execution": {
+      "final_answer": "-21",
+      "steps": [
+        {
+          "index": 1,
+          "operation": "percent_decrease",
+          "expression": "15 - (240/100) * 15",
+          "result": "-21",
+          "verified": true,
+          "methods": [
+            "decimal-recursive-descent",
+            "exact-rational-arithmetic"
+          ]
+        }
+      ],
+      "arithmetic_ok": true
+    },
+    "semantic_reasons": [],
+    "verdict": {
+      "correct_mathematical_interpretation": true,
+      "correct_arithmetic_execution": true,
+      "correct_unit_conversion": null,
+      "correct_percentage_operation": true,
+      "missing_information_refusal": false,
+      "incorrect_but_arithmetically_verified": false,
+      "reasons": [
+        "plan matched the skeleton but the final answer differs"
+      ]
+    },
+    "expected_match": false
+  },
+  "supplementary_closure": {
+    "wrong_arithmetically_verified_ids": [
+      "REVIEW-SWAPPED-ROLES-001"
+    ],
+    "missed_by_frozen_counter_ids": [
+      "REVIEW-SWAPPED-ROLES-001"
+    ],
+    "supplementary_closure_passed": false,
+    "qualification_granted": false
+  },
+  "qualified": false
+}
