@@ -1330,3 +1330,17 @@ hosted result. No pretrained weights, public model checkpoint or VPS
 training. D013 b1f888d separately reviewed; reported synthetic regression
 counts and prior heldout aggregates independently recomputed. Z.ai
 must integrate and harden the new reasoning layer before acceptance.
+
+### Lumi Native 002 measured learning and robustness — 2026-12-02
+Original 001 remains frozen and blocked (Actions disabled). Separate
+002 executed in isolated CPU environment: 128768 parameters, 320-token
+train-only BPE, 500 steps, group-disjoint 360/60/60 synthetic examples.
+0/60 -> 59/60 test; all six development gates passed; same-seed repeat
+checkpoint identical. Safe checkpoint 599336 bytes retained in owner
+archive (not VPS; private durable retention still open).
+Separate 120-case frozen audit: 54/60 familiar, 37/60 reworded,
+24/30 and 9/30 counterfactual pairs. Both robustness gates FAILED.
+Exact frozen source/protocols transferred and verified; public
+aggregate/provenance at docs/research/evidence/LUMI-NATIVE-002.
+No qualification, model promotion, or deployment. Next experiment
+must be separately frozen with diverse templates and counterfactuals.

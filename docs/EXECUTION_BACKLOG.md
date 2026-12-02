@@ -1351,3 +1351,21 @@ not a fresh independent test or LLM accuracy. HELDOUT totals 4/14 and
 - [ ] Z.ai: strict integer/finite/typed qualification count and decision
   validation; exact source version/subset/rights evidence and review;
   continue language resources and LUMI-MATH-002. No ingestion approval.
+
+### Lumi Native 002 evidence and next gates
+- [x] Separate from blocked 001, execute original random-weight CPU
+  experiment, train-only tokenizer, disjoint synthetic groups,
+  fixed 500-step budget; measured 59/60 held-out, six development
+  gates passed, same-environment checkpoint repeatability verified.
+- [x] Freeze and execute fresh 120-prompt robustness audit without
+  tuning: both gates FAILED. Preserve all outcomes and hashes.
+- [x] Preserve exact frozen experiment source and public aggregates;
+  provide full owner-only downloadable archive with actual tensors.
+- [ ] Verify archive retention in approved private durable storage;
+  never commit tensors to this public repository.
+- [ ] Preregister and execute successor with diverse surface forms
+  and counterfactual examples, unseen template/group partitions,
+  independently measured paired consistency and cross-format transfer.
+- [ ] Reproduce in an independently provisioned runtime and resume
+  blocked hosted CI before review/merge. No paid compute or shared VPS
+  model training without capacity and authorization.
