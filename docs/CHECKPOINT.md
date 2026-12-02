@@ -1417,3 +1417,52 @@ duplicated; Lightworld work here remains focused on authorized Ghanaian
 knowledge, multilingual intelligence, specialized adaptation and
 reliable reasoning. No model qualification claim, no production
 deployment, no permission dispatch, no live operations.
+
+### Directive 013 continuation checkpoint: tasks 3-9 complete
+Second-session continuation on feat/d013-ghana-intelligence (after
+safely merging canonical main 40ab387): all ten mandatory review
+corrections were implemented and pushed first (see the earlier
+checkpoint section), then the remaining directive tasks were executed
+in the implement-test-evidence-commit-push loop:
+
+* Task 3 (LumiLingua): FLORES+ coverage verified from the primary card
+  (Twi: Akuapem+Asante; Ewe: present; Ga/Fante/Dagbani: absent) with
+  the verbatim rows recorded; conservative code-switching detection
+  (>=2 unambiguous same-language markers, ɛ/ɔ letter evidence;
+  explicitly a routing signal, never a fluency claim).
+* Task 4: rights-cleared corpus preparation plan — machine-checked,
+  includes ONLY the rights-authorized register components with revision
+  pins and binding conditions, excludes every other candidate by name;
+  training_schedulable=False with honest blockers.
+* Task 5: LUMI-MATH-002 frozen BEFORE any hosted execution — 30 new
+  original cases, gold-free operand-role verifier (the
+  discount-added failure now caught from the question's own
+  vocabulary), four frozen gates. Execution blocked on hosted compute;
+  freeze enforced by digest-pinned tests.
+* Task 6: two new LumiGuard classes (privacy leakage, unauthorized
+  directive advice) + the integrated adversarial evaluation measured
+  12/12 caught / 8/8 retained (FN 0, FP 0). One genuine bug exposed by
+  the evaluation was fixed (substring value-word matching).
+* Task 7: heldout run readiness preflight — the sealed contract, gate
+  constants and record reconciliation all hold; the hosted blocker is
+  recorded as data.
+* Task 8: three genuine deterministic agent tools and the
+  deployment-wide honest capability inventory wired into the
+  /capabilities endpoint — interfaces are never presented as
+  executing capabilities.
+* Task 9: inference research record with measured facts only, labelled
+  projections, and a rights-verified candidate register; no evaluation
+  claims (hosted compute blocked).
+
+Evidence this session: full local backend suite green across all
+chunks (exit 0 on every chunk; ~1,240 tests incl. the new suites);
+ruff and mypy clean on all touched files. LUMI-MATH-002 and
+LUMI-EVID-002 remain unmeasured (frozen for independent measurement);
+LUMIGUARD-EVAL-001 is measured and recorded with digests.
+
+HOSTED-COMPUTE BLOCKER (unchanged, recorded): GitHub Actions disabled on
+the repository account — no hosted CI/evaluations run; local
+development and testing only; no account restriction bypassed, no paid
+services activated. ChatGPT's LUMI-NATIVE-001 from-scratch programme is
+not duplicated. No model qualification claim, no production deployment,
+no permission dispatch, no live operations.

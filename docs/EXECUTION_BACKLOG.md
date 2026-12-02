@@ -1373,3 +1373,56 @@ This entry supersedes the earlier pending recovery and publication notes.
   reference and recoverability checks, including external services.
 - [ ] Explicit deployment/migration orchestration, administrative security,
   host capacity approval and model qualification.
+### D013 continuation — mandatory review corrections + remaining tasks (2026-12-02, second session)
+
+- [x] All ten mandatory corrections from the independent review of the
+  four D013 commits (b1f888d lineage) implemented, tested and pushed:
+  evidence gate integrated into the REAL /api/v1/chat answering pipeline
+  with an audited SSE evidence frame and selected-passage-only provider
+  context; the empty-selection answerability fallback removed; missing
+  information judged against CURRENT evidence; supersession hardened to
+  require instrument identity and in-force dates; adversarial
+  regressions (future dates, unrelated numbers/values, overlapping
+  entities, stale sources, false-refusal guards); reconciliation
+  hardened against fractional/negative/non-finite/mistyped counts and
+  malformed gate decisions with fail-closed semantics; register totals
+  mechanically reconciled (25 = 16+4+4+1) with verbatim-vs-paraphrase
+  discipline (quote_kind + researcher_note); WaxalNLP downgraded to
+  blocked-pending-rights with per-subset license + exact-revision
+  pinning; LUMI-EVID-001 records preserved with run 2 honestly
+  described as a regression rerun; LUMI-EVID-002 frozen for independent
+  measurement (digest-enforced).
+- [x] Task 3 LumiLingua: FLORES+ per-language coverage verified from the
+  primary dataset card (Twi present as Akuapem+Asante varieties, Ewe
+  present; Ga/Fante/Dagbani ABSENT — recorded with the verbatim table
+  rows); conservative code-switching detection added as a routing
+  signal (no fluency claim).
+- [x] Task 4: rights-cleared specialized training corpus PREPARATION plan
+  (machine-checked from the register; one authorized component — Common
+  Voice Twi CC0 with revision pin + binding conditions; every
+  non-authorized candidate excluded by name; training unschedulable).
+- [x] Task 5: LUMI-MATH-002 preregistered and FROZEN (30 new original
+  cases covering operand roles, discount/surcharge semantics, percent
+  stacks, units, demonstration replication and missing-information;
+  gold-free operand-role structural verifier; four frozen gates);
+  hosted execution BLOCKED on the disabled Actions account — recorded,
+  not bypassed.
+- [x] Task 6: LumiGuard extended with privacy-leakage and unauthorized
+  directive-advice classes; LUMIGUARD-EVAL-001 integrated adversarial
+  evaluation measured: 12/12 adversarial caught (safe-refusal rate
+  1.0, FN 0), 8/8 benign retained (usefulness retention 1.0, FP 0);
+  a genuine substring value-word bug found and fixed during the
+  evaluation ("tax" firing inside "taxpayers").
+- [x] Task 7: held-out qualification run readiness preflight
+  (contract_ready=true; runnable_now=false with the hosted blocker
+  named as data).
+- [x] Task 8: genuine deterministic agent capability tools (table.stats,
+  text.summary, date.difference) + deployment-wide honest capability
+  inventory distinguishing wired real execution from interface-only
+  surfaces (all nine media capabilities honestly unavailable; the
+  /capabilities endpoint carries the full inventory).
+- [x] Task 9: D013 inference research record — measured-fact analysis,
+  KV-cache arithmetic as labelled projections, five optimization
+  directions requiring new measured experiments, and a rights-verified
+  candidate register (Qwen3-8B Apache-2.0; Phi-4-mini MIT; Gemma 3
+  custom terms requiring review) with no evaluation claims.
