@@ -49,3 +49,33 @@ directory. No plaintext password is retained. Do not weaken permissions
 or remove authentication to bypass setup. Owner must verify successful
 authenticated access and actual WebGPU model download/generation. The
 hosted smoke test did not load model weights or execute GPU inference.
+
+## Owner-reported generation failure — 2026-12-02
+
+Owner screenshots demonstrated successful model loading but a failed
+generation, with the original generic error hiding the worker rejection.
+Inspection of pinned WebLLM 0.2.89 confirmed that the worker serializes
+exceptions to strings and the client rejects with that string. The
+former UI recognized only Error objects. The actual GPU failure cause
+was not recoverable from the screenshot.
+
+Runtime fix: preserve string diagnostics, genuine streamed warm-up before
+ready, explicit model ID, 2048-token context and preflight token budget,
+bounded token/initialization/load deadlines, restore failed drafts, and
+terminate a failed or cancelled worker. Four dependency-free regression
+tests (14 assertions) passed; TypeScript and production build passed.
+
+Hosted Actions remains disabled. A resource-capped static-only VPS build
+first reached its 360-second timeout after compilation and prerendering.
+Second bounded attempt completed successfully (CPU quota 1 core,
+memory cap 1800 MiB, no swap, peak 770.5 MiB). No weights or inference
+were loaded on VPS. Artifact SHA256:
+1fe79e0f31655d738ca5bd6c3212a2300997fd6c6351b95478b15297d2f78e63.
+Exact runtime 6da8107087c9770fd3c06b33fe55668d07c72a05, 36 entries,
+7097286 bytes; all 9 HTML asset references validated. Atomically switched
+/var/www/lumi-alpha/current; retained prior 8916b40 release. No deletion.
+Public preview 200; Alpha HTML and source metadata anonymous 401; Cloudflare
+401 private/no-store/DYNAMIC; API 404. Auth unchanged.
+Owner must reload browser, load a model, complete actual warm-up and
+verify response generation. The GPU failure itself is NOT resolved or
+qualified until that test succeeds. Browser Alpha stays experimental.

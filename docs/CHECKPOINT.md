@@ -1330,3 +1330,15 @@ No password exposed, no model weights or inference process on VPS.
 Actual authorized browser access and GPU inference are unverified.
 See docs/operations/BROWSER_ALPHA.md. Server-backed Alpha remains blocked
 by shared-host capacity and qualification. D013 research independent.
+
+### Alpha generation failure recovery — deployed
+Owner screenshot revealed model load without usable generation.
+Confirmed worker-string error handling defect; fixed diagnostics,
+streamed warm-up, token limits, deadlines, cancellation and draft
+recovery. Four tests and typecheck passed. Static export completed
+on bounded retry; runtime 6da8107, artifact SHA256
+1fe79e0f31655d738ca5bd6c3212a2300997fd6c6351b95478b15297d2f78e63.
+Protected /alpha/ switched to verified assets, old release retained.
+Origin preview 200 / Alpha 401; Cloudflare 401 no-store.
+Actual device GPU generation remains unverified. GitHub Actions
+disabled; no full fresh CI or live backend/model deployment.
