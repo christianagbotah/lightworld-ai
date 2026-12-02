@@ -57,7 +57,12 @@ export function AlphaWorkspace() {
     const saved = readHistory();
     const initial = saved.length ? saved : [newThread()];
     setThreads(initial); setActive(initial[0].id); setHydrated(true);
-    return () => { epoch.current++; worker.current?.terminate(); };
+    return () => {
+      // Invalidate whichever runtime generation is active at unmount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      epoch.current++;
+      worker.current?.terminate();
+    };
   }, []);
   useEffect(() => {
     if (!hydrated) return;
@@ -180,7 +185,7 @@ export function AlphaWorkspace() {
           </nav>
           <button className="my-2 rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>Switch appearance</button>
           <button disabled={busy} className="rounded-lg border border-line px-3 py-2 text-sm text-muted" onClick={() => {if (window.confirm('Clear all Alpha conversations stored in this browser?')) { const n = newThread();setThreads([n]);setActive(n.id); }}}>Clear local history</button>
-          <a className="mt-3 text-xs text-muted" href="/">Return to interface preview</a>
+          <a className="mt-3 text-xs text-muted" href="https://lumi.lightworldtech.com/">Return to interface preview</a>
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">
           <header className="flex flex-wrap items-center gap-2 border-b border-line bg-surface p-3 sm:p-4">
