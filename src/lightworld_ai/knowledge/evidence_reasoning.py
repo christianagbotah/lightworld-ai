@@ -485,6 +485,46 @@ class MissingInformation:
         }
 
 
+def _discriminative_terms(
+    query: str, chunks: list[RetrievedChunk]
+) -> set[str]:
+    """Query terms that actually discriminate within the retrieved set.
+
+    Repeated-template filtering (same principle as the conflict
+    detector's): with at least three retrieved passages, a term present
+    in 80 percent or more of them (publisher boilerplate, fixture
+    disclaimers, footers) carries no context discrimination. Counting
+    such a term as a relevance hit would let a question that shares
+    ONLY template vocabulary with the passages clear the relevance
+    threshold and get an invented answer. With fewer than three
+    passages there is no distributional evidence to identify a
+    template, so nothing is filtered. An empty result (the question
+    consists entirely of template vocabulary) is returned as empty and
+    the caller treats it as zero coverage (fail-closed).
+    """
+    query_terms = set(tokenize(query))
+    if len(chunks) < 3:
+        return query_terms
+    document_frequency: dict[str, int] = {}
+    for chunk in chunks:
+        for term in set(tokenize(chunk.content)):
+            document_frequency[term] = document_frequency.get(term, 0) + 1
+    boilerplate = {
+        term
+        for term, count in document_frequency.items()
+        if count >= 0.8 * len(chunks)
+    }
+    return query_terms - boilerplate
+
+
+def _coverage_over(query_terms: set[str], chunk: RetrievedChunk) -> float:
+    if not query_terms:
+        return 0.0
+    passage_terms = set(tokenize(chunk.content))
+    covered = sum(1 for t in query_terms if _term_covered(t, passage_terms))
+    return covered / len(query_terms)
+
+
 def detect_missing_information(
     query: str, chunks: list[RetrievedChunk]
 ) -> list[MissingInformation]:
@@ -494,7 +534,8 @@ def detect_missing_information(
       and none of the retrieved passages contains any number in the
       query's context — the answer would need to invent the value.
     * no-relevant-evidence: an entity question whose query terms have
-      no meaningful overlap with any passage.
+      no meaningful overlap with any passage. Relevance is measured on
+      discriminative terms only (see _discriminative_terms).
     """
     lowered = query.lower()
     missing: list[MissingInformation] = []
@@ -506,15 +547,17 @@ def detect_missing_information(
                 available="no retrieved passages",
             )
         ]
+    discriminative = _discriminative_terms(query, chunks)
     best_coverage = max(
-        _query_coverage(query, chunk) for chunk in chunks
+        (_coverage_over(discriminative, chunk) for chunk in chunks),
+        default=0.0,
     )
     if best_coverage < _MIN_TERM_OVERLAP:
         missing.append(
             MissingInformation(
                 kind="no-relevant-evidence",
                 needed="a passage covering the question's terms "
-                f"(best coverage {best_coverage:.2f})",
+                f"(best discriminative coverage {best_coverage:.2f})",
                 available="no passage shares enough question terms",
             )
         )
@@ -523,7 +566,9 @@ def detect_missing_information(
     )
     if needs_value:
         relevant = [
-            c for c in chunks if _query_coverage(query, c) >= _MIN_TERM_OVERLAP
+            c
+            for c in chunks
+            if _coverage_over(discriminative, c) >= _MIN_TERM_OVERLAP
         ]
         has_numbers = any(_chunk_numbers(c.content) for c in relevant)
         if relevant and not has_numbers:

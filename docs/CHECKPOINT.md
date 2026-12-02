@@ -1314,3 +1314,20 @@ browser E2E passed, ruff and mypy clean. All prior research evidence
 (LUMI-MATH-001 4/24, HELDOUT-RUN-001 4/14, HELDOUT-RUN-002 8/14, all
 failed experiments) retained untouched. No model qualification, no
 production deployment, no permission dispatch, no live operations.
+
+### Directive 013 checkpoint: LUMI-EVID-001 measured evaluation complete
+Preregistered 11-scenario evaluation of the evidence-grounded reasoning
+layer executed end-to-end through the real retrieval pipeline. First
+measurement honestly recorded 10/11 and exposed a genuine defect: a
+question sharing only repeated template vocabulary with the passages
+("fictional" in every fixture chunk) cleared the relevance threshold and
+was declared answerable. Corrected with a corpus-adaptive discriminative-
+term relevance measure (identical principle to the conflict detector's
+template filter; conservative, no preregistration edited, no gate
+weakened). Second measurement 11/11. Evidence (both runs, preregistered
+cases, SHA256SUMS, environment) committed under
+docs/research/evidence/LUMI-EVID-001/. 27 unit regressions in
+tests/test_evidence_reasoning_d013.py; full backend suite 1,178 passed /
+23 skipped; ruff and mypy clean. All prior research evidence retained
+untouched. No model qualification claim, no production deployment, no
+permission dispatch, no live operations.

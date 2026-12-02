@@ -1,0 +1,128 @@
+{
+  "experiment": "LUMI-EVID-001",
+  "directive": "DIRECTIVE 013 Task 2",
+  "preregistered_at": "2026-12-02",
+  "description": [
+    "Preregistered scenario suite for the evidence-grounded reasoning layer.",
+    "Every scenario states its EXPECTED outcome before any measurement; the",
+    "runner mechanically compares actual against expected and fails on any",
+    "mismatch. Expectations are derived from the seeded corpus content (the",
+    "repository's clearly-labelled synthetic fixtures plus equally-labelled",
+    "evaluation-only sources) - never from an LLM's self-reported confidence.",
+    "Each scenario runs against a freshly seeded SQLite database through the",
+    "real permission-checked HybridRetriever pipeline."
+  ],
+  "evaluation_sources": {
+    "synth-eval-conflict-a": "SYNTHETIC EVALUATION SOURCE (fictional): The sample container levy at the port is 2.5 percent for this development scenario.",
+    "synth-eval-conflict-b": "SYNTHETIC EVALUATION SOURCE (fictional): The sample container levy at the port is 4 percent for this development scenario.",
+    "synth-eval-revision-old": "SYNTHETIC EVALUATION SOURCE (fictional): The sample VAT rate is 12.5 percent under the Sample Revenue Act 2008, effective 2010-06-01.",
+    "synth-eval-revision-new": "SYNTHETIC EVALUATION SOURCE (fictional): The sample VAT rate is 15 percent under the Sample Revenue Act 2025, effective 2026-01-01.",
+    "synth-eval-nonumeric": "SYNTHETIC EVALUATION SOURCE (fictional): Community health volunteer registration in this fixture follows a fictional multi-step verification process.",
+    "synth-eval-price-a": "SYNTHETIC EVALUATION SOURCE (fictional): The sample cocoa purchasing price in this fixture is a fictional GHS 12 per bag.",
+    "synth-eval-price-b": "SYNTHETIC EVALUATION SOURCE (fictional): The sample cocoa purchasing price noted by the board is a fictional GHS 12 per bag."
+  },
+  "scenarios": [
+    {
+      "id": "fixture-withholding-rate",
+      "seed": "fixtures",
+      "question": "What is the sample withholding rate in the synthetic tax fixture?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "7.5 percent"
+      }
+    },
+    {
+      "id": "fixture-refund-window",
+      "seed": "fixtures",
+      "question": "How long is the refund processing window in the tax fixture?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "30-day"
+      }
+    },
+    {
+      "id": "fixture-filing-threshold",
+      "seed": "fixtures",
+      "question": "What is the filing threshold in the tax fixture?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "3,000"
+      }
+    },
+    {
+      "id": "fixture-maize-yield",
+      "seed": "fixtures",
+      "question": "What is the maize yield per hectare in the agricultural fixture?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "5.5"
+      }
+    },
+    {
+      "id": "fixture-out-of-domain-refusal",
+      "seed": "fixtures",
+      "question": "Who won the fictional interplanetary sailing championship?",
+      "expected": {
+        "answerable": false,
+        "refusal_reason_nonempty": true
+      }
+    },
+    {
+      "id": "nonumeric-registration-fee-refusal",
+      "seed": ["synth-eval-nonumeric"],
+      "question": "What is the registration fee for community health volunteers?",
+      "expected": {
+        "answerable": false,
+        "missing_kind": "numeric-fact"
+      }
+    },
+    {
+      "id": "conflicting-levy-refusal",
+      "seed": ["synth-eval-conflict-a", "synth-eval-conflict-b"],
+      "question": "What is the sample container levy at the port?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1
+      }
+    },
+    {
+      "id": "revision-pair-conflict-and-supersession",
+      "seed": ["synth-eval-revision-old", "synth-eval-revision-new"],
+      "question": "What is the sample VAT rate under the Sample Revenue Acts?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": true
+      }
+    },
+    {
+      "id": "revision-new-alone-answerable",
+      "seed": ["synth-eval-revision-new"],
+      "question": "What is the sample VAT rate under the Sample Revenue Act 2025?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "15 percent",
+        "superseded_present": false
+      }
+    },
+    {
+      "id": "currency-stale-alone-refusal",
+      "seed": ["synth-eval-revision-old"],
+      "question": "What is the sample VAT rate under the Sample Revenue Act 2008?",
+      "expected": {
+        "answerable": false,
+        "superseded_present": true
+      }
+    },
+    {
+      "id": "price-multi-document-synthesis",
+      "seed": ["synth-eval-price-a", "synth-eval-price-b"],
+      "question": "What is the sample cocoa purchasing price?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "GHS 12",
+        "min_synthesis_documents": 2
+      }
+    }
+  ]
+}

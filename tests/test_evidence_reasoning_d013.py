@@ -365,3 +365,102 @@ def test_decision_is_machine_checkable() -> None:
     refused = decide_answerability("What is the VAT rate?", []).to_dict()
     assert refused["answerable"] is False
     assert refused["refusal_reason"]
+
+
+# ----------------------------------------------------------------------
+# Conflict detection: repeated-template filtering (D013 Task 2)
+# ----------------------------------------------------------------------
+
+
+def test_template_boilerplate_does_not_fabricate_conflicts() -> None:
+    template = "SYNTHETIC FIXTURE (fictional data for development): "
+    a = _chunk(
+        1,
+        template + "Sample cocoa purchasing price is a fictional GHS 12 per bag.",
+        source_id="a",
+    )
+    b = _chunk(
+        2,
+        template + "Sample maize yield is 5.5 fictional tonnes per hectare.",
+        source_id="b",
+    )
+    c = _chunk(
+        3,
+        template + "Sample teacher training uses fictional 2-day modules.",
+        source_id="c",
+    )
+    # every pair shares ONLY the template; the template must not turn
+    # agreeing passages into a fabricated numeric conflict
+    from lightworld_ai.knowledge.advanced import detect_conflicts
+
+    assert detect_conflicts([a, b, c]) == []
+
+
+def test_genuine_conflict_survives_template_filtering() -> None:
+    template = "SYNTHETIC FIXTURE (fictional data for development): "
+    filler = _chunk(
+        9,
+        template + "Unrelated third passage about teacher training modules.",
+        source_id="filler",
+    )
+    a = _chunk(
+        1,
+        template + "The sample container levy at the port is 2.5 percent.",
+        source_id="a",
+    )
+    b = _chunk(
+        2,
+        template + "The sample container levy at the port is 4 percent.",
+        source_id="b",
+    )
+    from lightworld_ai.knowledge.advanced import detect_conflicts
+
+    conflicts = detect_conflicts([a, b, filler])
+    assert len(conflicts) == 1
+    assert conflicts[0].source_a == "a" and conflicts[0].source_b == "b"
+    assert "levy" in conflicts[0].shared_terms
+
+
+def test_two_chunk_pair_behaviour_is_unchanged() -> None:
+    # with fewer than three passages there is no distributional signal,
+    # so the filter must not engage and pair behaviour stays identical
+    template = "SYNTHETIC FIXTURE (fictional data for development): "
+    a = _chunk(
+        1, template + "Sample levy one is 2.5 percent at the port.", source_id="a"
+    )
+    b = _chunk(
+        2, template + "Sample levy two is 4 percent at the port.", source_id="b"
+    )
+    from lightworld_ai.knowledge.advanced import detect_conflicts
+
+    conflicts = detect_conflicts([a, b])
+    assert len(conflicts) == 1
+
+
+def test_template_only_coincidence_is_not_relevance() -> None:
+    # the question shares ONLY the repeated template vocabulary with the
+    # passages; that coincidence must not clear the relevance threshold
+    template = "SYNTHETIC FIXTURE (fictional data for development): "
+    passages = [
+        _chunk(
+            1,
+            template + "Sample withholding rate is a fictional 7.5 percent.",
+            source_id="a",
+        ),
+        _chunk(
+            2,
+            template + "Sample maize yield is 5.5 fictional tonnes per hectare.",
+            source_id="b",
+        ),
+        _chunk(
+            3,
+            template + "Sample clinic catchment is 25,000 fictional persons.",
+            source_id="c",
+        ),
+    ]
+    missing = detect_missing_information(
+        "Who won the fictional interplanetary sailing championship?",
+        passages,
+    )
+    kinds = [m.kind for m in missing]
+    assert "no-relevant-evidence" in kinds

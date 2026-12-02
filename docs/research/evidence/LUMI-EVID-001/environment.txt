@@ -1,0 +1,6 @@
+python=3.12.16
+platform=Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.41
+retriever=HybridRetriever top_k=4 min_score=0.10 rerank=on
+database=sqlite+aiosqlite fresh per scenario
+llm=None (deterministic offline pipeline only)
+executed_at=2026-12-02

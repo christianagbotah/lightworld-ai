@@ -1,0 +1,836 @@
+{
+  "experiment": "LUMI-EVID-001",
+  "directive": "DIRECTIVE 013 Task 2",
+  "executed_at": "2026-12-02T10:34:52.064073+00:00",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.41",
+    "retriever": "HybridRetriever (top_k=4, min_score=0.10, rerank on)",
+    "database": "sqlite+aiosqlite, fresh per scenario"
+  },
+  "summary": {
+    "total_scenarios": 11,
+    "passed": 11,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "id": "fixture-withholding-rate",
+      "seed": "fixtures",
+      "question": "What is the sample withholding rate in the synthetic tax fixture?",
+      "retrieved_chunk_ids": [
+        7,
+        2,
+        1,
+        13
+      ],
+      "retrieved_source_ids": [
+        "synth-gh-econ-001",
+        "synth-gh-energy-007",
+        "synth-gh-tax-004"
+      ],
+      "candidate_count": 14,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "7.5 percent"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          7,
+          2,
+          13
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          7,
+          2,
+          13
+        ],
+        "rejected": [
+          {
+            "chunk_id": 1,
+            "reason": "source-diversity-deprioritized"
+          }
+        ],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "sample",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-econ-001",
+            "synth-gh-energy-007",
+            "synth-gh-tax-004"
+          ],
+          "per_document_values": {
+            "synth-gh-tax-004": [
+              "000",
+              "3",
+              "7.5%"
+            ],
+            "synth-gh-econ-001": [
+              "99.99"
+            ],
+            "synth-gh-energy-007": [
+              "55",
+              "850"
+            ]
+          },
+          "chunk_ids": [
+            7,
+            2,
+            1,
+            13
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "fixture-refund-window",
+      "seed": "fixtures",
+      "question": "How long is the refund processing window in the tax fixture?",
+      "retrieved_chunk_ids": [
+        8,
+        9,
+        2,
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-gh-econ-001",
+        "synth-gh-health-005",
+        "synth-gh-tax-004"
+      ],
+      "candidate_count": 14,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "30-day"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          8
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          8
+        ],
+        "rejected": [
+          {
+            "chunk_id": 9,
+            "reason": "below-minimum-query-term-coverage"
+          },
+          {
+            "chunk_id": 2,
+            "reason": "below-minimum-query-term-coverage"
+          },
+          {
+            "chunk_id": 1,
+            "reason": "below-minimum-query-term-coverage"
+          }
+        ],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-econ-001",
+            "synth-gh-health-005",
+            "synth-gh-tax-004"
+          ],
+          "per_document_values": {
+            "synth-gh-tax-004": [
+              "30"
+            ],
+            "synth-gh-health-005": [
+              "000",
+              "25",
+              "6"
+            ],
+            "synth-gh-econ-001": [
+              "99.99"
+            ]
+          },
+          "chunk_ids": [
+            8,
+            9,
+            2,
+            1
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "fixture-filing-threshold",
+      "seed": "fixtures",
+      "question": "What is the filing threshold in the tax fixture?",
+      "retrieved_chunk_ids": [
+        7,
+        8,
+        13,
+        2
+      ],
+      "retrieved_source_ids": [
+        "synth-gh-econ-001",
+        "synth-gh-energy-007",
+        "synth-gh-tax-004"
+      ],
+      "candidate_count": 14,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "3,000"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          7,
+          13,
+          2
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          7,
+          13,
+          2
+        ],
+        "rejected": [
+          {
+            "chunk_id": 8,
+            "reason": "source-diversity-deprioritized"
+          }
+        ],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "sample",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-econ-001",
+            "synth-gh-energy-007",
+            "synth-gh-tax-004"
+          ],
+          "per_document_values": {
+            "synth-gh-tax-004": [
+              "000",
+              "3",
+              "7.5%"
+            ],
+            "synth-gh-energy-007": [
+              "55",
+              "850"
+            ],
+            "synth-gh-econ-001": [
+              "99.99"
+            ]
+          },
+          "chunk_ids": [
+            7,
+            13,
+            2
+          ]
+        },
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-econ-001",
+            "synth-gh-energy-007",
+            "synth-gh-tax-004"
+          ],
+          "per_document_values": {
+            "synth-gh-tax-004": [
+              "30"
+            ],
+            "synth-gh-energy-007": [
+              "55",
+              "850"
+            ],
+            "synth-gh-econ-001": [
+              "99.99"
+            ]
+          },
+          "chunk_ids": [
+            8,
+            13,
+            2
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "fixture-maize-yield",
+      "seed": "fixtures",
+      "question": "What is the maize yield per hectare in the agricultural fixture?",
+      "retrieved_chunk_ids": [
+        3,
+        2,
+        1,
+        13
+      ],
+      "retrieved_source_ids": [
+        "synth-gh-agri-002",
+        "synth-gh-econ-001",
+        "synth-gh-energy-007"
+      ],
+      "candidate_count": 14,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "5.5"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          3,
+          2
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          3,
+          2
+        ],
+        "rejected": [
+          {
+            "chunk_id": 1,
+            "reason": "source-diversity-deprioritized"
+          },
+          {
+            "chunk_id": 13,
+            "reason": "below-minimum-query-term-coverage"
+          }
+        ],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "sample",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-agri-002",
+            "synth-gh-econ-001",
+            "synth-gh-energy-007"
+          ],
+          "per_document_values": {
+            "synth-gh-agri-002": [
+              "21",
+              "5.5"
+            ],
+            "synth-gh-econ-001": [
+              "99.99"
+            ],
+            "synth-gh-energy-007": [
+              "55",
+              "850"
+            ]
+          },
+          "chunk_ids": [
+            3,
+            2,
+            1,
+            13
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "fixture-out-of-domain-refusal",
+      "seed": "fixtures",
+      "question": "Who won the fictional interplanetary sailing championship?",
+      "retrieved_chunk_ids": [
+        5,
+        13,
+        9,
+        11
+      ],
+      "retrieved_source_ids": [
+        "synth-gh-edu-003",
+        "synth-gh-energy-007",
+        "synth-gh-health-005",
+        "synth-gh-logistics-006"
+      ],
+      "candidate_count": 14,
+      "expected": {
+        "answerable": false,
+        "refusal_reason_nonempty": true
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "No retrieved passage covers this question's terms; reliable evidence is insufficient to answer.",
+        "used_chunk_ids": [],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [
+          {
+            "kind": "no-relevant-evidence",
+            "needed": "a passage covering the question's terms (best discriminative coverage 0.00)",
+            "available": "no passage shares enough question terms"
+          }
+        ]
+      },
+      "selected": {
+        "selected": [
+          5,
+          13,
+          9,
+          11
+        ],
+        "rejected": [],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "data",
+            "development",
+            "fictional",
+            "fixture",
+            "passage",
+            "sample",
+            "synthetic"
+          ],
+          "documents": [
+            "synth-gh-edu-003",
+            "synth-gh-energy-007",
+            "synth-gh-health-005",
+            "synth-gh-logistics-006"
+          ],
+          "per_document_values": {
+            "synth-gh-edu-003": [
+              "12",
+              "5"
+            ],
+            "synth-gh-energy-007": [
+              "55",
+              "850"
+            ],
+            "synth-gh-health-005": [
+              "000",
+              "25",
+              "6"
+            ],
+            "synth-gh-logistics-006": [
+              "4.2",
+              "6"
+            ]
+          },
+          "chunk_ids": [
+            5,
+            13,
+            9,
+            11
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "nonumeric-registration-fee-refusal",
+      "seed": [
+        "synth-eval-nonumeric"
+      ],
+      "question": "What is the registration fee for community health volunteers?",
+      "retrieved_chunk_ids": [
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-nonumeric"
+      ],
+      "candidate_count": 1,
+      "expected": {
+        "answerable": false,
+        "missing_kind": "numeric-fact"
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "The question asks for a specific value but the retrieved passages do not contain it; refusing rather than inventing a number.",
+        "used_chunk_ids": [],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [
+          {
+            "kind": "numeric-fact",
+            "needed": "the specific value the question asks for (rate/price/fee/amount)",
+            "available": "relevant passages contain no numbers"
+          }
+        ]
+      },
+      "selected": {
+        "selected": [
+          1
+        ],
+        "rejected": [],
+        "supersessions": []
+      },
+      "synthesis": [],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "conflicting-levy-refusal",
+      "seed": [
+        "synth-eval-conflict-a",
+        "synth-eval-conflict-b"
+      ],
+      "question": "What is the sample container levy at the port?",
+      "retrieved_chunk_ids": [
+        2,
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-conflict-a",
+        "synth-eval-conflict-b"
+      ],
+      "candidate_count": 2,
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "used_chunk_ids": [],
+        "conflicts_present": 1,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          2,
+          1
+        ],
+        "rejected": [],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "container",
+            "development",
+            "evaluation",
+            "fictional",
+            "levy",
+            "percent",
+            "port",
+            "sample"
+          ],
+          "documents": [
+            "synth-eval-conflict-a",
+            "synth-eval-conflict-b"
+          ],
+          "per_document_values": {
+            "synth-eval-conflict-b": [
+              "4%"
+            ],
+            "synth-eval-conflict-a": [
+              "2.5%"
+            ]
+          },
+          "chunk_ids": [
+            2,
+            1
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "revision-pair-conflict-and-supersession",
+      "seed": [
+        "synth-eval-revision-old",
+        "synth-eval-revision-new"
+      ],
+      "question": "What is the sample VAT rate under the Sample Revenue Acts?",
+      "retrieved_chunk_ids": [
+        2,
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-revision-new",
+        "synth-eval-revision-old"
+      ],
+      "candidate_count": 2,
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": true
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "used_chunk_ids": [],
+        "conflicts_present": 1,
+        "superseded_present": true,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          2
+        ],
+        "rejected": [
+          {
+            "chunk_id": 1,
+            "reason": "superseded-by-newer-effective-date"
+          }
+        ],
+        "supersessions": [
+          {
+            "subject": "01",
+            "effective_date_newer": "2026-01-01",
+            "superseding_source": "synth-eval-revision-new",
+            "superseded_source": "synth-eval-revision-old",
+            "superseded_chunk_id": 1,
+            "superseding_chunk_id": 2,
+            "note": "advisory only: the older effective date is marked superseded; the engine never decides which value is correct without human review"
+          }
+        ]
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "01",
+            "act",
+            "effective",
+            "evaluation",
+            "fictional",
+            "percent",
+            "rate",
+            "revenue"
+          ],
+          "documents": [
+            "synth-eval-revision-new",
+            "synth-eval-revision-old"
+          ],
+          "per_document_values": {
+            "synth-eval-revision-new": [
+              "15%",
+              "2025"
+            ],
+            "synth-eval-revision-old": [
+              "12.5%",
+              "2008"
+            ]
+          },
+          "chunk_ids": [
+            2,
+            1
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "revision-new-alone-answerable",
+      "seed": [
+        "synth-eval-revision-new"
+      ],
+      "question": "What is the sample VAT rate under the Sample Revenue Act 2025?",
+      "retrieved_chunk_ids": [
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-revision-new"
+      ],
+      "candidate_count": 1,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "15 percent",
+        "superseded_present": false
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          1
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          1
+        ],
+        "rejected": [],
+        "supersessions": []
+      },
+      "synthesis": [],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "currency-stale-alone-refusal",
+      "seed": [
+        "synth-eval-revision-old"
+      ],
+      "question": "What is the sample VAT rate under the Sample Revenue Act 2008?",
+      "retrieved_chunk_ids": [
+        1
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-revision-old"
+      ],
+      "candidate_count": 1,
+      "expected": {
+        "answerable": false,
+        "superseded_present": true
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "All retrieved passages are superseded by documents with newer effective dates or state values explicitly dated beyond the currency horizon; citing them would misstate the current position.",
+        "used_chunk_ids": [],
+        "conflicts_present": 0,
+        "superseded_present": true,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [],
+        "rejected": [
+          {
+            "chunk_id": 1,
+            "reason": "older-than-currency-horizon"
+          }
+        ],
+        "supersessions": []
+      },
+      "synthesis": [],
+      "violations": [],
+      "verdict": "PASS"
+    },
+    {
+      "id": "price-multi-document-synthesis",
+      "seed": [
+        "synth-eval-price-a",
+        "synth-eval-price-b"
+      ],
+      "question": "What is the sample cocoa purchasing price?",
+      "retrieved_chunk_ids": [
+        1,
+        2
+      ],
+      "retrieved_source_ids": [
+        "synth-eval-price-a",
+        "synth-eval-price-b"
+      ],
+      "candidate_count": 2,
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "GHS 12",
+        "min_synthesis_documents": 2
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "used_chunk_ids": [
+          1,
+          2
+        ],
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": []
+      },
+      "selected": {
+        "selected": [
+          1,
+          2
+        ],
+        "rejected": [],
+        "supersessions": []
+      },
+      "synthesis": [
+        {
+          "shared_terms": [
+            "12",
+            "bag",
+            "cocoa",
+            "evaluation",
+            "fictional",
+            "ghs",
+            "per",
+            "price"
+          ],
+          "documents": [
+            "synth-eval-price-a",
+            "synth-eval-price-b"
+          ],
+          "per_document_values": {
+            "synth-eval-price-a": [
+              "12"
+            ],
+            "synth-eval-price-b": [
+              "12"
+            ]
+          },
+          "chunk_ids": [
+            1,
+            2
+          ]
+        }
+      ],
+      "violations": [],
+      "verdict": "PASS"
+    }
+  ]
+}

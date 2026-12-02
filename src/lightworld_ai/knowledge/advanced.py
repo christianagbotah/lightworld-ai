@@ -356,20 +356,47 @@ def detect_conflicts(chunks: list[RetrievedChunk]) -> list[EvidenceConflict]:
     context; when both contain numbers and the number sets are disjoint,
     the pair is reported as conflicting evidence. The detection never
     decides which value is correct.
+
+    Repeated-template filtering (D013 Task 2): when at least three
+    passages were retrieved, terms that appear in at least 80 percent of
+    the retrieved set carry no context discrimination (publisher
+    boilerplate, fixture disclaimers, footers). Counting them as shared
+    context would fabricate conflicts between passages that agree —
+    so they are excluded from BOTH the overlap measure and the shared
+    term gate. With fewer than three passages there is no distributional
+    evidence to identify a template, so nothing is filtered (pair
+    behaviour is unchanged). The filter never touches the VALUE sets:
+    a genuine divergence is never hidden, only the context test is
+    made precise.
     """
     conflicts: list[EvidenceConflict] = []
     tokenized = [set(tokenize(chunk.content)) for chunk in chunks]
     numbers = [_numbers(chunk.content) for chunk in chunks]
+    boilerplate: set[str] = set()
+    if len(chunks) >= 3:
+        cutoff = 0.8 * len(chunks)
+        document_frequency: dict[str, int] = {}
+        for terms in tokenized:
+            for term in terms:
+                document_frequency[term] = document_frequency.get(term, 0) + 1
+        boilerplate = {
+            term
+            for term, count in document_frequency.items()
+            if count >= cutoff
+        }
+    discriminative = [
+        terms - boilerplate if boilerplate else terms for terms in tokenized
+    ]
     for (i, chunk_a), (j, chunk_b) in combinations(
         list(enumerate(chunks)), 2
     ):
         if chunk_a.source_id == chunk_b.source_id:
             continue
-        overlap = _jaccard(tokenized[i], tokenized[j])
+        overlap = _jaccard(discriminative[i], discriminative[j])
         if overlap < _OVERLAP_THRESHOLD:
             continue
         shared = tuple(
-            sorted(tokenized[i] & tokenized[j])
+            sorted(discriminative[i] & discriminative[j])
         )
         if len(shared) < _SHARED_TERM_THRESHOLD:
             continue

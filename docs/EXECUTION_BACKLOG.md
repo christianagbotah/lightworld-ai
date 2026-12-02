@@ -1339,3 +1339,14 @@ This entry supersedes the earlier pending recovery and publication notes.
   1,174 passed / 23 skipped; 13 browser E2E passed; ruff and mypy clean.
   No model-intelligence or qualification claims made; measured evaluation of
   this layer against real retrievable expectations is the follow-up task.
+- [x] Task 2 measured evaluation (LUMI-EVID-001): preregistered 11-scenario
+  suite executed through the real permission-checked HybridRetriever pipeline
+  on fresh per-scenario SQLite databases, no LLM in the loop. Run 1: 10/11 —
+  the failure exposed a genuine hallucination vector (template-coincidence
+  relevance: a question sharing only repeated template vocabulary with the
+  passages cleared the relevance threshold). Corrected by measuring relevance
+  on discriminative terms only (corpus-adaptive template filter, the same
+  principle applied to conflict detection); no preregistration edited, no
+  gate weakened. Run 2: 11/11 PASS. Both measurement records, preregistered
+  cases and SHA256SUMS retained in docs/research/evidence/LUMI-EVID-001/.
+  Full backend suite 1,178 passed / 23 skipped; ruff and mypy clean.
