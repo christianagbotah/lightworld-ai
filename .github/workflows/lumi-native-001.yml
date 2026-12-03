@@ -40,3 +40,5 @@ jobs:
           path: ${{ runner.temp }}/native-evidence/
           retention-days: 3
           if-no-files-found: error
+
+# Actions access restored: rerun the original frozen protocol without altering its inputs.
