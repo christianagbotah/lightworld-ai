@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - alpha/browser-inference
+      - ci/alpha-hosted-verification
 permissions:
   contents: read
 jobs:
@@ -18,6 +19,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Test offline policy and inference runtime
+        run: bun test tests/alpha-runtime.test.ts tests/alpha-evidence-gate.test.ts
       - name: Build static owner Alpha
         working-directory: frontend
         run: |
@@ -59,6 +62,16 @@ jobs:
               page.reload(wait_until="networkidle")
               assert page.get_by_text("Local conversations", exact=True).is_visible()
               assert page.get_by_role("button", name="Send", exact=True).is_disabled()
+              question = page.get_by_label("Ask Lumi")
+              question.fill("Who is the president of Ghana?")
+              page.get_by_role("button", name="Send", exact=True).click()
+              page.get_by_text("I cannot verify that information in this offline Alpha.", exact=False).wait_for()
+              question.fill("Calculate 1250 × 24")
+              page.get_by_role("button", name="Send", exact=True).click()
+              page.get_by_text("1250 × 24 = 30000", exact=True).wait_for()
+              page.get_by_text("Lightworld AI · exact local arithmetic", exact=True).wait_for()
+              page.reload(wait_until="networkidle")
+              page.get_by_text("1250 × 24 = 30000", exact=True).wait_for()
               assert not errors, errors
               assert not external, external
               print("Browser UI, local history, theme, model selection and fail-closed pre-load composer verified. No GPU inference executed.")
