@@ -1355,3 +1355,11 @@ Reload replay reproduced all 180 outputs exactly; raw aggregate
 and source/hash bindings verified. No promotion. Public source and
 aggregate evidence preserved; owner-only archive includes both
 trained checkpoints and raw results. Hosted CI remains disabled.
+
+### Hosted CI restored — owner-directed policy
+2026-12-03 repository PUBLIC, Actions enabled. GitHub-hosted runners
+are primary; do not rely on Lightworld Central CI or use VPS for builds
+or training. Native 001 hosted execution 47009265974 and Foundation
+push/PR 47009265853/47009271529 green. Raw Native 001 evidence retained;
+17/72 test exact, five of six development gates, no qualification.
+See docs/operations/HOSTED_CI_POLICY.md.
