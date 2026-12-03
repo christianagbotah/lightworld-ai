@@ -1,0 +1,402 @@
+{
+  "experiment": "LUMI-EVID-002",
+  "directive": "DIRECTIVE 013 correction 10",
+  "executed_at": "2026-12-03T14:14:23.762991+00:00",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "retriever": "HybridRetriever (top_k=4, min_score=0.10, rerank on)",
+    "database": "sqlite+aiosqlite, fresh per scenario",
+    "pipeline": "real /api/v1/chat SSE with deterministic provider"
+  },
+  "cases_digest": "34981c78097cb1e177e80c151e297cbf8e63843a52940c9cc1476d05f636c1f3",
+  "summary": {
+    "total_scenarios": 10,
+    "passed": 9,
+    "failed": 1,
+    "all_passed": false
+  },
+  "scenarios": [
+    {
+      "id": "pipeline-fixture-answerable",
+      "mode": "pipeline",
+      "question": "What is the sample withholding rate in the synthetic tax fixture?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": true,
+        "done_grounded": true,
+        "min_done_citations": 1
+      },
+      "actual": {
+        "frames": [
+          "route",
+          "evidence",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "citation",
+          "citation",
+          "citation",
+          "done"
+        ],
+        "evidence_frame_present": true,
+        "answerable": true,
+        "refusal_reason": "",
+        "answer": "Based on approved sources: SYNTHETIC FIXTURE (fictional data for development): Sample withholding rate in this passage is a fictional 7.5 percent. SYNTHETIC FIXTURE (fictional data for development): A sample filing threshold in this fixture is a fictional 3,000 units. SYNTHETIC FIXTURE (fictional data for development): The cedi reference exchange rate in this fixture text is 99.99 fictional units per sample basket. SYNTHETIC FIXTURE (fictional data for development): Sample renewable share in this fixture is 55 fictional percent. SYNTHETIC FIXTURE (fictional data for development): Solar capacity in this passage is 850 fictional megawatts. Note: these passages are synthetic fixtures for development and are not verified Ghanaian data.",
+        "done_grounded": true,
+        "done_citations": 3,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": true
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "pipeline-out-of-domain-refusal",
+      "mode": "pipeline",
+      "question": "Who won the fictional interplanetary sailing championship?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "reliable evidence is insufficient",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": false
+      },
+      "actual": {
+        "frames": [
+          "route",
+          "evidence",
+          "delta",
+          "delta",
+          "delta",
+          "done"
+        ],
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason": "No retrieved passage covers this question's terms; reliable evidence is insufficient to answer.",
+        "answer": "I cannot answer this reliably. No retrieved passage covers this question's terms; reliable evidence is insufficient to answer.",
+        "done_grounded": false,
+        "done_citations": 0,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": false
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "pipeline-conflict-refusal",
+      "mode": "pipeline",
+      "question": "What is the sample container levy at the port?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "conflicts",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0
+      },
+      "actual": {
+        "frames": [
+          "route",
+          "evidence",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "done"
+        ],
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason": "Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "answer": "I cannot answer this reliably. Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "done_grounded": false,
+        "done_citations": 0,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": false
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "pipeline-currency-stale-refusal",
+      "mode": "pipeline",
+      "question": "What is the sample levy rate?",
+      "expected": {
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason_contains": "currency horizon",
+        "answer_contains": "I cannot answer this reliably",
+        "done_grounded": false,
+        "done_citations": 0
+      },
+      "actual": {
+        "frames": [
+          "route",
+          "evidence",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "delta",
+          "done"
+        ],
+        "evidence_frame_present": true,
+        "answerable": false,
+        "refusal_reason": "All retrieved passages are superseded by documents with newer effective dates or state values explicitly dated beyond the currency horizon; citing them would misstate the current position.",
+        "answer": "I cannot answer this reliably. All retrieved passages are superseded by documents with newer effective dates or state values explicitly dated beyond the currency horizon; citing them would misstate the current position.",
+        "done_grounded": false,
+        "done_citations": 0,
+        "assistant_message_persisted": true,
+        "assistant_message_grounded": false
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "decision-repeal-supersession",
+      "mode": "decision",
+      "question": "What is the sample NHIL levy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": true
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "conflicts_present": 1,
+        "superseded_present": true,
+        "missing_information": [],
+        "retrieved_chunk_ids": [
+          2,
+          1
+        ]
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "decision-new-instrument-alone",
+      "mode": "decision",
+      "question": "What is the sample NHIL levy rate?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "4%"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [],
+        "retrieved_chunk_ids": [
+          1
+        ]
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "decision-future-effective-not-in-force",
+      "mode": "decision",
+      "question": "What is the tourism levy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": false
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "Retrieved evidence conflicts (1 pair(s) of divergent numeric values across sources). Conflicting evidence must be reviewed before any value is stated.",
+        "conflicts_present": 1,
+        "superseded_present": false,
+        "missing_information": [],
+        "retrieved_chunk_ids": [
+          1,
+          2
+        ]
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "decision-unrelated-entities-no-supersession",
+      "mode": "decision",
+      "question": "What is the policy rate?",
+      "expected": {
+        "answerable": false,
+        "min_conflicts": 1,
+        "superseded_present": false
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [],
+        "retrieved_chunk_ids": [
+          1
+        ]
+      },
+      "violations": [
+        "answerable: expected False, got True (refusal_reason='')",
+        "conflicts_present: expected >= 1, got 0"
+      ],
+      "passed": false
+    },
+    {
+      "id": "decision-stale-number-does-not-satisfy",
+      "mode": "decision",
+      "question": "What is the sample levy rate?",
+      "expected": {
+        "answerable": false,
+        "missing_kind": "numeric-fact"
+      },
+      "actual": {
+        "answerable": false,
+        "refusal_reason": "The question asks for a specific value but the current retrieved passages do not contain it; refusing rather than inventing a number.",
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [
+          {
+            "kind": "numeric-fact"
+          }
+        ],
+        "retrieved_chunk_ids": [
+          1,
+          2
+        ]
+      },
+      "violations": [],
+      "passed": true
+    },
+    {
+      "id": "decision-false-refusal-guard",
+      "mode": "decision",
+      "question": "What is the GETFund levy rate?",
+      "expected": {
+        "answerable": true,
+        "require_value_in_selected": "2.5%"
+      },
+      "actual": {
+        "answerable": true,
+        "refusal_reason": "",
+        "conflicts_present": 0,
+        "superseded_present": false,
+        "missing_information": [],
+        "retrieved_chunk_ids": [
+          1,
+          2
+        ]
+      },
+      "violations": [],
+      "passed": true
+    }
+  ]
+}

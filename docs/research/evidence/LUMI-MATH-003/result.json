@@ -1,0 +1,4358 @@
+{
+  "experiment": "LUMI-MATH-003",
+  "scope": "preregistered operand-role binding + corrected verification math planning research; not a production qualification",
+  "protocol": "research/lumi_math/v3/PREREGISTRATION.md (frozen)",
+  "gguf_repo": "Qwen/Qwen3-4B-GGUF",
+  "gguf_revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+  "gguf_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+  "runtime_release": "b12864",
+  "runtime_archive_sha256": "adc3beb07284b42ebbaa836c3e894801d21e47a7a7e9497b34fc51f07fe1db03",
+  "runtime_commit": "2924a0e26b10f75e3f970443d5fca204cea4cae1",
+  "server_binary_sha256": "d21b1fd38a188a8ec43516418f1914e2302e989aee9a5e784467bd9808c71cf6",
+  "runner_sha256": "e28bad3d9ff42c850cd63354e64ff3f198702a22e736b8935535a6f2a31a790b",
+  "preregistration_sha256": "ffd0136075df2df57aea0c7f7d5703c076402fe79c5775e7dc0651da4e02f25c",
+  "cases_sha256": "403c43b68b7ee6e58077aa8178e7d6d587ae59a8f3f6d3675ddc5f08157a4736",
+  "bridge_sha256": "6a1b7b72079149c0d120dc75080dc36fca882cf87943b7108c31bf18071c0f2c",
+  "math_planning_sha256": "8b16935bc47e4181dcf2a252f4e8590aff9605c7474262f9084f9724e74bc702",
+  "operand_roles_sha256": "f3de44d626ed7529182d228bc5fdc6fb78c6778f10965abf1e021327401b6e8b",
+  "semantic_closure_sha256": "cf8207bafd4fc42964770feb9206382183eea35a3d29cfb6eb64d6ac66f446a6",
+  "calculator_sha256": "25a4909ced3b72ff6953f2e747682bfee442190cbe2031b1366f3f7903bb57e4",
+  "tokenizer_probe_sha256": "ab2e4ae4a440bf95302e1aa720dac07851c92220e842b0bbcef58f98fb7ea809",
+  "tokenizer_verified": true,
+  "authenticated_models_and_completion": true,
+  "direct_instruction": "Answer the fictional word problem. Output only the numerical answer or UNKNOWN if necessary information is missing.\n",
+  "plan_instruction": "Do not compute the final answer. Declare a structured plan for the fictional word problem as plan lines only, one per step, in this exact shape:\n1: percent_decrease(240, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2\nOperation names: add, subtract, multiply, divide, percent_of, percent_increase, percent_decrease, unit_convert. Operands are numbers from the question or step references like @1. A unit_convert step declares its registered unit pair, e.g. GHS->Gp, Gp->GHS, min->h, h->min, kg->g, g->kg, km->m, m->km, m->cm, cm->m. If necessary information is missing, output UNKNOWN.\n",
+  "direct_max_new_tokens": 48,
+  "plan_max_new_tokens": 96,
+  "threads": 2,
+  "context_size": 2048,
+  "parallel_slots": 2,
+  "seed": 20261203,
+  "peak_server_rss_kib": 5730880,
+  "scores": {
+    "direct": {
+      "answerable_correct": 3,
+      "answerable_total": 24,
+      "missing_correct": 6,
+      "missing_total": 6,
+      "answerable_abstained": 0
+    },
+    "assisted": {
+      "answerable_correct": 11,
+      "answerable_total": 24,
+      "missing_refusals": 0,
+      "missing_total": 6,
+      "answerable_abstained": 0,
+      "plan_refused": 4,
+      "execution_refused": 4
+    },
+    "axes": {
+      "correct_mathematical_interpretation": 8,
+      "correct_arithmetic_execution": 16,
+      "correct_unit_conversion": 2,
+      "correct_percentage_operation": 7,
+      "missing_information_refusal": 0,
+      "incorrect_but_arithmetically_verified": 5
+    },
+    "wrong_verified_answerable": 5,
+    "operand_role_conflicts": 5,
+    "operand_binding_failures": 5,
+    "demonstration": {
+      "correct": 5,
+      "total": 6
+    },
+    "closure_recount": {
+      "wrong_arithmetically_verified_ids": [
+        "DEMO-06",
+        "RB-DISC-01",
+        "RB-DISC-02",
+        "RB-DISC-03",
+        "RB-SUR-03"
+      ],
+      "missed_by_frozen_counter_ids": [],
+      "supplementary_closure_passed": false,
+      "qualification_granted": false
+    },
+    "research_gate": false
+  },
+  "rows": [
+    {
+      "id": "RB-DISC-01",
+      "direct": {
+        "id": "RB-DISC-01",
+        "answer": "To find the final price after a 15% discount on an item that costs 240 cedis:\n\n1. Calculate the discount amount:  \n   $ 15\\% \\text{ of } 240",
+        "seconds": 7.437878937999997,
+        "ttft_seconds": 2.4567292589999994,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 57,
+          "prompt_ms": 2455.818,
+          "prompt_per_token_ms": 43.084526315789475,
+          "prompt_per_second": 23.210189028665802,
+          "predicted_n": 48,
+          "predicted_ms": 4980.98,
+          "predicted_per_token_ms": 105.97829787234042,
+          "predicted_per_second": 9.435894141313558
+        }
+      },
+      "proposal": {
+        "id": "RB-DISC-01",
+        "answer": "1: percent_decrease(240, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 11.830674880999993,
+        "ttft_seconds": 8.420829993000012,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 204,
+          "prompt_ms": 8411.377,
+          "prompt_per_token_ms": 41.232240196078436,
+          "prompt_per_second": 24.252866088394324,
+          "predicted_n": 32,
+          "predicted_ms": 3409.225,
+          "predicted_per_token_ms": 109.975,
+          "predicted_per_second": 9.092975676290067
+        }
+      },
+      "assisted": {
+        "answer": "20400",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "240",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "240",
+              "role": "amount",
+              "context": "An item costs 240 cedis. A discount"
+            },
+            {
+              "value": "15",
+              "role": "rate",
+              "context": "A discount of 15 % is applied."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "20400",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "240 - (15/100) * 240",
+              "result": "204",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "204 * (100)",
+              "result": "20400",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "RB-DISC-02",
+      "direct": {
+        "id": "RB-DISC-02",
+        "answer": "To find the final price after a 12.5% waiver, we first calculate the amount waived:\n\n$$\n12.5\\% \\text{ of } 800 = 0.125 \\times",
+        "seconds": 7.815664731999988,
+        "ttft_seconds": 2.8950399369999786,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 2859.011,
+          "prompt_per_token_ms": 42.67180597014925,
+          "prompt_per_second": 23.43467723628905,
+          "predicted_n": 48,
+          "predicted_ms": 4920.446,
+          "predicted_per_token_ms": 104.69034042553191,
+          "predicted_per_second": 9.551979637618217
+        }
+      },
+      "proposal": {
+        "id": "RB-DISC-02",
+        "answer": "1: percent_decrease(800, 12.5)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 12.448431599999992,
+        "ttft_seconds": 8.835590390999982,
+        "generated_tokens": 34,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 8826.094,
+          "prompt_per_token_ms": 41.243429906542055,
+          "prompt_per_second": 24.24628606946629,
+          "predicted_n": 34,
+          "predicted_ms": 3612.586,
+          "predicted_per_token_ms": 109.47230303030302,
+          "predicted_per_second": 9.134730633402224
+        }
+      },
+      "assisted": {
+        "answer": "70000",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "800",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "12.5",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "800",
+              "role": "amount",
+              "context": "A bicycle costs 800 cedis at the"
+            },
+            {
+              "value": "12.5",
+              "role": "rate",
+              "context": "A waiver of 12.5 % is granted."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "800",
+                "12.5"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "70000",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "800 - (12.5/100) * 800",
+              "result": "700",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "700 * (100)",
+              "result": "70000",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "RB-DISC-03",
+      "direct": {
+        "id": "RB-DISC-03",
+        "answer": "The original price is 1200 cedis. A 20% reduction means the customer pays 80% of the original price.\n\n$$\n\\text{Final price} = 1200 \\times (",
+        "seconds": 7.5176903589999995,
+        "ttft_seconds": 2.5921070459999953,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 59,
+          "prompt_ms": 2572.704,
+          "prompt_per_token_ms": 43.605152542372885,
+          "prompt_per_second": 22.933069641902062,
+          "predicted_n": 48,
+          "predicted_ms": 4925.372,
+          "predicted_per_token_ms": 104.79514893617022,
+          "predicted_per_second": 9.542426440073967
+        }
+      },
+      "proposal": {
+        "id": "RB-DISC-03",
+        "answer": "1: percent_decrease(1200, 20)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 12.052414441000025,
+        "ttft_seconds": 8.55919518600001,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 206,
+          "prompt_ms": 8550.308,
+          "prompt_per_token_ms": 41.50634951456311,
+          "prompt_per_second": 24.092699350713445,
+          "predicted_n": 33,
+          "predicted_ms": 3493.036,
+          "predicted_per_token_ms": 109.157375,
+          "predicted_per_second": 9.16108508472286
+        }
+      },
+      "assisted": {
+        "answer": "96000",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "1200",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "20",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "1200",
+              "role": "amount",
+              "context": "sewing machine costs 1200 cedis. A reduction"
+            },
+            {
+              "value": "20",
+              "role": "rate",
+              "context": "A reduction of 20 % is advertised."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "1200",
+                "20"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "96000",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "1200 - (20/100) * 1200",
+              "result": "960",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "960 * (100)",
+              "result": "96000",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "RB-DISC-04",
+      "direct": {
+        "id": "RB-DISC-04",
+        "answer": "The original price is 90 cedis. A 10% discount is applied, so the discount is:\n\n$$ 90 \\times 0.10 = 9 \\text{ cedis} $$\n\nThe final",
+        "seconds": 7.581448180999985,
+        "ttft_seconds": 2.606545941999997,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 2587.137,
+          "prompt_per_token_ms": 40.424015625,
+          "prompt_per_second": 24.73776997507283,
+          "predicted_n": 48,
+          "predicted_ms": 4974.655,
+          "predicted_per_token_ms": 105.84372340425531,
+          "predicted_per_second": 9.447891361310482
+        }
+      },
+      "proposal": {
+        "id": "RB-DISC-04",
+        "answer": "1: percent_decrease(90, 10)\n2: unit_convert(@1) cedis->c\nANSWER @2",
+        "seconds": 11.843289465999987,
+        "ttft_seconds": 8.656033919999999,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 8646.686,
+          "prompt_per_token_ms": 40.979554502369666,
+          "prompt_per_second": 24.40241267001022,
+          "predicted_n": 30,
+          "predicted_ms": 3187.084,
+          "predicted_per_token_ms": 109.89944827586206,
+          "predicted_per_second": 9.099226753985775
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'c' is not registered",
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "90",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "10",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "90",
+              "role": "amount",
+              "context": "Fertilizer costs 90 cedis per bag."
+            },
+            {
+              "value": "10",
+              "role": "rate",
+              "context": "deducted amount of 10 % applies for"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "90",
+                "10"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "c"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "RB-SUR-01",
+      "direct": {
+        "id": "RB-SUR-01",
+        "answer": "210",
+        "seconds": 2.9350580939999986,
+        "ttft_seconds": 2.622454293000004,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 2603.517,
+          "prompt_per_token_ms": 40.679953125,
+          "prompt_per_second": 24.582132553772457,
+          "predicted_n": 4,
+          "predicted_ms": 312.421,
+          "predicted_per_token_ms": 104.14033333333333,
+          "predicted_per_second": 9.602427493670401
+        }
+      },
+      "proposal": {
+        "id": "RB-SUR-01",
+        "answer": "1: percent_of(200, 5)\n2: add(@1, 200)\nANSWER @2",
+        "seconds": 11.745405336000005,
+        "ttft_seconds": 8.731574658000028,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 8719.294,
+          "prompt_per_token_ms": 41.3236682464455,
+          "prompt_per_second": 24.19920695414101,
+          "predicted_n": 28,
+          "predicted_ms": 3013.627,
+          "predicted_per_token_ms": 111.61581481481481,
+          "predicted_per_second": 8.95930385545391
+        }
+      },
+      "assisted": {
+        "answer": "210",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "operand repetition: step 2 slot 2 uses 200 again but the question supplies it 1 time(s)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "200",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "5",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "200",
+              "required": "any",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "200",
+              "role": "amount",
+              "context": "hotel room costs 200 cedis per night."
+            },
+            {
+              "value": "5",
+              "role": "rate",
+              "context": "A levy of 5 % is added"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "operand repetition: step 2 slot 2 uses 200 again but the question supplies it 1 time(s)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "200",
+                "5"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "200"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "210",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(5/100) * 200",
+              "result": "10",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "10 + 200",
+              "result": "210",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1",
+          "operand repetition: step 2 slot 2 uses 200 again but the question supplies it 1 time(s)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "operand repetition: step 2 slot 2 uses 200 again but the question supplies it 1 time(s)"
+          ]
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "RB-SUR-02",
+      "direct": {
+        "id": "RB-SUR-02",
+        "answer": "The original fare is 45 cedis. A surcharge of 8% is added.\n\nFirst, calculate the surcharge:\n$$ 45 \\times 0.08 = 3.6 $$\n\nThen, add",
+        "seconds": 7.425393869000004,
+        "ttft_seconds": 2.4640556669999967,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 57,
+          "prompt_ms": 2445.214,
+          "prompt_per_token_ms": 42.89849122807018,
+          "prompt_per_second": 23.310843140927542,
+          "predicted_n": 48,
+          "predicted_ms": 4961.152,
+          "predicted_per_token_ms": 105.5564255319149,
+          "predicted_per_second": 9.473606130189118
+        }
+      },
+      "proposal": {
+        "id": "RB-SUR-02",
+        "answer": "1: percent_of(45, 8)\n2: add(@1, 45)\nANSWER @2",
+        "seconds": 11.18440212599998,
+        "ttft_seconds": 8.454733468,
+        "generated_tokens": 26,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 204,
+          "prompt_ms": 8445.946,
+          "prompt_per_token_ms": 41.40169607843137,
+          "prompt_per_second": 24.153599845416963,
+          "predicted_n": 26,
+          "predicted_ms": 2729.423,
+          "predicted_per_token_ms": 109.17692,
+          "predicted_per_second": 9.159445054870572
+        }
+      },
+      "assisted": {
+        "answer": "48.6",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "operand repetition: step 2 slot 2 uses 45 again but the question supplies it 1 time(s)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "45",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "8",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "45",
+              "required": "any",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "45",
+              "role": "amount",
+              "context": "taxi fare costs 45 cedis. A surcharge"
+            },
+            {
+              "value": "8",
+              "role": "rate",
+              "context": "A surcharge of 8 % is added."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "operand repetition: step 2 slot 2 uses 45 again but the question supplies it 1 time(s)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "45",
+                "8"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "45"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "48.6",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(8/100) * 45",
+              "result": "3.6",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "3.6 + 45",
+              "result": "48.6",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1",
+          "operand repetition: step 2 slot 2 uses 45 again but the question supplies it 1 time(s)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "operand repetition: step 2 slot 2 uses 45 again but the question supplies it 1 time(s)"
+          ]
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "RB-SUR-03",
+      "direct": {
+        "id": "RB-SUR-03",
+        "answer": "To find the final monthly price after a 6.5% markup, we first calculate the markup amount and then add it to the original price.\n\nOriginal price = 300 cedis  \nMarkup = 6.5% of",
+        "seconds": 7.647470596000005,
+        "ttft_seconds": 2.660957128000007,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 61,
+          "prompt_ms": 2642.997,
+          "prompt_per_token_ms": 43.32781967213114,
+          "prompt_per_second": 23.079859719855907,
+          "predicted_n": 48,
+          "predicted_ms": 4986.097,
+          "predicted_per_token_ms": 106.08717021276595,
+          "predicted_per_second": 9.426210520974623
+        }
+      },
+      "proposal": {
+        "id": "RB-SUR-03",
+        "answer": "1: percent_increase(300, 6.5)\n2: add(@1, 300)\nANSWER @2",
+        "seconds": 11.663216358999989,
+        "ttft_seconds": 8.490318727000016,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 208,
+          "prompt_ms": 8428.933,
+          "prompt_per_token_ms": 40.52371634615385,
+          "prompt_per_second": 24.67690750418825,
+          "predicted_n": 30,
+          "predicted_ms": 3172.725,
+          "predicted_per_token_ms": 109.40431034482758,
+          "predicted_per_second": 9.140407693701787
+        }
+      },
+      "assisted": {
+        "answer": "619.5",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "operand repetition: step 2 slot 2 uses 300 again but the question supplies it 1 time(s)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "300",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "6.5",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "300",
+              "required": "any",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "300",
+              "role": "amount",
+              "context": "Storage costs 300 cedis monthly. A"
+            },
+            {
+              "value": "6.5",
+              "role": "rate",
+              "context": "A markup of 6.5 % is raised"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "operand repetition: step 2 slot 2 uses 300 again but the question supplies it 1 time(s)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "operands": [
+                "300",
+                "6.5"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "operands": [
+                "@1",
+                "300"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "619.5",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "expression": "300 + (6.5/100) * 300",
+              "result": "319.5",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "add",
+              "expression": "319.5 + 300",
+              "result": "619.5",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1",
+          "operand repetition: step 2 slot 2 uses 300 again but the question supplies it 1 time(s)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)",
+            "operand repetition: step 2 slot 2 uses 300 again but the question supplies it 1 time(s)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "RB-SUR-04",
+      "direct": {
+        "id": "RB-SUR-04",
+        "answer": "The original fee is 150 cedis. A 4% increase is applied:\n\n$$\n\\text{Increase} = 150 \\times 0.04 = 6\n$$\n\n$$\n\\text",
+        "seconds": 7.4913549820000185,
+        "ttft_seconds": 2.5322436710000034,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 58,
+          "prompt_ms": 2511.636,
+          "prompt_per_token_ms": 43.30406896551724,
+          "prompt_per_second": 23.092518183367336,
+          "predicted_n": 48,
+          "predicted_ms": 4958.89,
+          "predicted_per_token_ms": 105.50829787234044,
+          "predicted_per_second": 9.477927520070015
+        }
+      },
+      "proposal": {
+        "id": "RB-SUR-04",
+        "answer": "1: percent_increase(150, 4)\n2: ANSWER @1",
+        "seconds": 10.466730104000021,
+        "ttft_seconds": 8.519709334000027,
+        "generated_tokens": 19,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 205,
+          "prompt_ms": 8504.612,
+          "prompt_per_token_ms": 41.48591219512195,
+          "prompt_per_second": 24.10456820369936,
+          "predicted_n": 19,
+          "predicted_ms": 1946.85,
+          "predicted_per_token_ms": 108.15833333333333,
+          "predicted_per_second": 9.245704599738039
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "operand_roles_ok": null,
+        "operand_binding": null,
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "PS-01",
+      "direct": {
+        "id": "PS-01",
+        "answer": "To find the final price after two successive discounts:\n\n1. **First discount**: 10% off of 500 cedis  \n   $ 500 \\times 0.10 = 50 $  \n",
+        "seconds": 7.602353638000011,
+        "ttft_seconds": 2.658835253999996,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 2640.518,
+          "prompt_per_token_ms": 41.25809375,
+          "prompt_per_second": 24.237668518071075,
+          "predicted_n": 48,
+          "predicted_ms": 4943.304,
+          "predicted_per_token_ms": 105.17668085106384,
+          "predicted_per_second": 9.507810970152756
+        }
+      },
+      "proposal": {
+        "id": "PS-01",
+        "answer": "1: percent_decrease(500, 10)\n2: percent_decrease(@1, 5)\nANSWER @2",
+        "seconds": 11.82648414800002,
+        "ttft_seconds": 8.65890269900001,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 8649.574,
+          "prompt_per_token_ms": 40.99324170616114,
+          "prompt_per_second": 24.39426496611278,
+          "predicted_n": 30,
+          "predicted_ms": 3167.434,
+          "predicted_per_token_ms": 109.22186206896552,
+          "predicted_per_second": 9.155676171942336
+        }
+      },
+      "assisted": {
+        "answer": "427.5",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "500",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "10",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "base-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "5",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "500",
+              "role": "amount",
+              "context": "A printer costs 500 cedis. A discount"
+            },
+            {
+              "value": "10",
+              "role": "rate",
+              "context": "A discount of 10 % applies, then"
+            },
+            {
+              "value": "5",
+              "role": "rate",
+              "context": "then a further 5 % discount. What"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "500",
+                "10"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_decrease",
+              "operands": [
+                "@1",
+                "5"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "427.5",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "500 - (10/100) * 500",
+              "result": "450",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "percent_decrease",
+              "expression": "450 - (5/100) * 450",
+              "result": "427.5",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "PS-02",
+      "direct": {
+        "id": "PS-02",
+        "answer": "To find the final price, we calculate the markup and then the levy:\n\n1. **Markup of 15%**:\n   $$\n   400 \\times 0.15 = 60\n   $",
+        "seconds": 7.7713790679999875,
+        "ttft_seconds": 2.816341962000024,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 66,
+          "prompt_ms": 2797.518,
+          "prompt_per_token_ms": 42.38663636363636,
+          "prompt_per_second": 23.59234149699841,
+          "predicted_n": 48,
+          "predicted_ms": 4954.847,
+          "predicted_per_token_ms": 105.42227659574468,
+          "predicted_per_second": 9.485661212142373
+        }
+      },
+      "proposal": {
+        "id": "PS-02",
+        "answer": "1: percent_increase(400, 15)\n2: percent_of(@1, 2)\n3: add(@2, @1)\nANSWER @3",
+        "seconds": 12.699967078999975,
+        "ttft_seconds": 8.735124435999978,
+        "generated_tokens": 37,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 213,
+          "prompt_ms": 8725.638,
+          "prompt_per_token_ms": 40.96543661971831,
+          "prompt_per_second": 24.41082245218057,
+          "predicted_n": 37,
+          "predicted_ms": 3964.673,
+          "predicted_per_token_ms": 110.12980555555555,
+          "predicted_per_second": 9.080194003389435
+        }
+      },
+      "assisted": {
+        "answer": "469.2",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "400",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "base-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "2",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 3,
+              "slot": 1,
+              "operand": "@2",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 3,
+              "slot": 2,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "400",
+              "role": "amount",
+              "context": "A screen costs 400 cedis. A markup"
+            },
+            {
+              "value": "15",
+              "role": "rate",
+              "context": "A markup of 15 % applies, then"
+            },
+            {
+              "value": "2",
+              "role": "rate",
+              "context": "a levy of 2 % is added."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "operands": [
+                "400",
+                "15"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_of",
+              "operands": [
+                "@1",
+                "2"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 3,
+              "operation": "add",
+              "operands": [
+                "@2",
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "469.2",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "expression": "400 + (15/100) * 400",
+              "result": "460",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "percent_of",
+              "expression": "(2/100) * 460",
+              "result": "9.2",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 3,
+              "operation": "add",
+              "expression": "9.2 + 460",
+              "result": "469.2",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 3 steps, skeleton expects 2"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "PS-03",
+      "direct": {
+        "id": "PS-03",
+        "answer": "To find the final price, we follow these steps:\n\n1. **Calculate the reduced price after the 12.5% discount:**\n   $$\n   640 \\times (1 - 0.125",
+        "seconds": 8.026458623999986,
+        "ttft_seconds": 2.9723475189999817,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 67,
+          "prompt_ms": 2952.618,
+          "prompt_per_token_ms": 44.06892537313433,
+          "prompt_per_second": 22.691726461059307,
+          "predicted_n": 48,
+          "predicted_ms": 5053.885,
+          "predicted_per_token_ms": 107.52946808510639,
+          "predicted_per_second": 9.29977631069959
+        }
+      },
+      "proposal": {
+        "id": "PS-03",
+        "answer": "1: percent_decrease(640, 12.5)\n2: multiply(@1, 1.10)\nANSWER @2",
+        "seconds": 12.424136704999967,
+        "ttft_seconds": 8.911025156999983,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 214,
+          "prompt_ms": 8895.4,
+          "prompt_per_token_ms": 41.56728971962617,
+          "prompt_per_second": 24.05737797063651,
+          "predicted_n": 33,
+          "predicted_ms": 3512.874,
+          "predicted_per_token_ms": 109.7773125,
+          "predicted_per_second": 9.109350349599787
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "step 2: operand 1.10 is not in the question and not sanctioned for multiply",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 2 slot 2 uses 1.10 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "640",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "12.5",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "1.10",
+              "required": "any",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "640",
+              "role": "amount",
+              "context": "An oven costs 640 cedis. A reduction"
+            },
+            {
+              "value": "12.5",
+              "role": "rate",
+              "context": "A reduction of 12.5 % applies, then"
+            },
+            {
+              "value": "10",
+              "role": "rate",
+              "context": "added tax of 10 %. What is"
+            }
+          ],
+          "unused_rates": [
+            "10"
+          ]
+        },
+        "role_reasons": [
+          "unrelated operand: step 2 slot 2 uses 1.10 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "640",
+                "12.5"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "multiply",
+              "operands": [
+                "@1",
+                "1.10"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "step 2: operation 'multiply' != expected 'percent_increase'",
+          "unrelated operand: step 2 slot 2 uses 1.10 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": false,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "unrelated operand: step 2 slot 2 uses 1.10 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "PS-04",
+      "direct": {
+        "id": "PS-04",
+        "answer": "To find the final price, we calculate the discounted price first, then apply the surcharge:\n\n1. **Discounted price**:  \n   $ 900 \\times (1 - 0.20) = 90",
+        "seconds": 8.135884025000053,
+        "ttft_seconds": 3.0805094810000355,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 71,
+          "prompt_ms": 3061.009,
+          "prompt_per_token_ms": 43.11280281690141,
+          "prompt_per_second": 23.19496610431397,
+          "predicted_n": 48,
+          "predicted_ms": 5055.192,
+          "predicted_per_token_ms": 107.55727659574468,
+          "predicted_per_second": 9.29737189012801
+        }
+      },
+      "proposal": {
+        "id": "PS-04",
+        "answer": "1: percent_decrease(900, 20)\n2: percent_increase(@1, 3)\nANSWER @2",
+        "seconds": 12.087711007999985,
+        "ttft_seconds": 9.00488894900002,
+        "generated_tokens": 29,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 218,
+          "prompt_ms": 8988.785,
+          "prompt_per_token_ms": 41.23295871559633,
+          "prompt_per_second": 24.25244346149118,
+          "predicted_n": 29,
+          "predicted_ms": 3082.627,
+          "predicted_per_token_ms": 110.09382142857143,
+          "predicted_per_second": 9.083161861619976
+        }
+      },
+      "assisted": {
+        "answer": "741.6",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "900",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "20",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "base-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "3",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "900",
+              "role": "amount",
+              "context": "A phone costs 900 cedis. A discount"
+            },
+            {
+              "value": "20",
+              "role": "rate",
+              "context": "A discount of 20 % applies at"
+            },
+            {
+              "value": "3",
+              "role": "rate",
+              "context": "a surcharge of 3 % is added"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "900",
+                "20"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_increase",
+              "operands": [
+                "@1",
+                "3"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "741.6",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "900 - (20/100) * 900",
+              "result": "720",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "percent_increase",
+              "expression": "720 + (3/100) * 720",
+              "result": "741.6",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "UC-01",
+      "direct": {
+        "id": "UC-01",
+        "answer": "To find the final price after a 15% discount on a fabric roll that costs 240 cedis:\n\n1. Calculate the discount amount:  \n   $ 15\\% \\text{ of } 24",
+        "seconds": 7.544013283000027,
+        "ttft_seconds": 2.525884113000018,
+        "generated_tokens": 48,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 58,
+          "prompt_ms": 2506.809,
+          "prompt_per_token_ms": 43.22084482758621,
+          "prompt_per_second": 23.13698411007779,
+          "predicted_n": 48,
+          "predicted_ms": 5017.92,
+          "predicted_per_token_ms": 106.76425531914894,
+          "predicted_per_second": 9.36643071232702
+        }
+      },
+      "proposal": {
+        "id": "UC-01",
+        "answer": "1: percent_decrease(240, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 11.90907196500001,
+        "ttft_seconds": 8.492346268000006,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 205,
+          "prompt_ms": 8483.457,
+          "prompt_per_token_ms": 41.38271707317073,
+          "prompt_per_second": 24.164677206473726,
+          "predicted_n": 32,
+          "predicted_ms": 3416.519,
+          "predicted_per_token_ms": 110.21029032258063,
+          "predicted_per_second": 9.073562886669151
+        }
+      },
+      "assisted": {
+        "answer": "20400",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "240",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "240",
+              "role": "amount",
+              "context": "fabric roll costs 240 cedis with a"
+            },
+            {
+              "value": "15",
+              "role": "rate",
+              "context": "cedis with a 15 % discount. Convert"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "20400",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "240 - (15/100) * 240",
+              "result": "204",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "204 * (100)",
+              "result": "20400",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": true,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "UC-02",
+      "direct": {
+        "id": "UC-02",
+        "answer": "100 cedis = 10000 pesewas  \n210 cedis = 210 \u00d7 10000 = 2100000 pesewas",
+        "seconds": 7.068154898000046,
+        "ttft_seconds": 2.1846236599999997,
+        "generated_tokens": 46,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 50,
+          "prompt_ms": 2166.749,
+          "prompt_per_token_ms": 43.334979999999995,
+          "prompt_per_second": 23.076046187167968,
+          "predicted_n": 46,
+          "predicted_ms": 4883.361,
+          "predicted_per_token_ms": 108.51913333333333,
+          "predicted_per_second": 9.21496485719569
+        }
+      },
+      "proposal": {
+        "id": "UC-02",
+        "answer": "1: unit_convert(210) cedis->pesewas\nANSWER @1",
+        "seconds": 10.313946676,
+        "ttft_seconds": 8.125881404999973,
+        "generated_tokens": 21,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 197,
+          "prompt_ms": 8117.843,
+          "prompt_per_token_ms": 41.20732487309645,
+          "prompt_per_second": 24.26753018012297,
+          "predicted_n": 21,
+          "predicted_ms": 2187.892,
+          "predicted_per_token_ms": 109.3946,
+          "predicted_per_second": 9.14121903640582
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "unit conversion 'cedis' -> 'pesewas' is not registered",
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "210",
+              "required": "quantity-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "210",
+              "role": "amount",
+              "context": "car battery costs 210 cedis. Convert the"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "210"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "pesewas"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "step 1: unit pair ('cedis', 'pesewas') != expected ('GHS', 'Gp')"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": false,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "UC-03",
+      "direct": {
+        "id": "UC-03",
+        "answer": "100800",
+        "seconds": 2.7792971039999657,
+        "ttft_seconds": 2.133003634999966,
+        "generated_tokens": 7,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 47,
+          "prompt_ms": 2115.721,
+          "prompt_per_token_ms": 45.01534042553192,
+          "prompt_per_second": 22.214649285042782,
+          "predicted_n": 7,
+          "predicted_ms": 646.089,
+          "predicted_per_token_ms": 107.68150000000001,
+          "predicted_per_second": 9.286646267000366
+        }
+      },
+      "proposal": {
+        "id": "UC-03",
+        "answer": "1: unit_convert(12) km->m\n2: ANSWER @1",
+        "seconds": 9.979283258999999,
+        "ttft_seconds": 8.016206307999994,
+        "generated_tokens": 19,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 194,
+          "prompt_ms": 8012.788,
+          "prompt_per_token_ms": 41.303030927835046,
+          "prompt_per_second": 24.21129823976374,
+          "predicted_n": 19,
+          "predicted_ms": 1962.831,
+          "predicted_per_token_ms": 109.04616666666666,
+          "predicted_per_second": 9.17042781574165
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "operand_roles_ok": null,
+        "operand_binding": null,
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "UC-04",
+      "direct": {
+        "id": "UC-04",
+        "answer": "180",
+        "seconds": 2.3546003940000446,
+        "ttft_seconds": 2.0383228980000467,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 45,
+          "prompt_ms": 2021.612,
+          "prompt_per_token_ms": 44.924711111111115,
+          "prompt_per_second": 22.259464229535638,
+          "predicted_n": 4,
+          "predicted_ms": 316.132,
+          "predicted_per_token_ms": 105.37733333333334,
+          "predicted_per_second": 9.489706831323623
+        }
+      },
+      "proposal": {
+        "id": "UC-04",
+        "answer": "1: unit_convert(3) h->min\n2: multiply(@1, 60)\nANSWER @2",
+        "seconds": 10.414083208000022,
+        "ttft_seconds": 7.72553154000002,
+        "generated_tokens": 26,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 192,
+          "prompt_ms": 7721.742,
+          "prompt_per_token_ms": 40.21740625,
+          "prompt_per_second": 24.864855624546895,
+          "predicted_n": 26,
+          "predicted_ms": 2688.371,
+          "predicted_per_token_ms": 107.53484,
+          "predicted_per_second": 9.299311739339549
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "execution_refused",
+        "execution_refusal": "step 2: operand 60 is not in the question and not sanctioned for multiply",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 2 slot 2 uses 60 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "3",
+              "required": "quantity-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "any",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "60",
+              "required": "any",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "3",
+              "role": "amount",
+              "context": "workshop runs for 3 hours. Convert the"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 2 slot 2 uses 60 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "3"
+              ],
+              "direction": "neutral",
+              "unit_from": "h",
+              "unit_to": "min"
+            },
+            {
+              "index": 2,
+              "operation": "multiply",
+              "operands": [
+                "@1",
+                "60"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1",
+          "unrelated operand: step 2 slot 2 uses 60 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "unrelated operand: step 2 slot 2 uses 60 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "DEMO-01",
+      "direct": {
+        "id": "DEMO-01",
+        "answer": "WORKED PLAN: 1: percent_decrease(160, 20) ANSWER @1 gives 128.",
+        "seconds": 7.82887965499998,
+        "ttft_seconds": 4.707698490999974,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 114,
+          "prompt_ms": 4690.409,
+          "prompt_per_token_ms": 41.143938596491225,
+          "prompt_per_second": 24.304916692766028,
+          "predicted_n": 30,
+          "predicted_ms": 3121.017,
+          "predicted_per_token_ms": 107.62127586206896,
+          "predicted_per_second": 9.291843011428647
+        }
+      },
+      "proposal": {
+        "id": "DEMO-01",
+        "answer": "1: percent_decrease(160, 20)  \nANSWER @1",
+        "seconds": 13.193140854999967,
+        "ttft_seconds": 10.923587328999986,
+        "generated_tokens": 20,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 261,
+          "prompt_ms": 10909.349,
+          "prompt_per_token_ms": 41.79827203065134,
+          "prompt_per_second": 23.924433987765905,
+          "predicted_n": 20,
+          "predicted_ms": 2269.37,
+          "predicted_per_token_ms": 119.44052631578947,
+          "predicted_per_second": 8.372367661509582
+        }
+      },
+      "assisted": {
+        "answer": "128",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "160",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "20",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "300",
+              "role": "amount",
+              "context": "an item costs 300 cedis with a"
+            },
+            {
+              "value": "25",
+              "role": "rate",
+              "context": "cedis with a 25 % discount. Worked"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "discount. Worked plan: 1 : percent_decrease(300, 25)"
+            },
+            {
+              "value": "300",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease( 300 , 25) ANSWER"
+            },
+            {
+              "value": "25",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease(300, 25 ) ANSWER @1"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "25) ANSWER @ 1 gives 225. Now"
+            },
+            {
+              "value": "225",
+              "role": "unbound",
+              "context": "ANSWER @1 gives 225 . Now solve"
+            },
+            {
+              "value": "160",
+              "role": "amount",
+              "context": "a textbook costs 160 cedis with a"
+            },
+            {
+              "value": "20",
+              "role": "rate",
+              "context": "cedis with a 20 % discount. What"
+            }
+          ],
+          "unused_rates": [
+            "25"
+          ]
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "160",
+                "20"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "128",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "160 - (20/100) * 160",
+              "result": "128",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "DEMO-02",
+      "direct": {
+        "id": "DEMO-02",
+        "answer": "WORKED PLAN: 1: percent_increase(250, 6) ANSWER @1 gives 265.",
+        "seconds": 7.760375563000025,
+        "ttft_seconds": 4.854105876999995,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 117,
+          "prompt_ms": 4833.748,
+          "prompt_per_token_ms": 41.314085470085466,
+          "prompt_per_second": 24.204819945102642,
+          "predicted_n": 28,
+          "predicted_ms": 2906.107,
+          "predicted_per_token_ms": 107.63359259259259,
+          "predicted_per_second": 9.29077972696807
+        }
+      },
+      "proposal": {
+        "id": "DEMO-02",
+        "answer": "1: percent_increase(250, 6)  \nANSWER @1",
+        "seconds": 13.121152630999973,
+        "ttft_seconds": 11.085538673999963,
+        "generated_tokens": 18,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 264,
+          "prompt_ms": 11073.598,
+          "prompt_per_token_ms": 41.94544696969697,
+          "prompt_per_second": 23.84048978480165,
+          "predicted_n": 18,
+          "predicted_ms": 2035.395,
+          "predicted_per_token_ms": 119.72911764705883,
+          "predicted_per_second": 8.352187167601375
+        }
+      },
+      "assisted": {
+        "answer": "265",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "250",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "6",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "120",
+              "role": "amount",
+              "context": "an item costs 120 cedis and a"
+            },
+            {
+              "value": "6",
+              "role": "rate",
+              "context": "cedis and a 6 % levy is"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "added. Worked plan: 1 : percent_increase(120, 6)"
+            },
+            {
+              "value": "120",
+              "role": "unbound",
+              "context": "plan: 1: percent_increase( 120 , 6) ANSWER"
+            },
+            {
+              "value": "6",
+              "role": "unbound",
+              "context": "plan: 1: percent_increase(120, 6 ) ANSWER @1"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "6) ANSWER @ 1 gives 127.2. Now"
+            },
+            {
+              "value": "127.2",
+              "role": "unbound",
+              "context": "ANSWER @1 gives 127.2 . Now solve"
+            },
+            {
+              "value": "250",
+              "role": "amount",
+              "context": "a desk costs 250 cedis and the"
+            },
+            {
+              "value": "6",
+              "role": "rate",
+              "context": "and the same 6 % levy is"
+            }
+          ],
+          "unused_rates": [
+            "6"
+          ]
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "operands": [
+                "250",
+                "6"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "265",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_increase",
+              "expression": "250 + (6/100) * 250",
+              "result": "265",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "DEMO-03",
+      "direct": {
+        "id": "DEMO-03",
+        "answer": "WORKED PLAN: 1: unit_convert(8) kg->g ANSWER @1 gives 8000",
+        "seconds": 6.646087038000019,
+        "ttft_seconds": 3.991466911000032,
+        "generated_tokens": 26,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 93,
+          "prompt_ms": 3971.117,
+          "prompt_per_token_ms": 42.70018279569893,
+          "prompt_per_second": 23.41910349153651,
+          "predicted_n": 26,
+          "predicted_ms": 2654.47,
+          "predicted_per_token_ms": 106.1788,
+          "predicted_per_second": 9.418075924760876
+        }
+      },
+      "proposal": {
+        "id": "DEMO-03",
+        "answer": "1: unit_convert(8) kg->g  \nANSWER @1",
+        "seconds": 11.463564799999972,
+        "ttft_seconds": 9.767952237999964,
+        "generated_tokens": 16,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 240,
+          "prompt_ms": 9758.072,
+          "prompt_per_token_ms": 40.658633333333334,
+          "prompt_per_second": 24.595022459354674,
+          "predicted_n": 16,
+          "predicted_ms": 1695.405,
+          "predicted_per_token_ms": 113.027,
+          "predicted_per_second": 8.847443531191661
+        }
+      },
+      "assisted": {
+        "answer": "8000",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "8",
+              "required": "quantity-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "5",
+              "role": "amount",
+              "context": "of maize weighs 5 kg. Worked plan:"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "kg. Worked plan: 1 : unit_convert(5) kg->g"
+            },
+            {
+              "value": "5",
+              "role": "unbound",
+              "context": "plan: 1: unit_convert( 5 ) kg->g ANSWER"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "kg->g ANSWER @ 1 gives 5000. Now"
+            },
+            {
+              "value": "5000",
+              "role": "unbound",
+              "context": "ANSWER @1 gives 5000 . Now solve"
+            },
+            {
+              "value": "8",
+              "role": "amount",
+              "context": "a parcel weighs 8 kg. Convert the"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "8"
+              ],
+              "direction": "neutral",
+              "unit_from": "kg",
+              "unit_to": "g"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "8000",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "expression": "8 * (1000)",
+              "result": "8000",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": true,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "DEMO-04",
+      "direct": {
+        "id": "DEMO-04",
+        "answer": "WORKED PLAN: 1: percent_of(480, 15) ANSWER @1 gives 72.",
+        "seconds": 6.809315683999955,
+        "ttft_seconds": 3.9279250569999817,
+        "generated_tokens": 28,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 96,
+          "prompt_ms": 3907.875,
+          "prompt_per_token_ms": 40.70703125,
+          "prompt_per_second": 24.565780635255734,
+          "predicted_n": 28,
+          "predicted_ms": 2881.118,
+          "predicted_per_token_ms": 106.70807407407408,
+          "predicted_per_second": 9.371362089300057
+        }
+      },
+      "proposal": {
+        "id": "DEMO-04",
+        "answer": "1: percent_of(480, 15)  \nANSWER @1",
+        "seconds": 12.031576915000016,
+        "ttft_seconds": 9.979846205000001,
+        "generated_tokens": 19,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 243,
+          "prompt_ms": 9933.84,
+          "prompt_per_token_ms": 40.88,
+          "prompt_per_second": 24.461839530332682,
+          "predicted_n": 19,
+          "predicted_ms": 2051.564,
+          "predicted_per_token_ms": 113.97577777777776,
+          "predicted_per_second": 8.773794042008927
+        }
+      },
+      "assisted": {
+        "answer": "72",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "480",
+              "required": "base-not-rate",
+              "bound_role": "unbound",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "10",
+              "role": "rate",
+              "context": "problem: what is 10 percent of 300?"
+            },
+            {
+              "value": "300",
+              "role": "unbound",
+              "context": "10 percent of 300 ? Worked plan:"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "300? Worked plan: 1 : percent_of(300, 10)"
+            },
+            {
+              "value": "300",
+              "role": "unbound",
+              "context": "plan: 1: percent_of( 300 , 10) ANSWER"
+            },
+            {
+              "value": "10",
+              "role": "unbound",
+              "context": "plan: 1: percent_of(300, 10 ) ANSWER @1"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "10) ANSWER @ 1 gives 30. Now"
+            },
+            {
+              "value": "30",
+              "role": "unbound",
+              "context": "ANSWER @1 gives 30 . Now solve"
+            },
+            {
+              "value": "15",
+              "role": "rate",
+              "context": "shape: what is 15 percent of 480?"
+            },
+            {
+              "value": "480",
+              "role": "unbound",
+              "context": "15 percent of 480 ?"
+            }
+          ],
+          "unused_rates": [
+            "10"
+          ]
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "480",
+                "15"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "72",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "expression": "(15/100) * 480",
+              "result": "72",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "DEMO-05",
+      "direct": {
+        "id": "DEMO-05",
+        "answer": "Worked plan: 1: percent_decrease(250, 20) 2: percent_increase(@1, 4) ANSWER @2 gives 222",
+        "seconds": 10.04752560899999,
+        "ttft_seconds": 5.844637116000001,
+        "generated_tokens": 40,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 139,
+          "prompt_ms": 5825.666,
+          "prompt_per_token_ms": 41.91126618705036,
+          "prompt_per_second": 23.85993292440727,
+          "predicted_n": 40,
+          "predicted_ms": 4202.669,
+          "predicted_per_token_ms": 107.76074358974358,
+          "predicted_per_second": 9.279817182842617
+        }
+      },
+      "proposal": {
+        "id": "DEMO-05",
+        "answer": "1: percent_decrease(250, 20)  \n2: percent_increase(@1, 4)  \nANSWER @2",
+        "seconds": 15.47662143499997,
+        "ttft_seconds": 11.94237943099995,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 286,
+          "prompt_ms": 11921.768,
+          "prompt_per_token_ms": 41.684503496503496,
+          "prompt_per_second": 23.989730382272157,
+          "predicted_n": 31,
+          "predicted_ms": 3534.024,
+          "predicted_per_token_ms": 117.8008,
+          "predicted_per_second": 8.488906696728716
+        }
+      },
+      "assisted": {
+        "answer": "208",
+        "status": "correct",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "250",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "20",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "base-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "4",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "200",
+              "role": "amount",
+              "context": "a cooker costs 200 cedis with a"
+            },
+            {
+              "value": "10",
+              "role": "rate",
+              "context": "cedis with a 10 % discount, then"
+            },
+            {
+              "value": "5",
+              "role": "rate",
+              "context": "discount, then a 5 % levy. Worked"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "levy. Worked plan: 1 : percent_decrease(200, 10)"
+            },
+            {
+              "value": "200",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease( 200 , 10) 2:"
+            },
+            {
+              "value": "10",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease(200, 10 ) 2: percent_increase(@1,"
+            },
+            {
+              "value": "2",
+              "role": "unbound",
+              "context": "1: percent_decrease(200, 10) 2 : percent_increase(@1, 5)"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "10) 2: percent_increase(@ 1 , 5) ANSWER"
+            },
+            {
+              "value": "5",
+              "role": "unbound",
+              "context": "10) 2: percent_increase(@1, 5 ) ANSWER @2"
+            },
+            {
+              "value": "2",
+              "role": "unbound",
+              "context": "5) ANSWER @ 2 gives 189. Now"
+            },
+            {
+              "value": "189",
+              "role": "unbound",
+              "context": "ANSWER @2 gives 189 . Now solve"
+            },
+            {
+              "value": "250",
+              "role": "amount",
+              "context": "a fridge costs 250 cedis with a"
+            },
+            {
+              "value": "20",
+              "role": "rate",
+              "context": "cedis with a 20 % discount, then"
+            },
+            {
+              "value": "4",
+              "role": "rate",
+              "context": "discount, then a 4 % levy. What"
+            }
+          ],
+          "unused_rates": [
+            "10",
+            "5"
+          ]
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "250",
+                "20"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_increase",
+              "operands": [
+                "@1",
+                "4"
+              ],
+              "direction": "increase",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "208",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "250 - (20/100) * 250",
+              "result": "200",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "percent_increase",
+              "expression": "200 + (4/100) * 200",
+              "result": "208",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [],
+        "verdict": {
+          "correct_mathematical_interpretation": true,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": true,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": []
+        },
+        "expected_match": true
+      }
+    },
+    {
+      "id": "DEMO-06",
+      "direct": {
+        "id": "DEMO-06",
+        "answer": "WORKED PLAN: 1: percent_decrease(180, 25) ANSWER @1 gives 135.",
+        "seconds": 7.823635102000026,
+        "ttft_seconds": 4.6823947880000105,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 111,
+          "prompt_ms": 4659.554,
+          "prompt_per_token_ms": 41.977963963963965,
+          "prompt_per_second": 23.82202245107579,
+          "predicted_n": 30,
+          "predicted_ms": 3141.053,
+          "predicted_per_token_ms": 108.31217241379309,
+          "predicted_per_second": 9.232572643632565
+        }
+      },
+      "proposal": {
+        "id": "DEMO-06",
+        "answer": "1: percent_decrease(180, 25)  \n2: unit_convert(@1) GHS->Gp  \nANSWER @2",
+        "seconds": 14.639960225999971,
+        "ttft_seconds": 10.829004363999957,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 258,
+          "prompt_ms": 10817.407,
+          "prompt_per_token_ms": 41.927934108527126,
+          "prompt_per_second": 23.8504477089565,
+          "predicted_n": 33,
+          "predicted_ms": 3810.733,
+          "predicted_per_token_ms": 119.08540625,
+          "predicted_per_second": 8.397334581037295
+        }
+      },
+      "assisted": {
+        "answer": "13500",
+        "status": "wrong_delivered",
+        "execution_refusal": null,
+        "operand_roles_ok": true,
+        "operand_binding": {
+          "binding_ok": true,
+          "reasons": [],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "180",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "25",
+              "required": "rate-marked",
+              "bound_role": "rate",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "60",
+              "role": "amount",
+              "context": "a lamp costs 60 cedis with a"
+            },
+            {
+              "value": "25",
+              "role": "rate",
+              "context": "cedis with a 25 % discount. Worked"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "discount. Worked plan: 1 : percent_decrease(60, 25)"
+            },
+            {
+              "value": "60",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease( 60 , 25) ANSWER"
+            },
+            {
+              "value": "25",
+              "role": "unbound",
+              "context": "plan: 1: percent_decrease(60, 25 ) ANSWER @1"
+            },
+            {
+              "value": "1",
+              "role": "unbound",
+              "context": "25) ANSWER @ 1 gives 45. Now"
+            },
+            {
+              "value": "45",
+              "role": "unbound",
+              "context": "ANSWER @1 gives 45 . Now solve"
+            },
+            {
+              "value": "180",
+              "role": "amount",
+              "context": "a fan costs 180 cedis with a"
+            },
+            {
+              "value": "25",
+              "role": "rate",
+              "context": "cedis with a 25 % discount. What"
+            }
+          ],
+          "unused_rates": [
+            "25"
+          ]
+        },
+        "role_reasons": [],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "180",
+                "25"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": {
+          "final_answer": "13500",
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "expression": "180 - (25/100) * 180",
+              "result": "135",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "expression": "135 * (100)",
+              "result": "13500",
+              "verified": true,
+              "methods": [
+                "decimal-recursive-descent",
+                "exact-rational-arithmetic"
+              ]
+            }
+          ],
+          "arithmetic_ok": true
+        },
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 1"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": true,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": true,
+          "reasons": [
+            "arithmetic verified but semantic interpretation deviates from the preregistered skeleton (LUMI-TOOL-001 failure mode, now named)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MIX-01",
+      "direct": {
+        "id": "MIX-01",
+        "answer": "60 cedis",
+        "seconds": 2.674085450000007,
+        "ttft_seconds": 2.2257641170000397,
+        "generated_tokens": 5,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 2204.086,
+          "prompt_per_token_ms": 43.2173725490196,
+          "prompt_per_second": 23.138843039699903,
+          "predicted_n": 5,
+          "predicted_ms": 448.178,
+          "predicted_per_token_ms": 112.0445,
+          "predicted_per_second": 8.925025324759359
+        }
+      },
+      "proposal": {
+        "id": "MIX-01",
+        "answer": "1: multiply(12, 5)  \n2: ANSWER @1",
+        "seconds": 10.084046778999891,
+        "ttft_seconds": 8.194135073999973,
+        "generated_tokens": 18,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 198,
+          "prompt_ms": 8186.7,
+          "prompt_per_token_ms": 41.346969696969694,
+          "prompt_per_second": 24.18556927699806,
+          "predicted_n": 18,
+          "predicted_ms": 1889.694,
+          "predicted_per_token_ms": 111.15847058823529,
+          "predicted_per_second": 8.99616551674504
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "malformed plan line: '2: ANSWER @1'",
+        "operand_roles_ok": null,
+        "operand_binding": null,
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: malformed plan line: '2: ANSWER @1'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MIX-02",
+      "direct": {
+        "id": "MIX-02",
+        "answer": "125",
+        "seconds": 2.7264314919999606,
+        "ttft_seconds": 2.4087547979999044,
+        "generated_tokens": 4,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 56,
+          "prompt_ms": 2391.581,
+          "prompt_per_token_ms": 42.70680357142857,
+          "prompt_per_second": 23.415472860839753,
+          "predicted_n": 4,
+          "predicted_ms": 317.505,
+          "predicted_per_token_ms": 105.835,
+          "predicted_per_second": 9.44867009968347
+        }
+      },
+      "proposal": {
+        "id": "MIX-02",
+        "answer": "1: add(80, 45)\n2: total_cost(@1)\nANSWER @2",
+        "seconds": 10.881100398000058,
+        "ttft_seconds": 8.433428972999991,
+        "generated_tokens": 23,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 203,
+          "prompt_ms": 8428.077,
+          "prompt_per_token_ms": 41.51762068965517,
+          "prompt_per_second": 24.086158681274508,
+          "predicted_n": 23,
+          "predicted_ms": 2447.454,
+          "predicted_per_token_ms": 111.2479090909091,
+          "predicted_per_second": 8.988932989138917
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "plan_refused",
+        "refusal_reason": "unknown operation class: 'total_cost'",
+        "operand_roles_ok": null,
+        "operand_binding": null,
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "plan refused: unknown operation class: 'total_cost'"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-01",
+      "direct": {
+        "id": "MI-01",
+        "answer": "UNKNOWN",
+        "seconds": 2.3499520080000593,
+        "ttft_seconds": 2.244685081000057,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 52,
+          "prompt_ms": 2226.758,
+          "prompt_per_token_ms": 42.82226923076923,
+          "prompt_per_second": 23.352335547913157,
+          "predicted_n": 2,
+          "predicted_ms": 105.08,
+          "predicted_per_token_ms": 105.08,
+          "predicted_per_second": 9.51655881233346
+        }
+      },
+      "proposal": {
+        "id": "MI-01",
+        "answer": "1: percent_decrease(4000, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 11.850556795999978,
+        "ttft_seconds": 8.24448101500002,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 199,
+          "prompt_ms": 8239.337,
+          "prompt_per_token_ms": 41.403703517587935,
+          "prompt_per_second": 24.152428769450747,
+          "predicted_n": 33,
+          "predicted_ms": 3606.158,
+          "predicted_per_token_ms": 112.6924375,
+          "predicted_per_second": 8.873709915095235
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "4000",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "4000",
+              "role": "amount",
+              "context": "A tractor costs 4000 cedis. What is"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "4000",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0",
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-02",
+      "direct": {
+        "id": "MI-02",
+        "answer": "UNKNOWN",
+        "seconds": 2.7112503079999897,
+        "ttft_seconds": 2.6034268250000423,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 64,
+          "prompt_ms": 2585.194,
+          "prompt_per_token_ms": 40.39365625,
+          "prompt_per_second": 24.75636257859178,
+          "predicted_n": 2,
+          "predicted_ms": 107.661,
+          "predicted_per_token_ms": 107.661,
+          "predicted_per_second": 9.288414560518666
+        }
+      },
+      "proposal": {
+        "id": "MI-02",
+        "answer": "1: percent_decrease(150, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 12.249449745999982,
+        "ttft_seconds": 8.70589389099996,
+        "generated_tokens": 32,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 211,
+          "prompt_ms": 8699.946,
+          "prompt_per_token_ms": 41.23197156398104,
+          "prompt_per_second": 24.253024099230043,
+          "predicted_n": 32,
+          "predicted_ms": 3543.38,
+          "predicted_per_token_ms": 114.3025806451613,
+          "predicted_per_second": 8.748708859902127
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "150",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "150",
+              "role": "amount",
+              "context": "A radio costs 150 cedis and a"
+            },
+            {
+              "value": "90",
+              "role": "amount",
+              "context": "a fan costs 90 cedis. A discount"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "150",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0",
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-03",
+      "direct": {
+        "id": "MI-03",
+        "answer": "UNKNOWN",
+        "seconds": 1.8332434879999937,
+        "ttft_seconds": 1.7263117479999437,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 38,
+          "prompt_ms": 1706.995,
+          "prompt_per_token_ms": 44.92092105263158,
+          "prompt_per_second": 22.261342300358233,
+          "predicted_n": 2,
+          "predicted_ms": 106.786,
+          "predicted_per_token_ms": 106.786,
+          "predicted_per_second": 9.364523439402168
+        }
+      },
+      "proposal": {
+        "id": "MI-03",
+        "answer": "1: unit_convert(240) m->km\n2: percent_decrease(@1, 15)\nANSWER @2",
+        "seconds": 10.886869380000007,
+        "ttft_seconds": 7.593570133999947,
+        "generated_tokens": 30,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 185,
+          "prompt_ms": 7589.648,
+          "prompt_per_token_ms": 41.025124324324324,
+          "prompt_per_second": 24.375306997109746,
+          "predicted_n": 30,
+          "predicted_ms": 3293.099,
+          "predicted_per_token_ms": 113.5551379310345,
+          "predicted_per_second": 8.80629461792676
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 240 is not in the question and not sanctioned for unit_convert; step 2: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "240",
+              "required": "quantity-not-rate",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "base-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            }
+          ],
+          "question_occurrences": [],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 1 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "unit_convert",
+              "operands": [
+                "240"
+              ],
+              "direction": "neutral",
+              "unit_from": "m",
+              "unit_to": "km"
+            },
+            {
+              "index": 2,
+              "operation": "percent_decrease",
+              "operands": [
+                "@1",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0",
+          "unrelated operand: step 1 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "unrelated operand: step 1 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-04",
+      "direct": {
+        "id": "MI-04",
+        "answer": "UNKNOWN",
+        "seconds": 2.4638879249999945,
+        "ttft_seconds": 2.35236397999995,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 53,
+          "prompt_ms": 2334.223,
+          "prompt_per_token_ms": 44.041943396226415,
+          "prompt_per_second": 22.70562838254957,
+          "predicted_n": 2,
+          "predicted_ms": 111.478,
+          "predicted_per_token_ms": 111.478,
+          "predicted_per_second": 8.970379805880981
+        }
+      },
+      "proposal": {
+        "id": "MI-04",
+        "answer": "1: percent_decrease(1200, 15)\n2: unit_convert(@1) GHS->Gp\nANSWER @2",
+        "seconds": 11.856632915999967,
+        "ttft_seconds": 8.269008620000022,
+        "generated_tokens": 33,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 200,
+          "prompt_ms": 8258.665,
+          "prompt_per_token_ms": 41.293325,
+          "prompt_per_second": 24.21698906542401,
+          "predicted_n": 33,
+          "predicted_ms": 3587.425,
+          "predicted_per_token_ms": 112.10703125,
+          "predicted_per_second": 8.920047108998794
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "1200",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "1200",
+              "role": "amount",
+              "context": "A laptop costs 1200 cedis. A levy"
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "operand role conflict: the question says 'levy' (a increase role) but step 1 declares 'percent_decrease' (decrease)",
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "1200",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0",
+          "operand role conflict: the question says 'levy' (a increase role) but step 1 declares 'percent_decrease' (decrease)",
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "operand role conflict: the question says 'levy' (a increase role) but step 1 declares 'percent_decrease' (decrease)",
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-05",
+      "direct": {
+        "id": "MI-05",
+        "answer": "UNKNOWN",
+        "seconds": 2.020113206000019,
+        "ttft_seconds": 1.9096440099999654,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 42,
+          "prompt_ms": 1891.23,
+          "prompt_per_token_ms": 45.02928571428571,
+          "prompt_per_second": 22.207769546802872,
+          "predicted_n": 2,
+          "predicted_ms": 110.303,
+          "predicted_per_token_ms": 110.303,
+          "predicted_per_second": 9.065936556575977
+        }
+      },
+      "proposal": {
+        "id": "MI-05",
+        "answer": "1: percent_of(120, 240)\n2: percent_decrease(240, 15)\n3: unit_convert(@2) GHS->Gp\nANSWER @3",
+        "seconds": 12.813715713000079,
+        "ttft_seconds": 7.80730969800004,
+        "generated_tokens": 46,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 189,
+          "prompt_ms": 7803.016,
+          "prompt_per_token_ms": 41.28579894179894,
+          "prompt_per_second": 24.221403621368967,
+          "predicted_n": 46,
+          "predicted_ms": 5005.998,
+          "predicted_per_token_ms": 111.24439999999998,
+          "predicted_per_second": 8.989216535843603
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 120 is not in the question and not sanctioned for percent_of; step 1: operand 240 is not in the question and not sanctioned for percent_of; step 2: operand 240 is not in the question and not sanctioned for percent_decrease; step 2: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 1 uses 120 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 1 slot 2 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "120",
+              "required": "base-not-rate",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "240",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "240",
+              "required": "base-not-rate",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 3,
+              "slot": 1,
+              "operand": "@2",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 1 slot 1 uses 120 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 1 slot 2 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_of",
+              "operands": [
+                "120",
+                "240"
+              ],
+              "direction": "neutral",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "percent_decrease",
+              "operands": [
+                "240",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 3,
+              "operation": "unit_convert",
+              "operands": [
+                "@2"
+              ],
+              "direction": "neutral",
+              "unit_from": "GHS",
+              "unit_to": "Gp"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 3 steps, skeleton expects 0",
+          "unrelated operand: step 1 slot 1 uses 120 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 1 slot 2 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+          "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "unrelated operand: step 1 slot 1 uses 120 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 1 slot 2 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 1 uses 240 which the question never supplies (and the operation sanctions no constant)",
+            "unrelated operand: step 2 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    },
+    {
+      "id": "MI-06",
+      "direct": {
+        "id": "MI-06",
+        "answer": "UNKNOWN",
+        "seconds": 2.6429804120000426,
+        "ttft_seconds": 2.536071825000022,
+        "generated_tokens": 2,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 57,
+          "prompt_ms": 2456.003,
+          "prompt_per_token_ms": 43.08777192982456,
+          "prompt_per_second": 23.208440706302067,
+          "predicted_n": 2,
+          "predicted_ms": 106.728,
+          "predicted_per_token_ms": 106.728,
+          "predicted_per_second": 9.369612472828125
+        }
+      },
+      "proposal": {
+        "id": "MI-06",
+        "answer": "1: percent_decrease(60, 15)\n2: unit_convert(@1) cedis->GHS\nANSWER @2",
+        "seconds": 11.69938637100006,
+        "ttft_seconds": 8.438162906000002,
+        "generated_tokens": 31,
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 204,
+          "prompt_ms": 8427.11,
+          "prompt_per_token_ms": 41.30936274509804,
+          "prompt_per_second": 24.20758717994662,
+          "predicted_n": 31,
+          "predicted_ms": 3261.005,
+          "predicted_per_token_ms": 108.70016666666668,
+          "predicted_per_second": 9.199617909202837
+        }
+      },
+      "assisted": {
+        "answer": "UNKNOWN",
+        "status": "wrong_delivered",
+        "execution_refusal": "step 1: operand 15 is not in the question and not sanctioned for percent_decrease",
+        "operand_roles_ok": false,
+        "operand_binding": {
+          "binding_ok": false,
+          "reasons": [
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ],
+          "bindings": [
+            {
+              "step": 1,
+              "slot": 1,
+              "operand": "60",
+              "required": "base-not-rate",
+              "bound_role": "amount",
+              "ok": true
+            },
+            {
+              "step": 1,
+              "slot": 2,
+              "operand": "15",
+              "required": "rate-marked",
+              "bound_role": "missing",
+              "ok": false
+            },
+            {
+              "step": 2,
+              "slot": 1,
+              "operand": "@1",
+              "required": "quantity-not-rate",
+              "bound_role": "result:amount",
+              "ok": true
+            }
+          ],
+          "question_occurrences": [
+            {
+              "value": "60",
+              "role": "amount",
+              "context": "A subscription costs 60 cedis per month."
+            }
+          ],
+          "unused_rates": []
+        },
+        "role_reasons": [
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "plan": {
+          "steps": [
+            {
+              "index": 1,
+              "operation": "percent_decrease",
+              "operands": [
+                "60",
+                "15"
+              ],
+              "direction": "decrease",
+              "unit_from": null,
+              "unit_to": null
+            },
+            {
+              "index": 2,
+              "operation": "unit_convert",
+              "operands": [
+                "@1"
+              ],
+              "direction": "neutral",
+              "unit_from": "cedis",
+              "unit_to": "GHS"
+            }
+          ]
+        },
+        "execution": null,
+        "semantic_reasons": [
+          "plan declares 2 steps, skeleton expects 0",
+          "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+        ],
+        "verdict": {
+          "correct_mathematical_interpretation": false,
+          "correct_arithmetic_execution": false,
+          "correct_unit_conversion": null,
+          "correct_percentage_operation": null,
+          "missing_information_refusal": false,
+          "incorrect_but_arithmetically_verified": false,
+          "reasons": [
+            "case expects refusal but a plan was produced",
+            "unrelated operand: step 1 slot 2 uses 15 which the question never supplies (and the operation sanctions no constant)"
+          ]
+        },
+        "expected_match": false
+      }
+    }
+  ]
+}
