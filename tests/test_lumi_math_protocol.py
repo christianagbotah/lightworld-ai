@@ -28,8 +28,28 @@ import pytest
 SUITE = Path(__file__).resolve().parents[1] / "research" / "lumi_math" / "v1"
 sys.path.insert(0, str(SUITE))
 
-from bridge import execute  # noqa: E402
-from run import summarize  # noqa: E402
+# Load the suite modules under UNIQUE names: several suites ship a
+# ``bridge.py``/``run.py`` and plain imports would collide in
+# ``sys.modules`` across test files (the D014 full-suite run caught the
+# v1/v2 collision); importlib keeps each suite isolated. The v1 run.py
+# internally imports ``bridge`` — that cache entry is purged after the
+# load so later suites stay unaffected.
+import importlib.util  # noqa: E402
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_v1_bridge = _load("lumi_math_v1_bridge", SUITE / "bridge.py")
+_v1_run = _load("lumi_math_v1_run", SUITE / "run.py")
+sys.modules.pop("bridge", None)  # purge run.py's internal cache entry
+execute = _v1_bridge.execute
+summarize = _v1_run.summarize
+spec_from_case = _v1_bridge.spec_from_case
 
 from lightworld_ai.routing.math_planning import (  # noqa: E402
     execute_plan,
@@ -122,8 +142,6 @@ class TestFrozenCaseSet:
 
 
 def _spec_of(case: dict):
-    from bridge import spec_from_case
-
     return spec_from_case(case)
 
 

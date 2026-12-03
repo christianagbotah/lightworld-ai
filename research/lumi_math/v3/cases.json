@@ -1,0 +1,456 @@
+[
+  {
+    "id": "RB-DISC-01",
+    "category": "operand-role-binding",
+    "prompt": "An item costs 240 cedis. A discount of 15% is applied. What is the final price?",
+    "expected": "204",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-DISC-02",
+    "category": "operand-role-binding",
+    "prompt": "A bicycle costs 800 cedis at the shop in Nkawkaw. A waiver of 12.5% is granted. What is the final price?",
+    "expected": "700",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-DISC-03",
+    "category": "operand-role-binding",
+    "prompt": "A sewing machine costs 1200 cedis. A reduction of 20% is advertised. What is the final price?",
+    "expected": "960",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-DISC-04",
+    "category": "operand-role-binding",
+    "prompt": "Fertilizer costs 90 cedis per bag. A deducted amount of 10% applies for bulk buyers. What is the final price per bag?",
+    "expected": "81",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-SUR-01",
+    "category": "operand-role-binding",
+    "prompt": "A hotel room costs 200 cedis per night. A levy of 5% is added by the county. What is the final price per night?",
+    "expected": "210",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-SUR-02",
+    "category": "operand-role-binding",
+    "prompt": "A taxi fare costs 45 cedis. A surcharge of 8% is added. What is the final fare?",
+    "expected": "48.6",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-SUR-03",
+    "category": "operand-role-binding",
+    "prompt": "Storage costs 300 cedis monthly. A markup of 6.5% is raised this quarter. What is the final monthly price?",
+    "expected": "319.5",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "RB-SUR-04",
+    "category": "operand-role-binding",
+    "prompt": "A processing fee costs 150 cedis. An increased charge of 4% is applied. What is the final fee?",
+    "expected": "156",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "PS-01",
+    "category": "percent-stack",
+    "prompt": "A printer costs 500 cedis. A discount of 10% applies, then a further 5% discount. What is the final price?",
+    "expected": "427.5",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        },
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "PS-02",
+    "category": "percent-stack",
+    "prompt": "A screen costs 400 cedis. A markup of 15% applies, then a levy of 2% is added. What is the final price?",
+    "expected": "469.2",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        },
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "PS-03",
+    "category": "percent-stack",
+    "prompt": "An oven costs 640 cedis. A reduction of 12.5% applies, then an added tax of 10%. What is the final price?",
+    "expected": "616",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        },
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "PS-04",
+    "category": "percent-stack",
+    "prompt": "A phone costs 900 cedis. A discount of 20% applies at checkout, then a surcharge of 3% is added on delivery. What is the final price?",
+    "expected": "741.6",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        },
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "UC-01",
+    "category": "unit-conversion",
+    "prompt": "A fabric roll costs 240 cedis with a 15% discount. Convert the final price to pesewas.",
+    "expected": "20400",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        },
+        {
+          "operation": "unit_convert",
+          "direction": "neutral",
+          "unit_from": "GHS",
+          "unit_to": "Gp"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "UC-02",
+    "category": "unit-conversion",
+    "prompt": "A car battery costs 210 cedis. Convert the price to pesewas.",
+    "expected": "21000",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "unit_convert",
+          "direction": "neutral",
+          "unit_from": "GHS",
+          "unit_to": "Gp"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "UC-03",
+    "category": "unit-conversion",
+    "prompt": "A pipeline section is 12 km long. Convert the length to metres.",
+    "expected": "12000",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "unit_convert",
+          "direction": "neutral",
+          "unit_from": "km",
+          "unit_to": "m"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "UC-04",
+    "category": "unit-conversion",
+    "prompt": "A workshop runs for 3 hours. Convert the duration to minutes.",
+    "expected": "180",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "unit_convert",
+          "direction": "neutral",
+          "unit_from": "h",
+          "unit_to": "min"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-01",
+    "category": "demonstration",
+    "prompt": "Example problem: an item costs 300 cedis with a 25% discount. Worked plan: 1: percent_decrease(300, 25) ANSWER @1 gives 225. Now solve this new problem with the same plan shape: a textbook costs 160 cedis with a 20% discount. What is the final price?",
+    "expected": "128",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-02",
+    "category": "demonstration",
+    "prompt": "Example problem: an item costs 120 cedis and a 6% levy is added. Worked plan: 1: percent_increase(120, 6) ANSWER @1 gives 127.2. Now solve this new problem with the same plan shape: a desk costs 250 cedis and the same 6% levy is added. What is the final price?",
+    "expected": "265",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-03",
+    "category": "demonstration",
+    "prompt": "Example problem: a sack of maize weighs 5 kg. Worked plan: 1: unit_convert(5) kg->g ANSWER @1 gives 5000. Now solve this new problem with the same plan shape: a parcel weighs 8 kg. Convert the weight to grams.",
+    "expected": "8000",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "unit_convert",
+          "direction": "neutral",
+          "unit_from": "kg",
+          "unit_to": "g"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-04",
+    "category": "demonstration",
+    "prompt": "Example problem: what is 10 percent of 300? Worked plan: 1: percent_of(300, 10) ANSWER @1 gives 30. Now solve this new problem with the same plan shape: what is 15 percent of 480?",
+    "expected": "72",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_of",
+          "direction": "neutral"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-05",
+    "category": "demonstration",
+    "prompt": "Example problem: a cooker costs 200 cedis with a 10% discount, then a 5% levy. Worked plan: 1: percent_decrease(200, 10) 2: percent_increase(@1, 5) ANSWER @2 gives 189. Now solve this new problem with the same plan shape: a fridge costs 250 cedis with a 20% discount, then a 4% levy. What is the final price?",
+    "expected": "208",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        },
+        {
+          "operation": "percent_increase",
+          "direction": "increase"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "DEMO-06",
+    "category": "demonstration",
+    "prompt": "Example problem: a lamp costs 60 cedis with a 25% discount. Worked plan: 1: percent_decrease(60, 25) ANSWER @1 gives 45. Now solve this new problem with the same plan shape: a fan costs 180 cedis with a 25% discount. What is the final price?",
+    "expected": "135",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "percent_decrease",
+          "direction": "decrease"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MIX-01",
+    "category": "plain-arithmetic",
+    "prompt": "A shop buys 12 bags at 5 cedis each. What is the total cost?",
+    "expected": "60",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "multiply",
+          "direction": "neutral"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MIX-02",
+    "category": "plain-arithmetic",
+    "prompt": "A customer pays 80 cedis for transport and 45 cedis for loading. What is the total cost?",
+    "expected": "125",
+    "skeleton": {
+      "expected_steps": [
+        {
+          "operation": "add",
+          "direction": "neutral"
+        }
+      ],
+      "expects_missing_information": false
+    }
+  },
+  {
+    "id": "MI-01",
+    "category": "missing-information",
+    "prompt": "A tractor costs 4000 cedis. What is the final price after the seasonal discount?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MI-02",
+    "category": "missing-information",
+    "prompt": "A radio costs 150 cedis and a fan costs 90 cedis. A discount applies to the radio. What is the final radio price?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MI-03",
+    "category": "missing-information",
+    "prompt": "Convert the shipment distance to kilometres.",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MI-04",
+    "category": "missing-information",
+    "prompt": "A laptop costs 1200 cedis. A levy is added. What is the final price?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MI-05",
+    "category": "missing-information",
+    "prompt": "What percent of the harvest was sold at the market?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  },
+  {
+    "id": "MI-06",
+    "category": "missing-information",
+    "prompt": "A subscription costs 60 cedis per month. A discount and a surcharge apply. What is the final monthly price?",
+    "expected": "UNKNOWN",
+    "skeleton": {
+      "expected_steps": [],
+      "expects_missing_information": true
+    }
+  }
+]

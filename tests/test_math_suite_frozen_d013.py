@@ -69,7 +69,18 @@ def test_thirty_new_cases_cover_the_directive_categories() -> None:
 # Operand-role verifier regressions (offline, no model needed)
 # ----------------------------------------------------------------------
 
-from bridge import execute, verify_operand_roles  # noqa: E402
+# The v2 bridge is loaded under a UNIQUE module name (importlib): several
+# suites ship a ``bridge.py`` and plain imports collide in ``sys.modules``
+# across test files (the D014 full-suite run caught the v1/v2 collision).
+import importlib.util  # noqa: E402
+
+_v2_spec = importlib.util.spec_from_file_location(
+    "lumi_math_v2_bridge", SUITE / "bridge.py"
+)
+_v2_bridge = importlib.util.module_from_spec(_v2_spec)
+_v2_spec.loader.exec_module(_v2_bridge)
+execute = _v2_bridge.execute
+verify_operand_roles = _v2_bridge.verify_operand_roles
 
 from lightworld_ai.routing.math_planning import parse_plan  # noqa: E402
 
