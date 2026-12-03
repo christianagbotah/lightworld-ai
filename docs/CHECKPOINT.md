@@ -1363,3 +1363,13 @@ or training. Native 001 hosted execution 47009265974 and Foundation
 push/PR 47009265853/47009271529 green. Raw Native 001 evidence retained;
 17/72 test exact, five of six development gates, no qualification.
 See docs/operations/HOSTED_CI_POLICY.md.
+
+### VPS storage and release policy — 2026-12-03
+Verified durable prereleases for current/previous/retired Alpha and
+preview. Exact scoped cleanup removed 18 directories, 1045413888
+allocated bytes. Private path-level audit retained. Active Alpha two
+release slots; preview one. Locked read-only gate installed and verified
+against remote release metadata. Full automatic deletion blocked by
+server tool restriction; do not bypass. Docs VPS_STORAGE_POLICY.md.
+Origin preview 200, Alpha anonymous 401, API 404 intentionally absent.
+No live inference/database, shared credentials or other project changes.

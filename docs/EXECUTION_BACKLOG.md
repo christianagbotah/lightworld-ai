@@ -1381,3 +1381,19 @@ not a fresh independent test or LLM accuracy. HELDOUT totals 4/14 and
   and paired consistency without sacrificing familiar performance.
 - [ ] Rights-cleared natural language corpus and realistic independent
   qualification; no production claims based on synthetic extraction.
+
+### VPS storage retention (2026-12-03 owner directive)
+- [x] Scope Lumi storage; inspect active references and source recovery.
+- [x] Publish and byte-verify four durable static release archives.
+- [x] Remove verified inactive generated outputs and recoverable clones;
+  preserve unique commits, research evidence and protected configuration.
+- [x] Install shared-lock read-only release inventory/gate; Alpha two slots,
+  preview one existing slot. Record docs/VPS_STORAGE_POLICY.md.
+- [ ] Authorize and independently rehearse unattended post-deployment
+  deletion and rollback; connected tool refused destructive operation.
+  Existing manual exact-path cleanup remains required.
+- [ ] Consolidate held unique local Git/evidence into verified private
+  recovery storage before further removals; no force removal.
+- [ ] Verify durable private Native 002–004 checkpoint retention.
+- [ ] Continue research acceptance review: EVID-002 and MATH-003 recorded
+  failed measurements on separate independent review branch.
