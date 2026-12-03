@@ -1320,3 +1320,64 @@ This entry supersedes the earlier pending recovery and publication notes.
   reference and recoverability checks, including external services.
 - [ ] Explicit deployment/migration orchestration, administrative security,
   host capacity approval and model qualification.
+
+### Lumi Native — independent model ownership workstream
+- [x] Freeze independent from-random-initialization experiment LUMI-NATIVE-001
+  (7411128). Own train-only byte-level BPE tokenizer, 3 decoder blocks,
+  width 96, 4 heads, no pretrained weights, 720 original synthetic records
+  with disjoint entity groups (576/72/72), fixed 600-step CPU training.
+- [ ] Execute hosted frozen protocol, independently verify raw scores,
+  training loss, tokenizer/corpus bindings and safe checkpoint reload.
+  Preserve failure or success; no acceptance retuning.
+- [ ] Retain an independently reproducible trained checkpoint in approved
+  private storage. No unencrypted model tensors in public artifacts.
+- [ ] Expand to rights-cleared original natural-language text, leakage-safe
+  splits, vocabulary and language fertility evaluation, larger decoder
+  configurations, training-cost/compute study and independent benchmarks.
+- [ ] Establish qualified serving only after independent model acceptance;
+  browser Alpha remains experimental Qwen, not Lumi Native or Lumi-1.
+
+### D013 independent review checkpoint
+Z.ai branch b1f888d, four commits confirmed; hosted Foundation
+46862722341 passed. LUMI-EVID-001 manifest validated; recomputed
+10/11 then 11/11 on unchanged synthetic scenario expectations, with a
+defect correction between runs. Final score is regression evidence,
+not a fresh independent test or LLM accuracy. HELDOUT totals 4/14 and
+8/14 recomputed. No production promotion.
+- [ ] Z.ai: rebase/merge canonical main safely, wire evidence decision
+  into actual answering path, remove empty-selection all-chunks fallback,
+  verify freshness and value-specific grounding, add independent tests
+  for future dates, unrelated numerical values, and false refusals.
+- [ ] Z.ai: strict integer/finite/typed qualification count and decision
+  validation; exact source version/subset/rights evidence and review;
+  continue language resources and LUMI-MATH-002. No ingestion approval.
+
+### Lumi Native 002 evidence and next gates
+- [x] Separate from blocked 001, execute original random-weight CPU
+  experiment, train-only tokenizer, disjoint synthetic groups,
+  fixed 500-step budget; measured 59/60 held-out, six development
+  gates passed, same-environment checkpoint repeatability verified.
+- [x] Freeze and execute fresh 120-prompt robustness audit without
+  tuning: both gates FAILED. Preserve all outcomes and hashes.
+- [x] Preserve exact frozen experiment source and public aggregates;
+  provide full owner-only downloadable archive with actual tensors.
+- [ ] Verify archive retention in approved private durable storage;
+  never commit tensors to this public repository.
+- [ ] Preregister and execute successor with diverse surface forms
+  and counterfactual examples, unseen template/group partitions,
+  independently measured paired consistency and cross-format transfer.
+- [ ] Reproduce in an independently provisioned runtime and resume
+  blocked hosted CI before review/merge. No paid compute or shared VPS
+  model training without capacity and authorization.
+
+### Native 003 transfer evidence
+- [x] Freeze separate 003 corpus/template/paired consistency protocol.
+- [x] Train from random weights on isolated CPU, compare exact 002
+  checkpoint on same 180 fresh prompts, verify reload and raw scores.
+- [x] Preserve failed gates, familiar regression and provenance;
+  no model promotion or post-measurement tuning.
+- [ ] Durable private checkpoint retention and external-runtime replay.
+- [ ] Separately preregister a successor targeting unfamiliar phrasing
+  and paired consistency without sacrificing familiar performance.
+- [ ] Rights-cleared natural language corpus and realistic independent
+  qualification; no production claims based on synthetic extraction.

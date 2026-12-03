@@ -1,0 +1,121 @@
+{
+  "experiment": "LUMI-NATIVE-003",
+  "parameters": 128768,
+  "vocab": 320,
+  "seed": 20261204,
+  "steps": 1200,
+  "torch": "2.10.0+cpu",
+  "gates": {
+    "familiar_exact": true,
+    "familiar_pair": true,
+    "each_novel_exact": false,
+    "each_novel_pair": false,
+    "novel_improvement": true,
+    "weights_changed": true,
+    "reload_exact": true
+  },
+  "all_gates_passed": false,
+  "training_seconds": 12.370928419999984,
+  "peak_rss_kib": 344724,
+  "initial_tensor_sha256": "6a9eb9b96edf96bef8dd3875d566c2d804075f155acebb592293b5374c14a7b7",
+  "final_tensor_sha256": "3a0fae7a88f080345cd354906ac0a4ced99a77692ef51aa63f43c7b884c726ac",
+  "checkpoint_sha256": "5889b6311e2c5a74d4d4faa4f9a994856ff8eb656e788e51e43d24bfe9e59133",
+  "checkpoint_bytes": 599336,
+  "corpus_sha256": "15e1f97bf2564d492bb3e692c2e2f7ba5b343fad3971c1b2b26ea1271f11eee8",
+  "tokenizer_sha256": "80a6b066c0fae42ca2150439508b5e23f140c7e6d5169efb8180f1ac9fcff6e2",
+  "runner_sha256": "a1426a26e9323d0dbde3fc82e165dca5620d727d4c7186bfaa55fc066cf06919",
+  "protocol_sha256": "33e8a21d9d93345afc3381b0efae48d1e631a507cc9804a7e2389ea8830f42d7",
+  "baseline_code_sha256": "2325bec0b78d76cec0183db532b45808bb2da39701e2184f6681efed67dfd4a2",
+  "baseline_checkpoint_sha256": "5ba8c06cbad4c4a8794ecc85d8a4c5890b7321548ff18fddb1a2af176e5d871b",
+  "pretrained_weights_used": false,
+  "commercial_qualified": false,
+  "split_counts": {
+    "train": 1080,
+    "validation": 120,
+    "test": 180
+  },
+  "baseline002": {
+    "familiar": {
+      "correct": 59,
+      "total": 60,
+      "pairs_correct": 29,
+      "pairs_total": 30
+    },
+    "novel1": {
+      "correct": 34,
+      "total": 60,
+      "pairs_correct": 10,
+      "pairs_total": 30
+    },
+    "novel2": {
+      "correct": 23,
+      "total": 60,
+      "pairs_correct": 4,
+      "pairs_total": 30
+    }
+  },
+  "initial003": {
+    "familiar": {
+      "correct": 0,
+      "total": 60,
+      "pairs_correct": 0,
+      "pairs_total": 30
+    },
+    "novel1": {
+      "correct": 0,
+      "total": 60,
+      "pairs_correct": 0,
+      "pairs_total": 30
+    },
+    "novel2": {
+      "correct": 0,
+      "total": 60,
+      "pairs_correct": 0,
+      "pairs_total": 30
+    }
+  },
+  "validation003": {
+    "familiar": {
+      "correct": 60,
+      "total": 60,
+      "pairs_correct": 30,
+      "pairs_total": 30
+    },
+    "validation_new": {
+      "correct": 52,
+      "total": 60,
+      "pairs_correct": 23,
+      "pairs_total": 30
+    }
+  },
+  "test003": {
+    "familiar": {
+      "correct": 54,
+      "total": 60,
+      "pairs_correct": 24,
+      "pairs_total": 30
+    },
+    "novel1": {
+      "correct": 55,
+      "total": 60,
+      "pairs_correct": 26,
+      "pairs_total": 30
+    },
+    "novel2": {
+      "correct": 44,
+      "total": 60,
+      "pairs_correct": 17,
+      "pairs_total": 30
+    }
+  },
+  "result_sha256": "dff32e43b702772eb60721215256e9f23ecf15411a4b713d542b8b6c326dca5d",
+  "checkpoint_replay_exact": true,
+  "loss_200_step_means": [
+    1.1209520736336709,
+    0.3304141314327717,
+    0.30177344858646393,
+    0.3052138376235962,
+    0.296009858250618,
+    0.28524733684957027
+  ]
+}

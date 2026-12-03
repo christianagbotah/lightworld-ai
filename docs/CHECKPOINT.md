@@ -1318,3 +1318,48 @@ findings (import spacing and unused E402 suppressions); corrected them.
 Main dd169f4 post-merge Foundation 46834900167, staging 46834900328,
 beta 46834900247 and operator recovery 46834900283 all passed.
 No live deployment or cleanup; independent D013 research continues.
+
+### Lumi Native independent research initiated
+Frozen commit 74111284f4f7102e500c9363302977936a9aa1bb contains
+LUMI-NATIVE-001 protocol, synthetic corpus builder, randomly initialized
+causal decoder, train-only BPE and hosted CPU workflow. Corpus generated
+locally and verified 576/72/72 group-disjoint examples; SHA256
+ff30341dce724375664f3648c176961cb12fc94e1c18e365dc04814dbddf8ef8.
+Runner syntax checked; actual training and checkpoint reload require
+hosted result. No pretrained weights, public model checkpoint or VPS
+training. D013 b1f888d separately reviewed; reported synthetic regression
+counts and prior heldout aggregates independently recomputed. Z.ai
+must integrate and harden the new reasoning layer before acceptance.
+
+### Lumi Native 002 measured learning and robustness — 2026-12-02
+Original 001 remains frozen and blocked (Actions disabled). Separate
+002 executed in isolated CPU environment: 128768 parameters, 320-token
+train-only BPE, 500 steps, group-disjoint 360/60/60 synthetic examples.
+0/60 -> 59/60 test; all six development gates passed; same-seed repeat
+checkpoint identical. Safe checkpoint 599336 bytes retained in owner
+archive (not VPS; private durable retention still open).
+Separate 120-case frozen audit: 54/60 familiar, 37/60 reworded,
+24/30 and 9/30 counterfactual pairs. Both robustness gates FAILED.
+Exact frozen source/protocols transferred and verified; public
+aggregate/provenance at docs/research/evidence/LUMI-NATIVE-002.
+No qualification, model promotion, or deployment. Next experiment
+must be separately frozen with diverse templates and counterfactuals.
+
+### Lumi Native 003 — genuine training and transfer, not qualified
+Isolated CPU 128768-parameter random-weight model, 1200 steps,
+1080/120/180 original synthetic rows, varied templates and paired
+counterfactuals. Same fresh test suite: Native002 57/120 unseen exact,
+Native003 99/120. Familiar 59/60 ->54/60; unseen pairs 14/60->43/60.
+Five of seven frozen gates passed; both per-novel gates FAILED.
+Reload replay reproduced all 180 outputs exactly; raw aggregate
+and source/hash bindings verified. No promotion. Public source and
+aggregate evidence preserved; owner-only archive includes both
+trained checkpoints and raw results. Hosted CI remains disabled.
+
+### Hosted CI restored — owner-directed policy
+2026-12-03 repository PUBLIC, Actions enabled. GitHub-hosted runners
+are primary; do not rely on Lightworld Central CI or use VPS for builds
+or training. Native 001 hosted execution 47009265974 and Foundation
+push/PR 47009265853/47009271529 green. Raw Native 001 evidence retained;
+17/72 test exact, five of six development gates, no qualification.
+See docs/operations/HOSTED_CI_POLICY.md.
